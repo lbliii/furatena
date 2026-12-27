@@ -15,6 +15,7 @@ import json
 import re
 import time
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -104,6 +105,60 @@ class GitHubAPI:
             connection.close()
 
 
+def _review_status(
+    reviews: object, head: str, author: object, *, merged_at: datetime | None = None
+) -> str:
+    """Summarize submitted feedback only. GitHub enforces the actual merge rules."""
+    # The endpoint returns oldest first. A full page can omit newer decisions.
+    if not isinstance(reviews, list) or len(reviews) >= 100 or type(author) is not int:
+        return "unavailable"
+    decisions: dict[int, str] = {}
+    older = False
+    for review in reviews:
+        if not isinstance(review, dict):
+            return "unavailable"
+        state = review.get("state")
+        if state in ("COMMENTED", "PENDING"):
+            continue
+        user = review.get("user")
+        reviewer = user.get("id") if isinstance(user, dict) else None
+        commit = review.get("commit_id")
+        if (
+            not isinstance(state, str)
+            or state not in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")
+            or not isinstance(user, dict)
+            or type(reviewer) is not int
+            or user.get("type") not in ("User", "Bot")
+            or not isinstance(commit, str)
+            or not _SHA.fullmatch(commit)
+        ):
+            return "unavailable"
+        if user.get("type") != "User" or reviewer == author:
+            continue
+        if merged_at is not None and commit == head and state != "DISMISSED":
+            submitted = review.get("submitted_at")
+            if not isinstance(submitted, str):
+                return "unavailable"
+            try:
+                when = datetime.fromisoformat(submitted)
+            except ValueError:
+                return "unavailable"
+            if when.tzinfo is None or when > merged_at:
+                return "unavailable"
+        if state == "DISMISSED":
+            if commit == head:
+                decisions.pop(reviewer, None)
+        elif commit == head:
+            decisions[reviewer] = state
+        else:
+            older = True
+    if "CHANGES_REQUESTED" in decisions.values():
+        return "changes_requested"
+    if decisions:
+        return "approval_recorded"
+    return "outdated" if older else "waiting"
+
+
 class GitHubReviewTransport:
     """One repository, one pinned checkout and a managed branch per page."""
 
@@ -117,6 +172,16 @@ class GitHubReviewTransport:
                 "Set FURA_STUDIO_REVIEW_CHANGELOG to towncrier or leave it unset for page-only submissions."
             )
         self.towncrier = bool(policy)
+        self.live_origin = ""
+        if origin := env.get("FURA_STUDIO_REVIEW_LIVE_ORIGIN", ""):
+            from furatena.catalog.preview_auth_contracts import canonical_preview_origin
+
+            try:
+                self.live_origin = canonical_preview_origin(origin)
+            except ValueError as error:
+                raise AuthorReviewConfigError(
+                    "Set FURA_STUDIO_REVIEW_LIVE_ORIGIN to one HTTPS origin without credentials or a path."
+                ) from error
         self.public_path = env.get("FURA_STUDIO_REVIEW_PUBLIC_PATH", "")
         self._key = env.get("FURA_STUDIO_REVIEW_SECRET", "").strip().encode()
         token = env.get("FURA_STUDIO_REVIEW_TOKEN", "").strip()
@@ -443,6 +508,22 @@ class GitHubReviewTransport:
             submission, pull["number"], head, observed=False, prior_head=prior_head
         )
 
+    def _feedback(self, current: dict[str, Any], head: str) -> str:
+        number = current["number"]
+        user = current.get("user")
+        author = user.get("id") if isinstance(user, dict) else None
+        merged_at = None
+        try:
+            if current.get("merged") is True:
+                merged_at = datetime.fromisoformat(str(current.get("merged_at")))
+                if merged_at.tzinfo is None:
+                    return "unavailable"
+            reviews = self.api.request("GET", f"/pulls/{number}/reviews?per_page=100")
+        except AuthorReviewError, ValueError:
+            # A failed lookup does not invalidate the saved page or the merge receipt.
+            return "unavailable"
+        return _review_status(reviews, head, author, merged_at=merged_at)
+
     def _receipt(
         self,
         submission: ReviewSubmission,
@@ -470,12 +551,28 @@ class GitHubReviewTransport:
             _require(
                 self._metadata(head)[:2] == (submission.repository_path, submission.source_revision)
             )
+        review_status = ""
+        if current["state"] == "open":
+            if current.get("draft") is True:
+                review_status = "draft"
+            elif current.get("draft") is not False:
+                review_status = "unavailable"
+            elif not observed:
+                review_status = "ready"
+            else:
+                review_status = self._feedback(current, head)
+                # Feedback is useful only while the same revision is still under review.
+                current = self.api.request("GET", f"/pulls/{number}")
+                self._verify_pull(current, branch, head)
+                _require(current["number"] == number and current.get("draft") is False)
         merged = current.get("merged") is True
         merge_commit = ""
         if merged:
             _require(current["state"] == "closed")
             merge_commit = _sha(current["merge_commit_sha"])
             self._source(submission.repository_path, merge_commit, submission.source_revision)
+            if self.live_origin and observed:
+                review_status = self._feedback(current, head)
 
         token = head + "." + self._sign("preview", number, submission.source_revision, head)
         return ReviewRecord(
@@ -489,6 +586,7 @@ class GitHubReviewTransport:
             state=current["state"],
             merged=merged,
             merge_commit=merge_commit,
+            review_status=review_status,
             review_required=True,
             opened_remotely=True,
             preview_token=token if current["state"] == "open" else "",

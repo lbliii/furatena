@@ -1747,6 +1747,7 @@
             "pull_number": "int",
             "repository": "str",
             "review_required": "bool",
+            "review_status": "str",
             "slug": "str",
             "source_key": "str",
             "source_text": "str",
@@ -1756,15 +1757,17 @@
           "description": "",
           "kind": "class",
           "qualified_name": "furatena.catalog.author_review.ReviewRecord",
-          "signature": "ReviewRecord(pull_number, repository, base_ref, source_key, slug, head_revision, source_text, state, merged, review_required, opened_remotely, preview_token, submitters, approvals, invalidated_revisions, head_commit='', merge_commit='')",
+          "signature": "ReviewRecord(pull_number, repository, base_ref, source_key, slug, head_revision, source_text, state, merged, review_required, opened_remotely, preview_token, submitters, approvals, invalidated_revisions, head_commit='', merge_commit='', review_status='')",
           "url": "/api/furatena/catalog/author_review/#furatenacatalogauthor_reviewreviewrecord"
         },
         {
           "annotations": {
             "base_ref": "str",
+            "deployment_status": "str",
             "diagnostics": "tuple[ReviewDiagnostic, ...]",
             "failure": "str",
             "head_commit": "str",
+            "live_url": "str",
             "merge_commit": "str",
             "merged": "bool",
             "ok": "bool",
@@ -1775,13 +1778,14 @@
             "pull_number": "int | None",
             "repository": "str",
             "review_required": "bool",
+            "review_status": "str",
             "source_revision": "str",
             "state": "str"
           },
           "description": "",
           "kind": "class",
           "qualified_name": "furatena.catalog.author_review.ReviewReceipt",
-          "signature": "ReviewReceipt(ok, repository, base_ref, pull_number, source_revision, preview_url, preview_status, preview_token, review_required, opened_remotely, state, merged, failure, diagnostics, head_commit='', merge_commit='')",
+          "signature": "ReviewReceipt(ok, repository, base_ref, pull_number, source_revision, preview_url, preview_status, preview_token, review_required, opened_remotely, state, merged, failure, diagnostics, head_commit='', merge_commit='', review_status='', deployment_status='', live_url='')",
           "url": "/api/furatena/catalog/author_review/#furatenacatalogauthor_reviewreviewreceipt"
         },
         {

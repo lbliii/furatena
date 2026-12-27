@@ -31,6 +31,7 @@ from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
 from furatena.catalog._studio_pages import organize
+from furatena.catalog._studio_publication import verify_publication
 from furatena.catalog._studio_recovery import recovery
 from furatena.catalog._studio_visual import visual_model
 from furatena.catalog.author_review import (
@@ -1013,6 +1014,10 @@ def register_author_routes(docs: Any, app: App) -> None:
             ),
             status_only=service.supports_status and form.get("review_action") != "submit",
         )
+        if receipt.merged and (origin := getattr(service.transport, "live_origin", "")):
+            receipt = await asyncio.to_thread(
+                verify_publication, origin, receipt, self, node, source_text
+            )
         return _studio_review_response(self, request, node, receipt)
 
     @app.route(

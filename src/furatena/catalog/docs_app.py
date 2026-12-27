@@ -557,6 +557,8 @@ class DocsApp:
             component_dirs=component_dirs,
             owned_roots=self._owned_template_roots(),
             debug=not preview,
+            # The dev stream reloads on disconnect, even with an unsaved Studio form.
+            dev_browser_reload=not preview and self.serve.auto_reload,
             skip_contract_checks=skip_checks,
             htmx=enhanced,
             safe_target=enhanced,

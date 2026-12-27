@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import subprocess
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import unquote
 
 import pytest
 from chirp.testing import TestClient
 
+from furatena.catalog import _studio_publication
 from furatena.catalog.author_github import GitHubAPI, GitHubReviewTransport
 from furatena.catalog.author_review import (
     AuthorReviewConfigError,
@@ -64,6 +67,7 @@ class Repository(GitHubAPI):
         self.base = self.git("rev-parse", "HEAD")
         self.repo = {"full_name": REPO, "private": True}
         self.pull: dict[str, Any] = {}
+        self.reviews: list[dict[str, Any]] = []
         self.calls = []
         self.lag: dict[str, Any] | None = None
         self.lose_response = False
@@ -117,6 +121,8 @@ class Repository(GitHubAPI):
                 }
             if url.startswith("/pulls?"):
                 return [self.pull] if self.pull else []
+            if url == "/pulls/9/reviews?per_page=100":
+                return self.reviews
             if url == "/pulls/9":
                 if self.lag:
                     old, self.lag = self.lag, None
@@ -165,6 +171,7 @@ class Repository(GitHubAPI):
                 "state": "open",
                 "number": 9,
                 "draft": True,
+                "user": {"id": 1},
                 "merged": False,
                 "base": {"repo": self.repo, "ref": "main"},
                 "head": {
@@ -220,6 +227,8 @@ def test_review_replay_update_merge_deploy_and_rollback(tmp_path, monkeypatch):
     monkeypatch.setattr(deploy, "_checkout", repo.checkout)
     monkeypatch.setenv("FURA_RUNTIME_STATE_ROOT", str(tmp_path / "runtime"))
     monkeypatch.setenv("FURA_OUTPUT_ROOT", str(tmp_path / "public"))
+    monkeypatch.setenv("FURA_IMAGE_DIGEST", "sha256:" + "c" * 64)
+    monkeypatch.setenv("FURA_BUILD_GIT_SHA", "d" * 40)
     deploy.refresh()
     original = deploy.active.resolve()
     draft = submission(PUBLIC + "First revision.\n")
@@ -268,6 +277,7 @@ def test_review_replay_update_merge_deploy_and_rollback(tmp_path, monkeypatch):
         9, latest.source_revision[7:], token=latest.preview_token
     ).source_text
     assert all(method == "GET" for method, _ in repo.calls)
+    assert not observed.deployment_status
     repo.pull["merge_commit_sha"] = repo.base
     assert not service.submit(change, status_only=True).ok
     assert deploy.active.resolve() == original
@@ -276,9 +286,84 @@ def test_review_replay_update_merge_deploy_and_rollback(tmp_path, monkeypatch):
     )
     assert receipt["resolved_ref"] == merged
     _verify_serving(deploy.active, "Reviewed replacement.", "Original instructions.")
+    repo.pull.update(merge_commit_sha=merged, draft=False, merged_at="2026-10-04T01:00:00Z")
+    repo.env["FURA_STUDIO_REVIEW_LIVE_ORIGIN"] = "https://docs.example.com"
+    repo.reviews = [
+        {
+            "commit_id": latest.head_commit,
+            "state": "APPROVED",
+            "submitted_at": "2026-10-04T00:00:00Z",
+            "user": {"type": "User", "id": 2},
+        }
+    ]
+    monkeypatch.setenv("FURA_CONTENT_STATE_ROOT", str(tmp_path / "state"))
+    _check_studio_deployment(repo, deploy.active, monkeypatch, "verified")
+
     deploy.rollback(actor="release-manager", reason="Rehearse recovery")
     assert deploy.active.resolve() == original
     _verify_serving(deploy.active, "Original instructions.", "Reviewed replacement.")
+    _check_studio_deployment(repo, deploy.active, monkeypatch, "rollback")
+
+
+def _check_studio_deployment(repo, active, monkeypatch, expected):
+    from tests.test_author_review import _csrf, _revision
+
+    generation = active.resolve()
+    monkeypatch.setenv("FURA_ACTIVE_CONTENT_GENERATION", generation.name)
+    source = generation / "source"
+    live = DocsApp.from_paths(
+        source / "app/docs.yaml",
+        repo_root=source,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, generation / "frozen", True, False),
+    )
+    reader = TestClient(live.create_app())
+    reads = []
+
+    def read(origin, path, media, deadline):
+        assert origin == "https://docs.example.com"
+        reads.append((path, media))
+        with monkeypatch.context() as live_env:
+            live_env.setenv("FURA_CONTENT_REPOSITORY", "https://github.com/example/docs.git")
+            response = asyncio.run(reader.get(path, headers={"Accept": media}))
+        assert response.status == 200 and response.content_type.startswith(media)
+        return response.text
+
+    monkeypatch.setattr(_studio_publication, "_read", read)
+    studio = DocsApp.from_paths(
+        repo.path / "app/docs.yaml",
+        repo_root=repo.path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+        studio_review=repo.service(),
+    )
+    client = TestClient(studio.create_app())
+
+    async def check():
+        page = await client.get("/docs/_author/studio?slug=docs/start")
+        token, cookie = _csrf(page)
+        result = await client.post(
+            "/docs/_author/studio/review",
+            headers={"Cookie": cookie, "X-CSRF-Token": token, "Accept": "text/html"},
+            data={
+                "slug": "docs/start",
+                "source_revision": _revision(page),
+                "review_action": "status",
+            },
+        )
+        assert result.status == 200
+        assert f'data-deployment-status="{expected}"' in result.text, result.text.partition(
+            "data-deployment-status="
+        )[2][:500]
+        assert ("https://docs.example.com/docs/start/" in result.text) is (expected == "verified")
+        assert "test-credential" not in result.text
+
+    asyncio.run(check())
+    assert reads[0] == ("/meta.json", "application/json")
+    if expected == "verified":
+        assert ("/docs/start/", "text/markdown") in reads
+        assert ("/docs/start/", "text/html") in reads
+        assert reads[-1] == reads[0]
 
 
 def test_no_writes_on_private_source_or_other_repository(tmp_path):
@@ -390,3 +475,267 @@ def test_studio_checks_curated_navigation_before_remote_review(tmp_path, listed)
     assert "Submit for review" in response.text
     assert ('data-review-navigation="unlisted"' in response.text) is not listed
     assert not repo.calls
+
+
+def test_review_status_tracks_feedback_for_the_saved_commit(tmp_path):
+    repo = Repository(tmp_path / "repository")
+    service = repo.service()
+    page = submission("Corrected instructions")
+    first = service.submit(page)
+    assert first.review_status == "draft"
+    assert not any("/reviews?" in url for _, url in repo.calls)
+    repo.pull["draft"] = False
+    repo.calls.clear()
+
+    def status():
+        result = service.submit(page, status_only=True)
+        assert result.ok and result.review_required and not result.merged
+        assert result.preview_token == first.preview_token
+        assert "private feedback" not in str(result.to_dict())
+        assert all(method == "GET" for method, _ in repo.calls)
+        return result.review_status
+
+    approval = {
+        "commit_id": first.head_commit,
+        "state": "APPROVED",
+        "user": {"type": "User", "id": 2},
+        "body": "private feedback",
+    }
+    assert status() == "waiting"
+    repo.reviews = [
+        approval | {"user": {"type": "User", "id": 1}},
+        approval | {"user": {"type": "Bot", "id": 3}},
+        approval | {"state": "COMMENTED"},
+    ]
+    assert status() == "waiting"
+    repo.reviews.append(approval | {"commit_id": repo.base})
+    assert status() == "outdated"
+    repo.reviews.append(approval)
+    assert status() == "approval_recorded"
+    repo.reviews.append(
+        approval | {"user": {"type": "User", "id": 4}, "state": "CHANGES_REQUESTED"}
+    )
+    assert status() == "changes_requested"
+    repo.reviews.append(approval | {"user": {"type": "User", "id": 4}})
+    assert status() == "approval_recorded"
+    assert not service.merge_gate(9).allowed
+    repo.reviews = [approval, approval | {"state": "DISMISSED"}]
+    assert status() == "waiting"
+    repo.reviews = [
+        approval | {"state": "CHANGES_REQUESTED"},
+        approval | {"state": "DISMISSED", "commit_id": repo.base},
+    ]
+    assert status() == "changes_requested"
+    repo.reviews = [approval] * 100
+    assert status() == "unavailable"
+    repo.reviews = [approval | {"user": None}]
+    assert status() == "unavailable"
+
+
+def test_review_lookup_failure_preserves_saved_preview(tmp_path, monkeypatch):
+    repo = Repository(tmp_path / "repository")
+    service = repo.service()
+    page = submission("Saved page")
+    first = service.submit(page)
+    repo.pull["draft"] = False
+    request = repo.request
+    repo.calls.clear()
+
+    def unavailable(method, path, data=None):
+        assert method == "GET"
+        if "/reviews?" in path:
+            raise AuthorReviewError("private error", rule_id="provider", next_action="retry")
+        return request(method, path, data)
+
+    monkeypatch.setattr(repo, "request", unavailable)
+    result = service.submit(page, status_only=True)
+    assert result.ok and result.review_status == "unavailable"
+    assert result.preview_token == first.preview_token
+    assert "private error" not in str(result.to_dict())
+
+
+def test_status_detects_a_new_head_during_review_lookup(tmp_path, monkeypatch):
+    repo = Repository(tmp_path / "repository")
+    service = repo.service()
+    page = submission("Saved page")
+    first = service.submit(page)
+    repo.pull["draft"] = False
+    request = repo.request
+
+    def race(method, path, data=None):
+        if "/reviews?" in path:
+            repo.pull["head"]["sha"] = repo.base
+            return [
+                {
+                    "commit_id": first.head_commit,
+                    "state": "APPROVED",
+                    "user": {"type": "User", "id": 2},
+                }
+            ]
+        return request(method, path, data)
+
+    monkeypatch.setattr(repo, "request", race)
+    status = service.submit(page, status_only=True)
+    assert not status.ok and status.failure == "conflict"
+    assert not status.preview_token and not status.review_status
+
+
+def test_studio_publication_needs_current_pre_merge_review(tmp_path):
+    repo = Repository(tmp_path / "repo")
+    repo.env["FURA_STUDIO_REVIEW_LIVE_ORIGIN"] = "https://docs.example.com"
+    service = repo.service()
+    page = submission(PUBLIC + "Reviewed content.\n")
+    first = service.submit(page)
+    repo.git("merge", "--no-ff", "-m", "Reviewed", first.head_commit)
+    repo.pull.update(
+        state="closed",
+        draft=False,
+        merged=True,
+        merged_at="2026-10-04T01:00:00Z",
+        merge_commit_sha=repo.git("rev-parse", "main"),
+    )
+    repo.calls.clear()
+    approval = {
+        "state": "APPROVED",
+        "submitted_at": "2026-10-04T00:00:00Z",
+        "user": {"type": "User", "id": 2},
+        "commit_id": first.head_commit,
+    }
+    for changes in (
+        {"commit_id": repo.base},
+        {"submitted_at": "2026-10-05T00:00:00Z"},
+        {"submitted_at": None},
+        {"user": {"type": "User", "id": 1}},
+        {"state": "CHANGES_REQUESTED"},
+        {"state": "DISMISSED"},
+    ):
+        repo.reviews = [approval | changes]
+        result = service.submit(page, status_only=True)
+        assert result.merged and result.review_status != "approval_recorded"
+    repo.reviews = [approval]
+    result = service.submit(page, status_only=True)
+    assert result.merged and result.review_status == "approval_recorded"
+    assert all(method == "GET" for method, _ in repo.calls)
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://site.test",
+        "https://user:token@site.test",
+        "https://site.test/path",
+        "https://site.test?q=test",
+    ],
+)
+def test_studio_live_origin_is_operator_bound(tmp_path, origin):
+    repo = Repository(tmp_path / "repo")
+    repo.env["FURA_STUDIO_REVIEW_LIVE_ORIGIN"] = origin
+    with pytest.raises(AuthorReviewConfigError):
+        repo.service()
+
+
+def test_live_check_rejects_stale_content_and_a_deployment_change(monkeypatch):
+    commit = "a" * 40
+    origin = "https://docs.example.com"
+    path = "/docs/start/"
+    body = "<p>Correction</p>"
+    html = f'<div class="docs-content chirp-theme-docs-layout__content">{body}</div>'
+    build: dict[str, object] = {
+        "content": {"status": "embedded", "resolved_ref": commit},
+        "railway": {"build_commit": commit, "deployment_commit": commit},
+    }
+    responses = {
+        ("/readyz", "application/json"): '{"ok": true}',
+        (path, "text/html"): html,
+        (path, "text/markdown"): "Correction",
+    }
+
+    def read(host, url, media, deadline):
+        assert host == origin
+        if url == "/meta.json":
+            return json.dumps({"build": build})
+        return responses[url, media]
+
+    monkeypatch.setattr(_studio_publication, "_read", read)
+
+    def check():
+        return _studio_publication._check(origin, commit, path, body, "Correction")
+
+    assert check() == "verified"
+    responses[path, "text/markdown"] = "Old"
+    assert check() == "mismatch"
+    responses[path, "text/markdown"] = "Correction"
+    responses[path, "text/html"] = html.replace(body, body + "<p>Old</p>")
+    assert check() == "mismatch"
+    responses[path, "text/html"] = html
+    assert (
+        _studio_publication._check(origin, "b" * 40, path, body, "Correction")
+        == "different_revision"
+    )
+
+    def redeploy(host, url, media, deadline):
+        if media == "text/markdown":
+            build["freeze_fingerprint"] = "different"
+        return read(host, url, media, deadline)
+
+    monkeypatch.setattr(_studio_publication, "_read", redeploy)
+    assert check() == "unavailable"
+
+
+def test_unapproved_or_restricted_page_never_reaches_live_site(tmp_path, monkeypatch):
+    repo = Repository(tmp_path / "repo")
+    service = repo.service()
+    page = submission(PUBLIC + "Instructions.")
+    head = service.submit(page).head_commit
+    repo.pull.update(state="closed", merged=True, merge_commit_sha=head)
+    receipt = service.submit(page, status_only=True)
+    assert receipt.merged
+    node = SimpleNamespace(meta={}, url="/docs/start/", body_md="Instructions.", layout="doc")
+    origin = "https://docs.example.com"
+
+    def fail(*args):
+        pytest.fail("Unexpected live request")
+
+    monkeypatch.setattr(_studio_publication, "_read", fail)
+
+    def verify(source):
+        return _studio_publication.verify_publication(origin, receipt, None, node, source)
+
+    assert verify(page.source_text).deployment_status == "review_unverified"
+    receipt = replace(receipt, review_status="approval_recorded")
+    for source in ("Private", PUBLIC.replace("public", "private"), PUBLIC.replace("false", "true")):
+        assert verify(source).deployment_status == "restricted"
+    node.meta = {"visibility": "private"}
+    assert verify(page.source_text).deployment_status == "restricted"
+    node.meta = {}
+    node.url = "//other.test/path/"
+    assert verify(page.source_text).deployment_status == "unavailable"
+
+
+def test_production_probe_uses_only_anonymous_get_and_rejects_redirects(monkeypatch):
+    calls = []
+
+    class Redirect:
+        status = 302
+
+    class Connection:
+        def __init__(self, host, timeout):
+            assert host == "docs.example.com" and 0 < timeout <= 3
+
+        def request(self, method, path, headers):
+            calls.append((method, path, headers))
+
+        def getresponse(self):
+            return Redirect()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(_studio_publication.http.client, "HTTPSConnection", Connection)
+    with pytest.raises(ValueError):
+        _studio_publication._check(
+            "https://docs.example.com", "a" * 40, "/docs/start/", "body", "md"
+        )
+    assert calls == [
+        ("GET", "/meta.json", {"Accept": "application/json", "Cache-Control": "no-cache"})
+    ]

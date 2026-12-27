@@ -59,6 +59,9 @@ merged = "bool"
 ok = "bool"
 opened_remotely = "bool"
 preview_status = "str"
+review_status = "str"
+deployment_status = "str"
+live_url = "str"
 preview_url = "str?"
 pull_number = "int?"
 review_required = "bool"
@@ -264,22 +267,60 @@ input = true
     data-review-preview-url="{{ author_studio.review.receipt.preview_url }}"
     data-review-share-code="{{ author_studio.review.receipt.share_code }}"
     data-review-preview-status="{{ author_studio.review.receipt.preview_status }}"
+    data-review-status="{{ author_studio.review.receipt.review_status }}"
+    data-deployment-status="{{ author_studio.review.receipt.deployment_status }}"
     data-review-required="{{ 'true' if author_studio.review.receipt.review_required else 'false' }}"
     data-review-merged="{{ 'true' if author_studio.review.receipt.merged else 'false' }}"
     data-review-remote="{{ 'true' if author_studio.review.receipt.opened_remotely else 'false' }}"
   >
     {% if author_studio.review.receipt.ok %}
     {% if author_studio.review.receipt.opened_remotely %}
+    {% if author_studio.review.receipt.merged %}
+    {% let deployment = author_studio.review.receipt.deployment_status %}
+    {% if deployment == "verified" %}
+    <p><strong>Verified live.</strong> The reader page and Markdown match the approved revision. <a href="{{ author_studio.review.receipt.live_url }}" rel="noopener noreferrer" target="_blank" hx-boost="false">Open live page</a></p>
+    {% elif deployment == "different_revision" %}
+    <p><strong>The site is serving a different revision.</strong> Check the deployment with your release operator, then check again.</p>
+    {% elif deployment == "rollback" %}
+    <p><strong>Rollback hold active.</strong> Ask your release operator to confirm the restored version before publishing again.</p>
+    {% elif deployment == "mismatch" %}
+    <p><strong>Published content differs.</strong> Ask your release operator to compare the reader page and Markdown with this revision and assess rollback.</p>
+    {% elif deployment == "review_unverified" %}
+    <p><strong>Approval unverified.</strong> Check GitHub to see whether this revision was approved before it merged. Studio skipped the live check.</p>
+    {% elif deployment == "restricted" %}
+    <p><strong>Live check skipped.</strong> Studio only checks pages explicitly marked public and ready to publish.</p>
+    {% elif deployment == "unavailable" %}
+    <p><strong>Live check unavailable.</strong> Try again later or ask your release operator to verify the deployment.</p>
+    {% else %}
+    <p>Deployment is unverified. Ask your release operator to check the live site.</p>
+    {% end %}
+    <p>Merged on GitHub. The saved page matches commit <code>{{ author_studio.review.receipt.merge_commit }}</code>.</p>
+    {% elif author_studio.review.receipt.state == "closed" %}
+    <p>Closed without merging. Preview access has ended.</p>
+    {% else %}
+    {% let feedback = author_studio.review.receipt.review_status %}
+    {% if feedback == "draft" %}
+    <p><strong>Draft pull request.</strong> Check the preview, then mark the PR ready on GitHub and request a review.</p>
+    {% elif feedback == "changes_requested" %}
+    <p><strong>Changes requested.</strong> Read the feedback on GitHub, then return to your original Studio tab to edit, save and resubmit.</p>
+    {% elif feedback == "approval_recorded" %}
+    <p><strong>Approval recorded for this revision.</strong> Confirm all required reviews and checks on GitHub before merging.</p>
+    {% elif feedback == "outdated" %}
+    <p><strong>Feedback is on an earlier revision.</strong> Request a new review on GitHub for this revision.</p>
+    {% elif feedback == "waiting" %}
+    <p><strong>Waiting for review.</strong> Check reviewer assignments on GitHub.</p>
+    {% elif feedback == "ready" %}
+    <p><strong>Ready for review.</strong> Check review status for feedback on this revision.</p>
+    {% else %}
+    <p><strong>Review status unavailable.</strong> Open the pull request to check feedback on GitHub.</p>
+    {% end %}
+    {% end %}
     <p>
       <a href="https://github.com/{{ author_studio.review.repository }}/pull/{{ author_studio.review.receipt.pull_number }}" target="_blank" rel="noopener noreferrer" hx-boost="false">Open pull request #{{ author_studio.review.receipt.pull_number }}</a>
       in {{ author_studio.review.repository }}.
     </p>
-    {% if author_studio.review.receipt.merged %}
-    <p>Merged on GitHub. The saved page matches commit <code>{{ author_studio.review.receipt.merge_commit }}</code>. Deployment is unverified.</p>
-    {% elif author_studio.review.receipt.state == "closed" %}
-    <p>Closed without merging. Preview access has ended.</p>
-    {% else %}
-    <p>Review commit <code>{{ author_studio.review.receipt.head_commit }}</code> on GitHub before merging.</p>
+    {% if author_studio.review.receipt.head_commit and author_studio.review.receipt.state == "open" %}
+    <p>Review commit <code>{{ author_studio.review.receipt.head_commit }}</code></p>
     {% end %}
     {% else %}
     <p>Submitted for review as #{{ author_studio.review.receipt.pull_number }}
