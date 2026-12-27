@@ -106,9 +106,6 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
   #page-root [data-reference-layout="python"] {
     /* The module path is already beside the member list. */
     #page-content:has(.fura-py-browser) .chirp-theme-docs-layout__hero .fura-hero__title { display:none; }
-    #docs-sidebar .chirp-theme-docs-nav__link--api .chirp-theme-docs-nav__label {
-      display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-    }
   }
   #page-root [data-reference-layout="api"] #page-content:has(.fura-api-reference__operation) {
     .chirp-theme-docs-layout__hero .fura-hero__subtitle {

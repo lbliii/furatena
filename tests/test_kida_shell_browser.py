@@ -1092,10 +1092,12 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                     elif await page.locator(".story-hero").count():
                         await _assert_full_width_hero(page, ".story-hero")
                     if path == "/docs/operations/check-and-lint/":
-                        hero = page.locator(".docs-field-guide > div")
-                        layers = await hero.evaluate("el => getComputedStyle(el).backgroundImage")
-                        scene = "night" if theme == "dark" else "day"
-                        assert f"engraved-{scene}.svg" in layers
+                        switcher = page.locator(".docs-field-guide > .docs-section-card")
+                        await expect(switcher).to_have_css("background-image", "none")
+                        if width == 1440:
+                            assert await switcher.evaluate(
+                                "el => 24 <= el.offsetHeight && el.offsetHeight <= 34"
+                            )
                     assert await page.evaluate("""() => {
                         const root = document.querySelector('.fura-root');
                         return Boolean(getComputedStyle(root).getPropertyValue('--paper'))
@@ -1209,6 +1211,28 @@ async def test_section_card_and_mobile_journey_labels() -> None:
                 assert await page.evaluate("document.documentElement.scrollWidth") <= width
 
             card = page.locator(".docs-section-card button")
+            await page.set_viewport_size({"width": 1280, "height": 720})
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await page.evaluate("document.fonts.ready")
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
+            rail = page.locator("#docs-sidebar .chirp-theme-docs-nav")
+            active = rail.locator("a[aria-current=page]")
+            await expect(active).to_have_text("Quickstart")
+            await expect(rail.locator(".docs-sibling-sections a").last).to_be_in_viewport(ratio=1)
+            assert await card.evaluate("el => 24 <= el.offsetHeight && el.offsetHeight <= 32")
+            assert await active.evaluate("el => 24 <= el.offsetHeight && el.offsetHeight <= 32")
+            # On a short screen the catalog scrolls independently of the article.
+            await page.set_viewport_size({"width": 1280, "height": 380})
+            catalog = page.locator("#docs-sidebar .chirp-theme-doc-catalog")
+            await catalog.evaluate("el => el.scrollTop = 96")
+            await rail.get_by_role("link", name="Installation", exact=True).click()
+            await expect(active).to_have_text("Installation")
+            await expect(active).to_be_in_viewport(ratio=1)
+            await page.wait_for_function(
+                """() => Math.abs(document.querySelector(
+                    '#docs-sidebar .chirp-theme-doc-catalog').scrollTop - 96) < 2""",
+                timeout=4000,
+            )
             sheet = page.locator("#reader-sections")
             drawer = page.get_by_role("button", name="Toggle navigation sidebar")
             for width in (1024, 400):
@@ -1216,6 +1240,7 @@ async def test_section_card_and_mobile_journey_labels() -> None:
                 await page.goto(ORIGIN + "/docs/get-started/")
                 if width == 400:
                     await drawer.click()
+                    assert await card.evaluate("el => el.offsetHeight >= 40")
                 await expect(card).to_have_accessible_name("Switch section, Adopt")
                 await expect(
                     page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary")

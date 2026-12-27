@@ -847,7 +847,7 @@ html:has(.gilded) {
   }
 }
 #page-root:has(.gilded, .docs-bar) {
-  .docs-field-guide div {
+  .docs-field-guide div:not(.docs-section-card) {
     background:
       linear-gradient(90deg, var(--wash) 5%, transparent 130%),
       var(--vignette) 72% center/cover;

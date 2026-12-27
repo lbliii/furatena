@@ -442,6 +442,52 @@ class TestFullStaticExportSmoke:
         assert "https://example.github.io/furatena/" in html
 
 
+def test_frozen_rail_preserves_short_labels_across_incremental_exports(tmp_path: Path) -> None:
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+
+    config = tmp_path / "docs.yaml"
+    content = tmp_path / "content"
+    section = content / "docs" / "guides"
+    section.mkdir(parents=True)
+    write_minimal_docs_yaml(config)
+    write_inline_mounts(config, content)
+    (content / "_index.md").write_text("---\ntitle: Home\n---\nWelcome.\n")
+    (section / "_index.md").write_text("---\ntitle: Guides\n---\nGuides.\n")
+    (section / "intro.md").write_text("---\ntitle: Introduction\n---\nHello.\n")
+    (section / "unpublished-reader-canary.md").write_text(
+        "---\ntitle: Private reader canary\ndraft: true\nnav_title: Unpublished label\n---\nDraft canary.\n"
+    )
+    frozen = tmp_path / "frozen"
+    public = tmp_path / "public"
+    for label in ("Install", "Set up"):
+        (section / "install.md").write_text(
+            f"---\ntitle: Installing the package\nnav_title: {label}\n---\nInstructions.\n"
+        )
+        freeze_catalog(FreezeCatalogOptions(config, tmp_path, tmp_path, frozen, autodoc=False))
+        docs = DocsApp.from_paths(
+            config,
+            repo_root=tmp_path,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+        )
+        export_static_site(
+            docs, StaticExportOptions(output_dir=public, frozen_dir=frozen, incremental=True)
+        )
+        sidebar = (
+            (public / "docs/guides/intro/index.html")
+            .read_text()
+            .split('id="docs-sidebar"', 1)[1]
+            .split("</aside>", 1)[0]
+        )
+        fragment = (public / "_nav/en/docs-guides/sidebar.html").read_text()
+        assert f">{label}</span>" in sidebar and f">{label}</span>" in fragment
+        assert "Installing the package" not in sidebar
+        assert "Installing the package" in (public / "docs/guides/install/index.html").read_text()
+        assert "Installing the package" in (public / "search.json").read_text()
+        scope = frozen / "mounts/chirp/document-scope.json"
+        assert "Unpublished label" not in scope.read_text()
+
+
 class TestBodyMdFreeze:
     def test_frozen_catalog_restores_body_md(self) -> None:
         if not (FROZEN_DIR / "catalog.json").is_file():

@@ -87,6 +87,46 @@
     }
   }
 
+  // Remember one scroll offset per tab. The scrolling element is the
+  // catalog on desktop, its secondary column in the drawer, or the tree
+  // itself in a custom theme. Never scroll the article to reveal a link.
+  function railScroller(tree) {
+    for (let node = tree; node && node.id !== 'docs-sidebar'; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+    }
+    return null;
+  }
+
+  function keepPlace(tree) {
+    const key = tree.closest('#docs-sidebar')?.dataset.furaNavSrc ||
+      tree.querySelector('a[href]')?.getAttribute('href');
+    if (!key) return;
+    // Capture before the drawer closes, including keyboard activation.
+    tree.addEventListener('click', event => {
+      if (!event.target.closest('a[href]') || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const top = railScroller(tree)?.scrollTop || 0;
+      try { sessionStorage.setItem('fura-rail', JSON.stringify([key, top])); } catch {}
+    }, true);
+    const active = tree.querySelector('a[aria-current=page]');
+    if (!active) return;
+    // A closed drawer has no geometry. Wait for the first visible layout.
+    const observer = new ResizeObserver(() => {
+      if (!active.getClientRects().length) return;
+      observer.disconnect();
+      const scroller = railScroller(tree);
+      if (!scroller) return;
+      try {
+        const [section, top] = JSON.parse(sessionStorage.getItem('fura-rail') || '[]');
+        if (section === key && Number.isFinite(top)) scroller.scrollTop = top;
+      } catch {}
+      const offset = active.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      if (offset < 0 || offset + active.offsetHeight > scroller.clientHeight) {
+        scroller.scrollTop += offset - scroller.clientHeight / 3;
+      }
+    });
+    observer.observe(tree);
+  }
+
   // Search only the links shipped in this authorized section. Preserve the
   // disclosure tree so clearing the filter restores the original reading state.
   var preparedTrees = new WeakSet();
@@ -117,6 +157,7 @@
       tree.replaceChildren(directory);
       return;
     }
+    keepPlace(tree);
     const links = Array.from(tree.querySelectorAll('a[href]'));
     // The symbol index already has a finder. Open the single package
     // root so the rail displays its namespaces rather than a second input.
@@ -135,12 +176,6 @@
       const count = header.nextElementSibling?.querySelectorAll('a[href]').length;
       if (count) header.dataset.pages = count;
     }
-    const active = tree.querySelector('a[aria-current=page]');
-    if (active) requestAnimationFrame(() => {
-      if (!active.isConnected || !tree.clientHeight || tree.scrollTop) return;
-      const offset = active.getBoundingClientRect().top - tree.getBoundingClientRect().top;
-      if (offset + active.offsetHeight > tree.clientHeight) tree.scrollTop = offset - tree.clientHeight / 3;
-    });
     const field = document.createElement('input');
     field.type = 'search';
     field.dataset.treeFilter = '';
