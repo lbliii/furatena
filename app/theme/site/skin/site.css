@@ -796,11 +796,12 @@
     .search-workspace-panel__stat strong {font-size:14px;color:var(--ink)}
     .search-workspace-panel__intro,.search-workspace-panel__stat--tags,.search-product-card__mark {display:none}
     .search-workspace-panel__active {color:var(--muted);font:500 13px/1.4 var(--interface);overflow-wrap:anywhere}
-    .search-workspace-panel__reset {order:2;color:var(--jade);font:500 13px/36px var(--interface);margin-left:auto}
+    .search-workspace-panel__reset {order:2;color:var(--jade);display:inline-flex;align-items:center;justify-content:center;
+      min-height:var(--reader-row);min-width:var(--reader-target);font:500 13px/1.4 var(--interface);margin-inline-start:auto}
     .search-workspace-panel__topics {order:1;min-width:0;max-width:100%;padding:0;border:none;margin:0;background:none}
     .search-workspace-panel__topics[open],.search-workspace-panel__strip {order:3;flex:1 0 100%}
     :is(.search-workspace-panel__topics,.search-product-card__matches) summary {
-      display:list-item;cursor:pointer;font:500 13px/2.6 var(--interface);color:var(--jade);
+      display:list-item;cursor:pointer;font:500 13px/var(--reader-row) var(--interface);color:var(--jade);
       background:none;border:none;padding:0;margin:0;overflow-wrap:anywhere;
     }
     .search-product-grid,.search-page__results-list {display:block;margin:0;padding:0;list-style:none}
@@ -872,9 +873,9 @@
       :is(.search-shell-mount-rail__item,.search-shell-scope-rail__item) {padding-block:11px}
       .search-workspace {padding:22px 16px}
       .search-workspace__header {gap:12px}
-      .search-workspace__input-wrap {flex:1 1 140px;padding-inline:0 9px;gap:0}
-      .search-workspace__scope {max-width:44%}
-      .search-workspace__scope-select {max-width:100%}
+      .search-workspace__input-wrap {flex:1 1 0;min-width:0;padding-inline:0 9px;gap:0}
+      .search-workspace__scope {max-width:50%}
+      .search-workspace__scope-select {max-width:100%;font-size:var(--reader-field-size);padding-inline:6px}
       .search-workspace__global {margin:0}
       .search-product-card__stats {display:none}
       .search-workspace-panel__stat:nth-child(2) {display:none}

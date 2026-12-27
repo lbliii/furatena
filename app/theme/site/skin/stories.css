@@ -25,16 +25,22 @@
     border: 0;
     background: none;
   }
-  .tools .switch,
-  .tools .menu {
-    width: 38px;
-    height: 38px;
+  .top .tools :is(.switch, .menu, .lens) {
+    width: var(--reader-touch);
+    height: var(--reader-touch);
+    min-width: 0;
     place-content: center;
+    border-radius: var(--reader-radius);
+    &:focus-visible { outline: var(--reader-focus-ring); outline-offset: -2px; }
+    &:enabled:active { background-color: var(--reader-pressed); }
+    @media (pointer: coarse), (width < 64rem) {
+      box-sizing: border-box;
+      border: var(--reader-hit-border);
+      background-clip: padding-box;
+      border-radius: var(--reader-hit-radius);
+    }
   }
-  .tools .lens {
-    width: 36px;
-    min-height: 38px;
-  }
+  .top .brand { min-height: var(--reader-touch); }
   .tools .finish {
     color: var(--gold);
     padding-inline: 7px;
@@ -449,9 +455,6 @@
     .tools .finish {
       padding: 0;
     }
-    .tools button {
-      min-height: 42px;
-    }
     .chips {
       grid-template-columns: repeat(3, 1fr);
     }
@@ -509,8 +512,6 @@ body:has(.gilded dialog[open]) {
     box-shadow: none;
     border: none;
     background: none;
-    min-width: 36px;
-    width: 36px;
     padding: 0;
   }
   .tools .switch {
@@ -600,7 +601,7 @@ body:has(.gilded dialog[open]) {
   .valley-study .rosettes pre {
     background: transparent;
     color: var(--reader-code-text);
-    padding: 18px 48px 18px 18px;
+    padding: 18px; padding-inline-end: calc(var(--reader-row) + 1rem);
     white-space: pre-wrap;
     border: 0;
     margin: 0;
@@ -628,15 +629,15 @@ body:has(.gilded dialog[open]) {
     position: static;
     display: grid;
     place-content: center;
-    height: 32px;
-    width: 32px;
+    height: var(--reader-row);
+    width: var(--reader-row);
     background: none;
     border: none;
     opacity: 1;
     color: var(--reader-code-text);
   }
   .valley-study .rosettes button:hover {
-    background: #ffffff15;
+    background: var(--selection);
   }
   @media (max-width: 870px) {
     .tools .menu {
@@ -649,9 +650,6 @@ body:has(.gilded dialog[open]) {
     }
     .brand {
       min-width: max-content;
-    }
-    .tools .lens {
-      height: 42px;
     }
     .valley-study > h2 {
       margin-top: 18px;
@@ -690,10 +688,21 @@ html:has(.gilded) {
 #page-root:has(.docs-bar .gilded-header, #author-dashboard, #author-studio-workspace) {
   --bar-height: 57px;
   @media (width < 64rem) { --bar-height: 53px; }
+  /* Track the active grid, including the two-column reader before the outline appears. */
+  @media (64rem <= width < 80rem) {
+    &:has([data-reader-guide]) .docs-bar .gilded .top .bar {
+      width: var(--reader-width, var(--reader-rail-width)); max-width: none;
+    }
+  }
+  @media (width >= 80rem) {
+    &:has([data-reference-layout] [data-reader-guide]) .docs-bar .gilded .top .bar {
+      width: var(--reader-reference-width); max-width: none;
+    }
+  }
   & .gilded.gilded-header .top .bar {
     height: calc(var(--bar-height) - 1px);
     position: relative;
-    .brand { font-size: 19px; gap: 5px; }
+    .brand { font-size: 19px; gap: 5px; min-height: var(--reader-row); }
     .brand .brand-mark { width: 25px; height: 25px; }
     .tools {
       gap: 1px;
@@ -702,6 +711,7 @@ html:has(.gilded) {
         align-items: center;
         justify-content: center;
         width: var(--reader-row);
+        min-width: var(--reader-row);
         height: var(--reader-row);
         min-height: 0;
         padding: 0;
@@ -709,7 +719,12 @@ html:has(.gilded) {
         background: transparent;
         border: 0;
         border-radius: var(--reader-radius);
-        &:is(:hover,:focus-visible,[aria-expanded=true]) { background: var(--selection); color: var(--jade); }
+        &:is(:hover,:focus-visible,[aria-expanded=true]) { background-color: var(--selection); color: var(--jade); }
+        @media (pointer: coarse), (width < 64rem) {
+          border: var(--reader-hit-border);
+          border-radius: var(--reader-hit-radius);
+          background-clip: padding-box;
+        }
       }
       .docs-spaces span { display: none; }
       .docs-spaces svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill: none; }
@@ -812,9 +827,6 @@ html:has(.gilded) {
 #page-root:has(.gilded) .gilded .top .bar {
   padding: 0;
 }
-#page-root:has(.gilded) .gilded .top .tools .switch {
-  width: 38px;
-}
 @media (max-width: 680px) {
   #page-root:has(.gilded) .gilded .brand {
     font-size: 20px;
@@ -865,12 +877,12 @@ html:has(.gilded) {
     background: transparent;
   }
   .search-modal__input-wrapper { gap: 8px; }
-  .search-modal__input { font-size: 16px; height: 36px; }
+  .search-modal__input { font-size: var(--reader-field-size); height: var(--reader-row); }
   .search-modal__close {
-    width: var(--reader-target, 28px);
-    height: var(--reader-target, 28px);
+    width: var(--reader-target);
+    height: var(--reader-target);
     border: 0;
-    border-radius: var(--reader-radius, 5px);
+    border-radius: var(--reader-radius);
   }
   .search-modal__header:focus-within {
     border-color: var(--filament);
@@ -888,12 +900,13 @@ html:has(.gilded) {
   }
   .search-scopes button {
     color: var(--quiet);
-    font: 500 12px var(--interface);
+    font: 500 var(--reader-caption)/1.4 var(--interface);
+    min-width: var(--reader-target);
     background: none;
     padding: 4px 10px;
-    min-height: var(--reader-target, 28px);
+    min-height: var(--reader-target);
     border: none;
-    border-radius: var(--reader-radius, 5px);
+    border-radius: var(--reader-radius);
     cursor: pointer;
   }
   .search-scopes button:is([aria-pressed="true"], :hover) {
@@ -912,9 +925,9 @@ html:has(.gilded) {
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 1px 8px;
-    min-height: 36px;
+    min-height: var(--reader-row);
     padding: 7px 10px;
-    border-radius: var(--reader-radius, 5px);
+    border-radius: var(--reader-radius);
     font: 500 14px/1.4 var(--interface);
     text-align: start;
     overflow-wrap: anywhere;
@@ -936,7 +949,7 @@ html:has(.gilded) {
   }
   .docs-shortcuts a:not([hidden]), a[data-story] {
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
+    align-items: center;
     & strong { font-weight: 600; }
     & small { grid-area: 1 / 2; }
     & span {
@@ -959,10 +972,6 @@ html:has(.gilded) {
     padding: 4px 12px;
     background: transparent;
     border-color: var(--fine);
-  }
-  @media (pointer: coarse), (max-width: 640px) {
-    .search-modal__close { width: 40px; height: 40px; }
-    .search-scopes button, .docs-shortcuts a:not([hidden]), .search-modal__result-link, .docs-all-results { min-height: 40px; }
   }
   @media (max-width: 640px), (max-height: 520px) {
     .search-modal__container {
@@ -994,7 +1003,7 @@ html:has(.gilded) {
   @media (width < 64rem) {
     --bar-height: 65px;
     .docs-bar .gilded .top .bar {
-      padding-inline-start: 42px;
+      padding-inline-start: calc(var(--reader-row) + var(--reader-tool-gap));
       width: 96%;
     }
     .docs-sidebar-toggle[aria-controls] {
@@ -1018,10 +1027,6 @@ html:has(.gilded) {
   @media (width < 365px) {
     .docs-bar .gilded .tools {
       gap: 0;
-    }
-    .docs-bar .gilded .tools button {
-      min-width: 32px;
-      width: 32px;
     }
   }
 }

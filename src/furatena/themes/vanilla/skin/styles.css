@@ -65,8 +65,8 @@
     }
     & .brand-word { color: var(--ink); font-size: 1.05rem; }
     & :is(.nav-search-trigger,.theme-dropdown__button,.chirp-theme-shell__mobile-toggle,.fura-navbar-dropdown__trigger) {
-      min-height: 40px;
-      min-width: 40px;
+      min-height: var(--reader-touch);
+      min-width: var(--reader-touch);
       padding-inline: .6rem;
       border: 0;
       border-radius: .45rem;
@@ -157,7 +157,10 @@
       & .brand-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       & .fura-navbar__links { flex: none; margin: 0; gap: 0; }
       & .chirp-theme-shell__actions { gap: 0; }
-      & .theme-dropdown__button { width: 40px; }
+      & :is(.theme-dropdown__button, .chirp-theme-shell__mobile-toggle) {
+        width: var(--reader-touch); padding: 0; justify-content: center;
+        & svg { flex: none; width: var(--reader-icon); height: var(--reader-icon); }
+      }
     }
   }
 
@@ -327,7 +330,7 @@
     }
   }
   #page-root:has(.docs-bar) #docs-sidebar .docs-field-guide {
-    & .nav-search-trigger { min-height: 40px; border-radius: .6rem; background: var(--vanilla-soft); }
+    & .nav-search-trigger { min-height: var(--reader-touch); border-radius: .6rem; background: var(--vanilla-soft); }
     & .docs-section-card {
       & span, & strong { white-space: normal; overflow-wrap: anywhere; }
       margin-top: .8rem;
@@ -429,7 +432,12 @@
     & .search-workspace__command-row { align-items: stretch; }
     & .search-workspace__global { align-self: center; }
     & .search-workspace__input { font-size: 1rem; }
-    & .search-workspace-panel__reset { display: inline-flex; min-height: 40px; align-items: center; }
+    & .search-workspace-panel__summary { align-items: center; }
+    & .search-workspace-panel__reset, & .search-workspace-panel__topics summary {
+      min-height: var(--reader-row); min-width: var(--reader-target);
+      align-content: center; padding-block: 0;
+    }
+    & .search-workspace-panel__reset { display: inline-flex; align-items: center; }
   }
   /* The left rail already lists every section on wide screens. Keep the
      discovery space for matching titles, topics and query-specific counts. */
@@ -674,17 +682,9 @@
     }
   }
   #page-root #page-content .docs-content .fura-request {
-    & .fura-request__example {
-      background: #131f38;
-      color: #f3f6ff;
-      border-color: #344261;
-      & .fura-request__bar, & small { color: #c0cde5; }
-      & .api-key { color: #9bbfff; }
-      & [aria-pressed=true] { text-decoration-color: #98baff; }
-    }
     & .fura-request__bar {
       gap: .75rem;
-      & button { min-height: 2.5rem; }
+      & button { min-height: var(--reader-row); }
       & [data-example-status] { color: light-dark(#007456,#71e3bf); background: transparent; }
     }
     & .fura-request__schema {
@@ -773,11 +773,6 @@
     }
     & .fura-request__rail {
       & .fura-request__bar { gap: .7rem; padding-inline: .9rem; }
-      & .fura-request__example {
-        border: 1px solid #ffffff22; background: #131f38; box-shadow: 0 5px 12px #13245610;
-        & .fura-request__bar { background: #ffffff08; }
-        & :focus-visible { outline-color: #b0caff; }
-      }
       & .fura-request__schema [data-example-status] { background: color-mix(in srgb,currentColor 10%,transparent); }
     }
     @media (width < 34rem) {
@@ -949,12 +944,12 @@
         }
         & .fura-inspector__shape > div { position: relative; padding-inline-start: 1.1rem; }
         & .fura-inspector__shape > div::before {
-          content: ""; width: .5rem; height: 55%; border: solid #8097bf88; border-width: 0 0 1px 1px;
+          content: ""; width: .5rem; height: 55%; border: solid var(--ref-rule); border-width: 0 0 1px 1px;
           position: absolute; left: .15rem; top: 0;
         }
         & .fura-inspector__shape > div:has(+ div)::before { height: 100%; border-bottom: none; }
         & .fura-inspector__shape > div:has(+ div)::after {
-          content: ""; position: absolute; top: 55%; left: .15rem; width: .5rem; border-top: 1px solid #8097bf88;
+          content: ""; position: absolute; top: 55%; left: .15rem; width: .5rem; border-top: 1px solid var(--ref-rule);
         }
       }
       @media (min-width: 67rem) {
@@ -1285,7 +1280,6 @@
       }
       & .fura-py-body > :is(p,ul,ol) { margin-block: .9rem; line-height: 1.65; }
       & .fura-py-body li + li { margin-top: .3rem; }
-      & .fura-py-usage .rosettes { background: #131f38; }
     }
     & .fura-packages {
       grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: .45rem .8rem;
@@ -1712,9 +1706,14 @@
     & .fura-navbar :is(.theme-dropdown__button,.chirp-theme-shell__mobile-toggle,.fura-navbar-dropdown__trigger):is(:hover,:focus-visible,[aria-expanded=true]) { background: var(--mast-hover, #ffffff16); }
     & .fura-navbar .nav-search-trigger {
       background: var(--mast-hover, #ffffff0e); color: var(--mast-link, #ced9eb); border-color: var(--mast-rule, #ffffff30);
-      border-radius: .42rem; min-height: 34px;
+      border-radius: .42rem; min-height: calc(var(--reader-row) + 2px);
+      @media (width < 48rem) {
+        box-sizing: border-box; padding: 0; width: var(--reader-touch); min-height: var(--reader-touch);
+        border: var(--reader-hit-border); border-radius: var(--reader-hit-radius);
+        background-clip: padding-box;
+      }
       & kbd { color: inherit; background: transparent; border-color: var(--mast-rule, #ffffff3d); }
-      &:hover { border-color: var(--mast-active); }
+      @media (width >= 48rem) { &:hover { border-color: var(--mast-active); } }
     }
     & .docs-direct-links {
       border-color: var(--mast-rule, #ffffff30);
@@ -1745,16 +1744,33 @@
       & > a { padding: .43rem .65rem; gap: .1rem .6rem; align-items: baseline; grid-template-columns: 4rem minmax(0,1fr); }
       & > a code { font: 560 var(--size-code)/1.4 var(--mono); }
       & > a small { grid-column: 2; text-align: start; font-size: var(--size-note); line-height: 1.35; }
-      & > button { width: 2rem; height: 2rem; border-radius: .35rem; margin-inline-end: .25rem; }
+      & > button {
+        width: var(--reader-row); height: var(--reader-row); padding: 0;
+        border-radius: var(--reader-radius); margin-inline-end: .25rem;
+        @media (pointer: coarse), (width < 64rem) {
+          border: var(--reader-hit-border); border-radius: var(--reader-hit-radius);
+          background-clip: padding-box;
+        }
+      }
     }
   }
   #page-root [data-reference-layout=api] #page-content .fura-api-reference__index {
     & .fura-jump { gap: .45rem; }
-    & .fura-jump label input { min-height: 2.4rem; padding-block: .4rem; }
-    & .fura-jump label input[type=search] { min-height: 2.45rem; }
-    & .fura-jump .fura-operation-pages:not([hidden]) { min-height: 2.1rem; }
-    & .fura-jump .fura-operation-pages:not([hidden]) > button:not([hidden]) { width: 2rem; height: 2rem; }
-    & .fura-jump .fura-methods button { min-height: 2rem; border-radius: .35rem; }
+    & .fura-jump label input[type=search] {
+      min-height: var(--reader-row); padding-block: .4rem;
+      &::placeholder { color: var(--vanilla-muted); opacity: 1; }
+    }
+    & .fura-jump .fura-operation-pages:not([hidden]) { min-height: var(--reader-row); }
+    & .fura-jump .fura-operation-pages:not([hidden]) > button:not([hidden]) {
+      width: var(--reader-row); height: var(--reader-row);
+    }
+    & .fura-jump .fura-methods button {
+      min-height: var(--reader-row); border-radius: var(--reader-radius);
+      @media (pointer: coarse), (width < 64rem) {
+        border: var(--reader-hit-border); border-radius: var(--reader-hit-radius);
+        background-clip: padding-box; padding-block: 0;
+      }
+    }
     & .fura-inspector { padding: 1rem; border-radius: .55rem; box-shadow: none; }
     & .fura-inspector > h3 { margin: .65rem 0 .4rem; font-size: 1.22rem; }
   }
@@ -1868,7 +1884,6 @@
 
 @media screen {
   #page-root #page-content .docs-content {
-    & .fura-py-usage .code-header-inline [data-try-code] { color: #9bf4ce; }
     & .fura-py-usage pre, & .fura-py-usage pre code,
     & .fura-py-signature pre, & .fura-py-signature pre code,
     & .fura-cli-terminal .fura-cli-line code {

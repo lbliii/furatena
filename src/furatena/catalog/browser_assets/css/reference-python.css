@@ -56,7 +56,9 @@
           width: 100%;
           min-width: 0;
           color: inherit;
-          font-size: 1rem;
+          font-size: var(--reader-field-size);
+          &::placeholder { color: var(--py-quiet); opacity: 1; }
+          &:focus-visible { outline: var(--reader-focus-ring); outline-offset: -2px; }
         }
         & > div {
           display: block;
@@ -69,6 +71,7 @@
           display: flex;
           align-items: baseline;
           gap: .55rem;
+          min-height: var(--reader-row);
           padding: .55rem .45rem;
           font: 400 .8rem/1.5 var(--py-mono);
           text-decoration: none;
@@ -161,31 +164,10 @@
       letter-spacing: -.025em;
     }
     #page-content .docs-content .fura-py-usage {
-      --reader-code-text: #f5faf5;
-      --reader-code-bg: #102e2a;
       .fura-py-label { margin-top: 0; }
-      .rosettes {
-        background: #102e2a;
-        color: #f5faf5;
-        border-radius: .75rem;
-        overflow: hidden;
+      .code-header-inline:not(:has(.code-language))::before {
+        content: 'Python'; margin-inline-end: auto; font: var(--reader-code-label);
       }
-      .rosettes :is(.code-block-wrapper, .code-header-inline, pre, code, button) {
-        color: inherit;
-        background: transparent;
-        box-shadow: none;
-        border: none;
-      }
-      .rosettes .code-block-wrapper .code-header-inline {
-        display: flex; align-items: center; padding: .5rem .9rem;
-        border-bottom: 1px solid #ffffff25;
-        font: 600 .84rem/1.5 var(--interface, system-ui); color: #bdd8d1;
-        .code-copy-button { position: static; background: transparent; color: white; box-shadow: none; }
-      }
-      .code-header-inline::before { content: 'Python'; margin-right: auto; }
-      .rosettes pre code span { color: inherit; }
-      .rosettes pre code :is(.syntax-keyword, .syntax-control, .syntax-declaration, .syntax-import) { color: #92e9cf; }
-      .rosettes pre code .syntax-string { color: #fcda91; }
     }
     .fura-py-return a, table.fura-py-fields a { text-decoration: underline; text-underline-offset: .2em; }
     .fura-py-return { font: .92rem/1.55 var(--py-mono); }

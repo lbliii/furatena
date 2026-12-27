@@ -75,6 +75,80 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+async def test_reader_touch_controls_keep_a_compact_face_and_a_live_edge() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        workers=2,
+        autodoc_config=REPO / "config/autodoc.yaml",
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 320, "height": 740}, has_touch=True, reduced_motion="reduce"
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await expect(page.locator("[data-reader-guide]")).to_have_attribute(
+                "data-ready", "true"
+            )
+            await page.evaluate("document.fonts.ready")
+
+            async def check_face(selector: str) -> None:
+                button = page.locator(selector).filter(visible=True).first
+                await button.scroll_into_view_if_needed()
+                assert await button.evaluate("""el => {
+                    const css = getComputedStyle(el);
+                    const size = token => parseFloat(css.getPropertyValue(token));
+                    const rect = el.getBoundingClientRect();
+                    const face = size('--reader-face'), target = size('--reader-touch');
+                    const inset = parseFloat(css.borderTopWidth);
+                    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+                    const icon = el.querySelector('svg')?.getBoundingClientRect();
+                    return face < target && rect.width === target && rect.height === target
+                        && rect.width - 2 * inset === face && css.backgroundClip === 'padding-box'
+                        && [rect.left + 1, rect.right - 1].every(px =>
+                            el.contains(document.elementFromPoint(px, y)))
+                        && (!icon || (Math.abs(icon.x + icon.width / 2 - x) < 1
+                            && Math.abs(icon.y + icon.height / 2 - y) < 1));
+                }"""), selector
+
+            for selector in (
+                ".docs-sidebar-toggle",
+                ".docs-search",
+                "[data-action=copy-url]",
+                ".chirp-theme-page-actions__trigger",
+                ".code-copy-button",
+                "[data-expand-code]",
+            ):
+                await check_face(selector)
+            await page.locator("[data-expand-code]").first.tap(position={"x": 1, "y": 20})
+            await check_face(".fura-code-toolbar [aria-label=Edit]")
+            await page.keyboard.press("Escape")
+            await page.locator(".docs-search").first.tap()
+            await check_face("[data-search-commands]")
+            await check_face(".search-modal__close")
+            await check_face(".search-scopes button")
+            await page.keyboard.press("Escape")
+            await page.goto(ORIGIN + "/docs/authoring/directives/")
+            field = page.locator(".fura-api-embed [data-local-fields] input").first
+            await expect(field).to_be_visible()
+            assert await field.evaluate("""el => {
+                const css = getComputedStyle(el);
+                return el.offsetHeight >= parseFloat(css.getPropertyValue('--reader-row'))
+                    && css.fontSize === css.getPropertyValue('--reader-field-size').trim()
+                    && el.offsetWidth === el.parentElement.clientWidth;
+            }""")
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
 async def test_heading_copy_feedback_keeps_focus_for_retry() -> None:
     docs = DocsApp.from_paths(
         REPO / "app/docs.yaml",
@@ -1262,7 +1336,7 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
             await search.press("Escape")
             await expect(page.locator(".docs-search")).to_be_focused()
 
-            for width in (320, 390, 768, 1080):
+            for width in (320, 390, 768, 1023, 1024, 1080, 1279):
                 await page.set_viewport_size({"width": width, "height": 844})
                 await page.evaluate("document.fonts.ready")
                 assert await page.evaluate("""() => {
@@ -1274,7 +1348,10 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                     const crumbs = [...document.querySelectorAll('.fura-breadcrumbs a')]
                         .map(a => a.getBoundingClientRect());
                     const drawer = box('.docs-sidebar-toggle');
+                    const bar = box('.docs-bar .bar'), grid = box('.chirp-theme-docs-layout');
                     return aligned(crumbs)
+                        && (drawer.width || (Math.abs(bar.left - grid.left) < 1
+                            && Math.abs(bar.right - grid.right) < 1))
                         && (!drawer.width || (drawer.width === 40 && drawer.height === 40))
                         && Math.abs(crumbs[0].left - box('.fura-hero__title').left) < 1
                         && aligned([box('.docs-search'), box('.docs-brand'),

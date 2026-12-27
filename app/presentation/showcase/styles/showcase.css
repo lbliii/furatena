@@ -74,6 +74,7 @@
   }
   & h2 a { color: inherit; }
   & h2 em { display: inline; font: italic 1em Georgia, serif; color: var(--quiet); margin-left: .15em; }
+  & .recipe { display: inline-flex; align-items: center; min-height: var(--reader-row); }
   & .recipe, & .construction a:not(.permalink) {
     font: 550 14px/1.6 var(--interface);
     color: var(--accent);

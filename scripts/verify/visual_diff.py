@@ -31,6 +31,7 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 from playwright.async_api import Browser, Page, async_playwright
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 DISABLE_ANIMATIONS_CSS = """
 *, *::before, *::after {
@@ -151,7 +152,8 @@ async def capture_page(
 ) -> list[str]:
     errors: list[str] = []
     context = await browser.new_context(
-        viewport=viewport,
+        viewport={"width": viewport["width"], "height": viewport["height"]},
+        has_touch=bool(viewport.get("touch")),
         color_scheme=color_scheme,
         reduced_motion="reduce",
         java_script_enabled=js_enabled,
@@ -173,15 +175,29 @@ async def capture_page(
 
         for step in steps or []:
             action = step["action"]
-            if action == "click":
-                vis = page.locator(f"{step['selector']} >> visible=true").first
-                if await vis.count() == 0:
-                    await page.evaluate(
-                        "sel => document.querySelector(sel)?.click()", step["selector"]
-                    )
-                else:
-                    await vis.click()
-                await wait_for_settled(page, js_enabled=js_enabled)
+            if action in {"click", "hover", "center", "fill", "visible"}:
+                target = page.locator(step["selector"]).filter(visible=True).first
+                try:
+                    await target.wait_for(state="visible", timeout=5000)
+                    if action == "click" and viewport.get("touch"):
+                        await target.tap(timeout=5000)
+                    elif action == "click":
+                        await target.click(timeout=5000)
+                    elif action == "hover":
+                        await target.hover(timeout=5000)
+                    elif action == "fill":
+                        await target.fill(step["value"], timeout=5000)
+                    elif action == "center":
+                        await target.evaluate(
+                            "el => el.scrollIntoView({block:'center', behavior:'instant'})"
+                        )
+                except PlaywrightTimeoutError:
+                    errors.append(f"{action} failed for {step['selector']}")
+                    break
+                if action in {"click", "fill"}:
+                    await wait_for_settled(page, js_enabled=js_enabled)
+            elif action == "press":
+                await page.keyboard.press(step["key"])
             elif action == "expand_and_click":
                 await page.evaluate(
                     """sel => {
@@ -227,6 +243,8 @@ async def capture_page(
                     timeout=10000,
                 )
                 await wait_for_settled(page, js_enabled=js_enabled)
+            else:
+                raise ValueError(f"Unknown visual step: {action}")
 
         await page.screenshot(path=str(screenshot_path), full_page=False)
     finally:
