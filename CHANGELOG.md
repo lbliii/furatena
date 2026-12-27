@@ -6,6 +6,18 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.9.1] — 2026-12-27
+
+### Changed
+
+- Offline reader checks now compare the seven deployed Furatena 0.9.0 sites with their previous 0.8.6 releases. ([#974](https://github.com/lbliii/furatena/issues/974))
+- The On this page outline now follows nested headings with one continuous line and marks your current section with a diamond, including in the compact menu. ([#977](https://github.com/lbliii/furatena/issues/977))
+
+### Fixed
+
+- Code examples now keep the reader’s colors and syntax highlighting when expanded, with aligned controls and full-width editing on phones. Focus mode now appears only in layouts with a persistent sidebar. Touch controls keep a compact highlight and a larger tap area. Search, the API explorer, collection headings and reference examples now follow the reader’s spacing and active colors. ([#978](https://github.com/lbliii/furatena/issues/978))
+
+
 ## [0.9.0] — 2026-12-27
 
 ### Added
