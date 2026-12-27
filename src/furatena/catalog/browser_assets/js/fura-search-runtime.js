@@ -554,6 +554,26 @@
     if (input && input.value !== query) {
       input.value = query;
     }
+    // Facet links replace the results and rails, but the form stays mounted.
+    // Keep the next keystroke inside the selected source, topic and edition.
+    if (input?.form) {
+      var form = input.form;
+      ["mount", "tag", "channel", "scope", "lang"].forEach(function (name) {
+        var value = params.get(name);
+        var field = form.querySelector('input[type="hidden"][name="' + name + '"]');
+        if (!value) {
+          field?.remove();
+          return;
+        }
+        if (!field) {
+          field = document.createElement("input");
+          field.type = "hidden";
+          field.name = name;
+          form.append(field);
+        }
+        field.value = value;
+      });
+    }
     if (sectionSelect && sectionSelect.value !== section) {
       sectionSelect.value = section;
     }
@@ -562,6 +582,13 @@
       globalToggle.checked = globalSearch && Boolean(query);
     }
   }
+
+  // Choosing a specific section re-applies filters, just like a rail click.
+  document.addEventListener("change", function (event) {
+    if (event.target.id !== "search-page-section") return;
+    var toggle = document.getElementById("search-page-global");
+    if (toggle) toggle.checked = false;
+  }, true);
 
   // The previous query's links are still visible during the input delay.
   // The live search response replaces the entire panel, including inert.

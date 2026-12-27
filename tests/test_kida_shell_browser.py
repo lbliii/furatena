@@ -829,6 +829,57 @@ async def test_gilded_home_report_and_navigation() -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+async def test_search_filters_follow_the_query_across_layouts() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 1440, "height": 900})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/search/")
+            rail = page.locator(".search-shell-scope-rail")
+            section = page.locator("#search-page-section")
+            await expect(rail).to_be_visible()
+            await expect(section).to_be_hidden()
+            await expect(page.locator(".search-discovery__nav")).to_be_hidden()
+            await expect(page.locator("#search-page-global")).to_be_hidden()
+            await page.locator('.search-shell-mount-rail a[href*="mount=furatena"]').click()
+            await expect(page).to_have_url(re.compile("mount=furatena"))
+            await rail.locator('a[href*="section=about"]').click()
+            await expect(section).to_have_value("about")
+            await page.locator("#search-page-input").fill("documentation")
+            await expect(page).to_have_url(re.compile("q=documentation"))
+            params = parse_qs(urlsplit(page.url).query)
+            assert params["mount"] == ["furatena"]
+            assert params["section"] == ["about"]
+            await expect(rail.locator('[aria-current="true"]')).to_contain_text("About")
+            await page.set_viewport_size({"width": 320, "height": 720})
+            await expect(section).to_be_visible()
+            await expect(section).to_have_value("about")
+            await expect(rail).to_be_hidden()
+            await page.locator("#search-page-global").check()
+            await expect(page).to_have_url(re.compile("global=1"))
+            await section.select_option("operations")
+            await expect(page).to_have_url(re.compile("section=operations"))
+            assert "global" not in parse_qs(urlsplit(page.url).query)
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await page.locator(".search-workspace-panel__reset").click()
+            await expect(page.locator("#search-page-input")).to_have_value("")
+            await expect(
+                page.locator("form.search-workspace__command input[name=mount]")
+            ).to_have_count(0)
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
 async def test_docs_breadcrumbs_and_search_entry() -> None:
     docs = DocsApp.from_paths(
         REPO / "app/docs.yaml",
