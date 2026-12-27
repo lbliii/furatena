@@ -8518,13 +8518,15 @@ main#author-studio-workspace[data-view] .chirp-theme-author-studio__split {
   min-width: 0;
   padding: var(--studio-unit);
 }
+.fura-review [data-draft-actions] small {
+  font: 400 .75rem/1.4 var(--fura-ui-font-family);
+}
 .fura-review [data-draft-actions] small:first-child {
   flex: 1;
   /* Clip the directory first and preserve the filename on narrow screens. */
   direction: rtl;
   text-align: left;
   color: var(--fura-text-muted);
-  font-size: var(--studio-caption);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
