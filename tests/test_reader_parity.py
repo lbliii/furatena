@@ -1388,6 +1388,25 @@ def test_expand_code_and_filter_quick_search_with_keyboard(page: Page) -> None:
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_smoke
+def test_quick_search_opens_first_static_match_and_short_outline(page: Page) -> None:
+    _visit(page, "docs/get-started/")
+    page.keyboard.press("Control+k")
+    search = page.locator("#search-modal-input")
+    search.fill("First guide")
+    # A fast reader presses Enter before the first index lookup returns.
+    search.press("Enter")
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/guides/one/")
+    _visit(page, "docs/tutorials/")
+    page.keyboard.press("/")
+    search.fill("# setup")
+    expect(page.locator("#search-modal [role=option]")).to_have_text("Setup")
+    search.press("Enter")
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/tutorials/#setup")
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
 def test_search_replaces_prompt_and_announces_one_empty_state(page: Page) -> None:
     from playwright.sync_api import expect
 
