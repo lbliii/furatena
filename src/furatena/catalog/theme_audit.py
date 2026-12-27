@@ -175,19 +175,29 @@ def _reader(page: Page) -> None:
     from playwright.sync_api import expect
 
     guide = page.locator("[data-reader-guide]")
-    expect(guide).to_be_visible()
-    focus = guide.locator("[data-reader-focus]")
+    expect(guide).to_have_attribute("data-ready", "true")
+    focus = page.locator("[data-reader-focus]")
     expect(focus).to_be_visible()
     for state in ("true", "false"):
         focus.press("Enter")
         expect(focus).to_have_attribute("aria-pressed", state)
     toggle = guide.locator("[data-reader-toggle]")
+    compact = guide.get_attribute("data-compact") is not None
+    more = page.locator('[data-fura-part="page-actions-trigger"]')
+    switcher = page.locator('#docs-sidebar [popovertarget="reader-sections"]')
+    in_rail = compact and bool(switcher.count())
     for name in ("sections", "formats", "links", "agent"):
+        if compact and name == ("formats" if in_rail else "sections"):
+            more.press("Enter")
         if name == "formats" and toggle.is_visible():
             expect(toggle).to_have_attribute("aria-expanded", "false")
             toggle.press("Enter")
             expect(toggle).to_have_attribute("aria-expanded", "true")
-        trigger = guide.locator(f'button[popovertarget="reader-{name}"]:not([popovertargetaction])')
+        if in_rail and name == "sections" and not switcher.is_visible():
+            page.locator(".docs-sidebar-toggle").press("Enter")
+        trigger = page.locator(
+            f'button[popovertarget="reader-{name}"]:visible:not([popovertargetaction])'
+        )
         sheet = guide.locator(f"#reader-{name}")
         expect(trigger).to_be_visible()
         trigger.press("Enter")
@@ -202,6 +212,11 @@ def _reader(page: Page) -> None:
         page.keyboard.press("Escape")
         expect(sheet).to_be_hidden()
         expect(trigger).to_be_focused()
+        if in_rail and name == "sections" and page.locator(".docs-sidebar-toggle").is_visible():
+            page.keyboard.press("Escape")
+    if compact:
+        page.keyboard.press("Escape")
+        expect(more).to_be_focused()
     if toggle.is_visible():
         page.keyboard.press("Escape")
         expect(toggle).to_have_attribute("aria-expanded", "false")
