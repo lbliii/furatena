@@ -35,7 +35,8 @@
   #page-root:has([data-reader-bar]) .chirp-theme-docs-layout__article-slot {min-width:0}
   #page-root:has([data-reader-bar]) .docs-content :is(h2,h3,h4) {
     font-family:var(--interface); letter-spacing:-.03em; color:var(--ink); line-height:1.35;
-    margin-block:1.55em .6em; scroll-margin-top:calc(var(--bar-height) + 24px);
+    /* The root scroll padding already clears the sticky header. */
+    margin-block:1.55em .6em; scroll-margin-top:0;
   }
   #page-root:has([data-reader-bar]) .docs-content :is(h2,h3,h4) code {font-size:.85em;white-space:normal;overflow-wrap:anywhere}
   #page-root:has([data-reader-bar]) .docs-content a:not([class]) {color:var(--jade);text-underline-offset:3px}

@@ -1834,6 +1834,11 @@ async def test_preview_search_passages_and_revisit_current_navigation() -> None:
             await page.keyboard.press("Enter")
             await expect(page).to_have_url(ORIGIN + target)
             await expect(page.locator("#serve-modes")).to_be_in_viewport()
+            for outline in (
+                '[data-toc-item="#serve-modes"]',
+                '[data-reader-outline] a[href="#serve-modes"]',
+            ):
+                await expect(page.locator(outline)).to_have_attribute("aria-current", "location")
             await page.set_viewport_size({"width": 320, "height": 740})
             comparison = page.locator("#serve-modes ~ table").first
             await expect(comparison).to_be_visible()
