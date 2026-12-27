@@ -142,10 +142,14 @@ class Repository(GitHubAPI):
         assert data is not None
         if (method, url) == ("POST", "/git/trees"):
             self.git("read-tree", data["base_tree"])
-            [file] = data["tree"]
-            assert file["path"] in (PAGE, "changelog.d/9.changed.md")
-            blob = self.git("hash-object", "-w", "--stdin", body=file["content"])
-            self.git("update-index", "--add", "--cacheinfo", file["mode"], blob, file["path"])
+            for file in data["tree"]:
+                assert file["path"] in (
+                    PAGE,
+                    "app/content/docs/next.md",
+                    "changelog.d/9.changed.md",
+                )
+                blob = self.git("hash-object", "-w", "--stdin", body=file["content"])
+                self.git("update-index", "--add", "--cacheinfo", file["mode"], blob, file["path"])
             updated = self.git("write-tree")
             self.git("read-tree", self.base)
             return {"sha": updated}
@@ -739,3 +743,267 @@ def test_production_probe_uses_only_anonymous_get_and_rejects_redirects(monkeypa
     assert calls == [
         ("GET", "/meta.json", {"Accept": "application/json", "Cache-Control": "no-cache"})
     ]
+
+
+def test_live_article_requires_the_exact_promoted_heading():
+    hero = '<h1 data-fura-part="article-title" class="fura-hero__title" id="start">Start</h1>'
+    article = '<div class="docs-content chirp-theme-docs-layout__content"><p>First</p></div>'
+    expected = '<h1 id="start">Start</h1>\n<p>First</p>'
+    assert _studio_publication._article_matches(article + hero, expected)
+    for wrong in ("", hero.replace("Start", "Other"), hero.replace("start", "another")):
+        assert not _studio_publication._article_matches(wrong + article, expected)
+    assert not _studio_publication._article_matches(
+        hero + article, expected.replace("First", "Last")
+    )
+
+
+def test_live_search_index_has_its_own_bounded_read(monkeypatch):
+    import time
+    from email.message import Message
+
+    size = 3_100_000
+
+    class Connection:
+        status = 200
+        headers = Message()
+        headers["Content-Type"] = "application/json"
+
+        def request(self, *args, **kwargs):
+            pass
+
+        def getresponse(self):
+            return self
+
+        def read(self, limit):
+            return b" " * min(limit, size)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        _studio_publication.http.client, "HTTPSConnection", lambda *a, **kw: Connection()
+    )
+
+    def read(path):
+        return _studio_publication._read(
+            "https://docs.example.com", path, "application/json", time.monotonic() + 10
+        )
+
+    assert len(read("/search.json")) == size
+    with pytest.raises(ValueError):
+        read("/meta.json")
+    size = 8_000_001
+    with pytest.raises(ValueError):
+        read("/search.json")
+
+
+def test_studio_release_review_and_verify(tmp_path, monkeypatch):
+    """Use actual Git trees, a second reader checkout and the public Studio endpoints."""
+    from tests.test_author_review import _csrf
+    from tests.test_reader_mcp import call
+
+    repo = Repository(tmp_path / "work")
+    repo.env["FURA_STUDIO_REVIEW_LIVE_ORIGIN"] = "https://docs.example.com"
+    monkeypatch.setenv("FURA_RUNTIME_STATE_ROOT", str(tmp_path / "state"))
+    monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
+    state = tmp_path / "deployment"
+    deploy = ContentDeploymentStore(_config(state, max_bytes=8_000_000, max_files=300))
+    monkeypatch.setattr(deploy, "_checkout", repo.checkout)
+    monkeypatch.setenv("FURA_OUTPUT_ROOT", str(tmp_path / "public"))
+    monkeypatch.setenv("FURA_BASE_URL", "https://docs.example.com")
+    monkeypatch.setenv("FURA_IMAGE_DIGEST", "sha256:" + "c" * 64)
+    monkeypatch.setenv("FURA_BUILD_GIT_SHA", "d" * 40)
+    deploy.refresh()
+    original = deploy.active.resolve()
+    start = repo.path / PAGE
+    start.write_text(
+        PUBLIC.replace("title:", "redirect_from: [/docs/old/]\ntitle:") + "[[docs/next|Next]]\n"
+    )
+    second = start.with_name("next.md")
+    second.write_text("---\ntitle: Next\nvisibility: draft\ndraft: true\n---\n\nSecond page.\n")
+    app = DocsApp.from_paths(
+        repo.path / "app/docs.yaml",
+        repo_root=repo.path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+        studio_review=repo.service(),
+    )
+    client = TestClient(app.create_app())
+    token, cookie = _csrf(asyncio.run(client.get("/docs/_author/dashboard")))
+    headers = {"X-CSRF-Token": token, "Cookie": cookie}
+
+    def post(action, expected=200, **fields):
+        response = asyncio.run(
+            client.post(
+                "/docs/_author/transition", headers=headers, data={"release": action, **fields}
+            )
+        )
+        assert response.status == expected, response.text
+        return json.loads(response.text)
+
+    def prepare():
+        review = post("review", pages=json.dumps({"docs/next": "", "docs/start": ""}))
+        assert review["repository"] == REPO
+        return json.dumps({p["slug"]: p["revision"] for p in review["pages"]})
+
+    pages = prepare()
+    post("submit", 400, pages=pages)
+    assert not repo.calls
+    repo.lose_response = True
+    post("submit", 409, pages=pages, confirmed="1")
+    assert prepare() == pages
+    first = post("submit", pages=pages, confirmed="1")["review"]
+    assert repo.calls.count(("POST", "/pulls")) == 1
+    assert repo.calls.count(("POST", "/git/trees")) == 1
+    assert repo.git("diff", "--name-only", "main", first["head_commit"]).splitlines() == [
+        "app/content/docs/next.md",
+        PAGE,
+    ]
+    assert "draft: true" in second.read_text()
+    assert post("list")["reviews"][0]["versions"] == json.loads(pages)
+
+    def preview(review):
+        return asyncio.run(
+            client.get(
+                review["preview_url"],
+                headers={"Authorization": "Bearer " + review["preview_token"]},
+            )
+        )
+
+    result = preview(first)
+    assert result.status == 200 and "Second page." in result.text and "/docs/next/" in result.text
+    second.write_text(
+        second.read_text()
+        + "\nNew edit.\n\n## Start the server\n\nRun the server with the cobalt command.\n"
+    )
+    post("submit", 409, pages=pages, confirmed="1")
+    pages = prepare()
+    latest = post("submit", pages=pages, confirmed="1")["review"]
+    assert latest["head_commit"] != first["head_commit"]
+    assert preview(first).status == 404
+    assert "New edit." in preview(latest).text
+    repo.pull["draft"] = False
+    approval = {
+        "state": "APPROVED",
+        "user": {"id": 2, "type": "User"},
+        "submitted_at": "2026-10-04T00:00:00Z",
+        "commit_id": first["head_commit"],
+    }
+    repo.reviews = [approval]
+    assert post("status", pages=pages)["review"]["review_status"] == "outdated"
+    merged = repo.git(
+        "commit-tree",
+        repo.git("rev-parse", latest["head_commit"] + "^{tree}"),
+        "-p",
+        repo.base,
+        "-p",
+        latest["head_commit"],
+        "-m",
+        "Reviewed",
+    )
+    repo.git("update-ref", "refs/heads/main", merged)
+    repo.pull.update(
+        state="closed", merged=True, merged_at="2026-10-04T01:00:00Z", merge_commit_sha=merged
+    )
+    monkeypatch.setenv("FURA_BASE_URL", "https://docs.example.com")
+    deploy.refresh(expected_active_commit=repo.base, requested_commit=merged)
+    monkeypatch.setenv("FURA_CONTENT_STATE_ROOT", str(state))
+
+    def serving():
+        generation = deploy.active.resolve()
+        monkeypatch.setenv("FURA_ACTIVE_CONTENT_GENERATION", generation.name)
+        checkout = generation / "source"
+        live = DocsApp.from_paths(
+            checkout / "app/docs.yaml",
+            repo_root=checkout,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, generation / "frozen", True, False),
+        )
+        return TestClient(live.create_app())
+
+    monkeypatch.setenv("FURA_READER_MCP", "1")
+    reader = serving()
+    reads = []
+    failures = set()
+
+    def read(origin, path, media, deadline):
+        assert origin == "https://docs.example.com"
+        reads.append((path, media))
+        with monkeypatch.context() as live_env:
+            live_env.setenv("FURA_CONTENT_REPOSITORY", "https://github.com/example/docs.git")
+            response = asyncio.run(reader.get(path, headers={"Accept": media}))
+        if path in failures:
+            return "stale"
+        if media == "redirect":
+            assert response.status == 307
+            return dict(response.headers)["location"]
+        assert response.status == 200 and response.content_type.startswith(media), (
+            path,
+            response.status,
+            response.content_type,
+        )
+        return response.text
+
+    monkeypatch.setattr(_studio_publication, "_read", read)
+    repo.calls.clear()
+    assert post("status", pages=pages)["review"]["deployment_status"] == "review_unverified"
+    assert not reads
+    repo.reviews = [approval | {"commit_id": latest["head_commit"]}]
+    verified = post("status", pages=pages)["review"]
+    assert verified["deployment_status"] == "verified", (verified["checks"], reads)
+    assert len(verified["checks"]) == 2
+    assert {check["title"]: check["live_url"] for check in verified["checks"]} == {
+        "Next": "https://docs.example.com/docs/next/",
+        "Getting started": "https://docs.example.com/docs/start/",
+    }
+    question = "How do I start the server?"
+    answer = asyncio.run(call(reader, "ask_docs", question=question))
+    assert answer["status"] == "answered" and "cobalt" in answer["passage"]
+    search = asyncio.run(reader.get("/search/suggest?q=How+do+I+start+the+server%3F"))
+    assert answer["passage"] in search.text and answer["url"] in search.text
+    pin = {"node_id": answer["node_id"], "revision": answer["revision"]}
+    assert "cobalt" in asyncio.run(call(reader, "read_citation", **pin))["markdown"]
+    for target in ("/docs/next.md", "/docs/old/", "/docs/start/", "/search.json"):
+        failures.clear()
+        failures.add(target)
+        result = post("status", pages=pages)["review"]
+        assert result["deployment_status"] != "verified"
+        assert not any(c.get("live_url") for c in result["checks"])
+    failures.clear()
+    deploy.rollback(actor="release-manager", reason="Check whole-set recovery")
+    assert deploy.active.resolve() == original
+    reader = serving()
+    assert post("status", pages=pages)["review"]["deployment_status"] == "rollback"
+    assert asyncio.run(reader.get("/docs/next/")).status == 404
+    restored = asyncio.run(reader.get("/search/suggest?q=How+do+I+start+the+server%3F"))
+    assert (
+        restored.status == 200
+        and "cobalt" not in restored.text
+        and "/docs/next/" not in restored.text
+    )
+    assert asyncio.run(call(reader, "read_citation", **pin)) == {"status": "unavailable"}
+    assert asyncio.run(call(reader, "ask_docs", question=question)) == {"status": "unanswered"}
+    assert "Original instructions." in asyncio.run(reader.get("/docs/start/")).text
+    repo.pull["merge_commit_sha"] = first["head_commit"]
+    post("status", 409, pages=pages)
+    assert all(method == "GET" for method, _ in repo.calls)
+
+
+@pytest.mark.parametrize("problem", ["public", "prefix", "duplicate", "tamper"])
+def test_no_release_writes_for_unapproved_files(tmp_path, problem):
+    from furatena.catalog.author_github import release_manifest
+
+    repo = Repository(tmp_path / "repository")
+    if problem == "public":
+        repo.env["FURA_STUDIO_REVIEW_PUBLIC_PATH"] = PAGE
+        repo.repo["private"] = False
+    second = {"prefix": "other/docs/next.md", "duplicate": PAGE}.get(
+        problem, "app/content/docs/next.md"
+    )
+    files = tuple(sorted([(PAGE, PUBLIC + "First"), (second, PUBLIC + "Second")]))
+    key, manifest = release_manifest(files)
+    if problem == "tamper":
+        files = (*files[:1], (PAGE, PUBLIC + "Changed"))
+    review = replace(submission(manifest, key), files=files)
+    assert not repo.service().submit(review).ok
+    assert not repo.calls

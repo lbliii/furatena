@@ -10,6 +10,9 @@ reviewed files in `changelog.d/`.
 
 ### Changed
 
+- Public readers can opt into HTTP MCP tools that cite a passage from the requested edition and recheck the page before returning its Markdown.
+  Editors can see opt-in search totals, claim frequently shared questions and check the answer in the original edition before resolving them. ([#361](https://github.com/lbliii/furatena/issues/361))
+- Studio publishers can submit related pages to one private GitHub review and check that every approved page reached the live site. After verification, each title opens its published page. Studio distinguishes local edits, review requests and live changes. ([#380](https://github.com/lbliii/furatena/issues/380))
 - Offline reader checks now compare the seven deployed Furatena 0.9.0 sites with their previous 0.8.6 releases. ([#974](https://github.com/lbliii/furatena/issues/974))
 - The On this page outline now follows nested headings with one continuous line and marks your current section with a diamond, including in the compact menu. ([#977](https://github.com/lbliii/furatena/issues/977))
 

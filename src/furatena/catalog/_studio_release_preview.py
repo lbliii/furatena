@@ -25,16 +25,7 @@ def preview(app: DocsApp, pages: list[DocNode], path: str) -> dict[str, str | li
     """Use only server-reviewed plans. Never dispatch an arbitrary path or publish a file."""
     if not pages or not path.startswith("/") or path.startswith("//") or "?" in path:
         raise ValueError(_UNAVAILABLE)
-    renderer = DocsRenderer()
-    replacements = {}
-    for page in pages:
-        doc = node_document(page)
-        if doc is None:
-            raise ValueError(_UNAVAILABLE)
-        markup = renderer.render_document(doc, source=page.body_md)
-        replacements[page.node_id] = replace(
-            page, ast_json=doc, body_html=sanitize_rendered_html(str(markup))
-        )
+    replacements = {p.node_id: rendered_page(p) for p in pages}
     with tempfile.TemporaryDirectory(prefix="fura-release-") as temp:
         root = Path(temp)
         site = _clone_public_catalog(app.catalog, root / "source", replacements=replacements)
@@ -52,3 +43,11 @@ def preview(app: DocsApp, pages: list[DocNode], path: str) -> dict[str, str | li
             "url": target.url,
             "paths": list(routes),
         }
+
+
+def rendered_page(page: DocNode) -> DocNode:
+    doc = node_document(page)
+    if doc is None:
+        raise ValueError(_UNAVAILABLE)
+    markup = DocsRenderer().render_document(doc, source=page.body_md)
+    return replace(page, ast_json=doc, body_html=sanitize_rendered_html(str(markup)))

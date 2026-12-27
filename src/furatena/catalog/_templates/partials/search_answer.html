@@ -16,7 +16,7 @@
 <div class="search-answer-gap">
   <span>{{ t('No verified passage found.') }}</span>
   {% if question_box ?? false %}
-  <button type="button" data-search-gap="{{ search_query }}" aria-label="{{ t('Share question with authors') }}" title="{{ t('Share question with authors') }}">{{ docs_icon('send') }}</button>
+  <button type="button" data-search-gap="{{ search_query }}" data-search-edition="{{ search_edition | default('') }}" aria-label="{{ t('Share question with authors') }}" title="{{ t('Share question with authors') }}">{{ docs_icon('send') }}</button>
   {% end %}
 </div>
 {% end %}

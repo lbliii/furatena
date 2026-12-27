@@ -1,4 +1,4 @@
-"""Review and apply a set of local source changes. No Git or deployment operations."""
+"""Review and apply a set of local source changes. Submit a private GitHub review without applying source."""
 
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ from furatena.catalog.access import (
     is_public_meta,
     visibility_state,
 )
+from furatena.catalog.author_github import GitHubReviewTransport, release_manifest
+from furatena.catalog.author_review import ReviewSubmission
 from furatena.catalog.author_store import (
     AuthorSourceSnapshot,
     AuthorStoreError,
@@ -29,7 +31,7 @@ from furatena.catalog.author_store import (
     _directory_lock,
     source_revision,
 )
-from furatena.catalog.authoring import _compose_source, _transition_metadata
+from furatena.catalog.authoring import _compose_source, _now_iso, _transition_metadata
 from furatena.catalog.check import _page_links, _resolve_catalog_target
 from furatena.catalog.link_lint import catalog_url_prefixes
 from furatena.catalog.rewrites import normalize_internal_url
@@ -109,7 +111,12 @@ def _issues(app: DocsApp, node: DocNode, group: dict[str, DocNode]) -> list[dict
             target = _resolve_catalog_target(catalog, href[:-4] + "/", source=node)
         target = group.get(target.url, target) if target else group.get(href)
         if not target or not catalog.can_access_node(target, AccessSubject.anonymous()):
-            issues.append({"message": f"Unavailable link · {raw}", "blocking": True})
+            issues.append(
+                {
+                    "message": f"Fix this link or include its page in the release · {raw}",
+                    "blocking": True,
+                }
+            )
         elif fragment and not any(section.id == fragment for section in target.sections):
             # A custom component may supply an id outside the heading index.
             issues.append({"message": f"Check section · {raw}", "blocking": False})
@@ -148,7 +155,16 @@ def _snapshot(app: DocsApp, slug: str) -> tuple[DocNode, AuthorSourceSnapshot]:
     return node, snapshot
 
 
-def _plan(app: DocsApp, slug: str, copy: dict[str, str] | None) -> _Change:
+def _remote(app: DocsApp) -> bool:
+    service = app.author_review
+    return bool(
+        service and isinstance(service.transport, GitHubReviewTransport) and not service.public_path
+    )
+
+
+def _plan(
+    app: DocsApp, slug: str, copy: dict[str, str] | None, *, saved: bool, stamp: str
+) -> _Change:
     node, snapshot = _snapshot(app, slug)
     state = visibility_state(node.meta)
     if state not in {"draft", "public"} or copy == {}:
@@ -161,7 +177,7 @@ def _plan(app: DocsApp, slug: str, copy: dict[str, str] | None) -> _Change:
         if status != 200 or data["revision"] != snapshot.revision:
             raise _Changed
         source = data["source"]
-    if state == "public" and source == snapshot.source:
+    if state == "public" and source == snapshot.source and not saved:
         raise _Changed
     before, _ = parse_source_text(snapshot.source, content_format=node.content_format)
     meta, body = parse_source_text(source, content_format=node.content_format)
@@ -176,6 +192,10 @@ def _plan(app: DocsApp, slug: str, copy: dict[str, str] | None) -> _Change:
         raise _Changed
     if state == "draft":
         updated, _ = _transition_metadata(meta, "publish")
+        if stamp:
+            updated["updated_at"] = stamp
+            updated["published_at"] = meta.get("published_at", stamp)
+            updated["draft"] = False
         source = _compose_source(updated, body)
     # The post-write snapshot must fit the same bound as the rollback reader.
     if len(source.encode()) > 512 * 1024:
@@ -186,6 +206,8 @@ def _plan(app: DocsApp, slug: str, copy: dict[str, str] | None) -> _Change:
     ):
         raise PermissionError
     version = source_revision(json.dumps([slug, snapshot.revision, copy], sort_keys=True))
+    if stamp:
+        version = source_revision(version + source_revision(source))
     return _Change(
         after, snapshot, source, version, copy or {}, impact["surfaces"], state == "public"
     )
@@ -194,11 +216,12 @@ def _plan(app: DocsApp, slug: str, copy: dict[str, str] | None) -> _Change:
 def _list(app: DocsApp, db: sqlite3.Connection, owner: str) -> dict[str, Any]:
     copies = _copies(app)
     pages = []
+    remote = _remote(app)
     for node in app.catalog.nodes:
         state = visibility_state(node.meta)
-        if (state == "draft" or (state == "public" and node.slug in copies)) and _eligible(
-            app, node
-        ):
+        if (
+            state == "draft" or (state == "public" and (node.slug in copies or remote))
+        ) and _eligible(app, node):
             copy = copies.get(node.slug)
             conflict = copy == {}
             if copy:
@@ -213,6 +236,7 @@ def _list(app: DocsApp, db: sqlite3.Connection, owner: str) -> dict[str, Any]:
                     "slug": node.slug,
                     "edit": state == "public",
                     "conflict": conflict,
+                    "saved": state == "public" and node.slug not in copies,
                 }
             )
     history = []
@@ -220,9 +244,31 @@ def _list(app: DocsApp, db: sqlite3.Connection, owner: str) -> dict[str, Any]:
         "SELECT id,created,slugs FROM releases WHERE owner=? ORDER BY rowid DESC", (owner,)
     ):
         names = json.loads(slugs)
-        if all((n := app.catalog.get_by_slug(s)) and _eligible(app, n) for s in names):
-            history.append({"id": key, "created": created, "slugs": names})
-    return {"pages": sorted(pages, key=lambda p: p["title"].casefold()), "history": history}
+        nodes = [app.catalog.get_by_slug(s) for s in names]
+        if all(n and _eligible(app, n) for n in nodes):
+            history.append(
+                {
+                    "id": key,
+                    "created": created,
+                    "slugs": names,
+                    "titles": [n.title for n in nodes if n],
+                }
+            )
+    reviews = []
+    if remote:
+        for created, selection in db.execute(
+            "SELECT created, selection FROM review_sets WHERE owner=? AND submitted=1 ORDER BY rowid DESC LIMIT 20",
+            (owner,),
+        ):
+            versions = json.loads(selection)
+            if all((n := app.catalog.get_by_slug(s)) and _eligible(app, n) for s in versions):
+                reviews.append({"created": created, "versions": versions})
+    return {
+        "group_review": remote,
+        "pages": sorted(pages, key=lambda p: (p["saved"], p["title"].casefold())),
+        "history": history,
+        "reviews": reviews,
+    }
 
 
 def _rollback(
@@ -258,6 +304,55 @@ def _rollback(
     app.catalog.apply_source_changes(list(restore))
 
 
+def _review_group(
+    app: DocsApp, plans: list[_Change], *, observe: bool
+) -> tuple[dict[str, Any], int]:
+    service = app.author_review
+    if not service or not _remote(app) or len(plans) < 2:
+        raise PermissionError
+    root = app.repo_root.resolve()
+    files = []
+    for plan in plans:
+        path = plan.snapshot.path.resolve()
+        if (
+            path != plan.snapshot.path
+            or not path.is_relative_to(root)
+            or app._browser_node_denial(plan.node, "submit_review") is not None
+        ):
+            raise PermissionError
+        files.append((path.relative_to(root).as_posix(), plan.source))
+    ordered = tuple(sorted(files))
+    key, manifest = release_manifest(ordered)
+    receipt = service.submit(
+        ReviewSubmission(
+            repository=service.target.repository,
+            base_ref=service.target.base_ref,
+            source_key=key,
+            slug="release",
+            source_revision=source_revision(manifest),
+            source_text=manifest,
+            actor=app._browser_author_subject().actor,
+            repository_path=key,
+            files=ordered,
+        ),
+        status_only=observe,
+    )
+    if not receipt.ok:
+        return {
+            "error": receipt.diagnostics[0].message
+            if receipt.diagnostics
+            else "Check the GitHub review and retry."
+        }, 409
+    details = receipt.to_dict()
+    if receipt.merged and observe:
+        from furatena.catalog._studio_publication import verify_release
+
+        details["deployment_status"], details["checks"] = verify_release(
+            getattr(service.transport, "live_origin", ""), receipt, app, [p.node for p in plans]
+        )
+    return {"ok": True, "review": details}, 200
+
+
 def _release(
     app: DocsApp,
     fields: dict[str, str],
@@ -268,24 +363,58 @@ def _release(
     owner = studio_owner(app)
     if action == "list":
         return {"ok": True, **_list(app, db, owner)}, 200
-    if action in {"rollback", "publish"} and fields.get("confirmed") != "1":
+    if action in {"rollback", "publish", "submit"} and fields.get("confirmed") != "1":
         return {"error": "Confirm the release action."}, 400
     if action == "rollback":
         _rollback(app, store, db, owner, fields.get("receipt", ""))
         return {"ok": True}, 200
     values = json.loads(fields.get("pages", "[]"))
     if (
-        action not in {"review", "publish", "preview"}
+        action not in {"review", "publish", "preview", "submit", "status"}
         or not isinstance(values, dict)
         or not 1 <= len(values) <= 20
         or not all(isinstance(v, str) for v in values.values())
     ):
         return {"error": "Choose up to 20 pages."}, 400
+    remote = _remote(app) and len(values) >= 2
+    if action in {"submit", "status"} and not remote:
+        raise PermissionError
     copies = _copies(app)
+    stamp = ""
+    key = ""
+    if remote:
+        # Reopening an unchanged set must reproduce the exact proposed front matter,
+        # even after a lost response or server restart. Keep only hashes and timestamps.
+        if not app.author_review or not isinstance(
+            app.author_review.transport, GitHubReviewTransport
+        ):
+            raise PermissionError
+        transport = app.author_review.transport
+        inputs = [[transport.target.repository, transport.target.base_ref, transport.base]]
+        for slug in sorted(values):
+            _, snap = _snapshot(app, slug)
+            inputs.append([slug, snap.revision, copies.get(slug)])
+        key = source_revision(json.dumps(inputs, sort_keys=True))
+        if action == "review":
+            db.execute(
+                "DELETE FROM review_sets WHERE owner=? AND submitted=0 AND rowid NOT IN (SELECT rowid FROM review_sets WHERE owner=? AND submitted=0 ORDER BY rowid DESC LIMIT 19)",
+                (owner, owner),
+            )
+            db.execute(
+                "INSERT OR IGNORE INTO review_sets VALUES (?,?,?,?,?,0)",
+                (owner, key, int(time.time()), _now_iso(), "{}"),
+            )
+            db.commit()
+        row = db.execute(
+            "SELECT stamp FROM review_sets WHERE owner=? AND id=?", (owner, key)
+        ).fetchone()
+        if not row:
+            raise _Changed
+        stamp = row[0]
     plans = []
     size = 0
     for slug, expected in values.items():
-        plan = _plan(app, slug, copies.get(slug))
+        plan = _plan(app, slug, copies.get(slug), saved=remote, stamp=stamp)
         if action != "review" and plan.version != expected:
             raise _Changed
         size += max(len(plan.snapshot.source.encode()), len(plan.source.encode()))
@@ -304,15 +433,32 @@ def _release(
             "url": p.node.url,
             "revision": p.version,
             "edit": p.edit,
+            "saved": p.source == p.snapshot.source,
             "issues": _issues(app, p.node, group),
             "surfaces": p.surfaces,
         }
         for p in plans
     ]
     if action == "review":
-        return {"ok": True, "pages": pages}, 200
+        target = app.author_review.target if remote and app.author_review else None
+        return {
+            "ok": True,
+            "pages": pages,
+            "repository": target.repository if target else "",
+            "base": target.base_ref if target else "",
+        }, 200
     if any(i["blocking"] for p in pages for i in p["issues"]):
         return {"error": "Resolve the blocking issues before publishing."}, 422
+    if action in {"submit", "status"}:
+        result, status = _review_group(app, plans, observe=action == "status")
+        if status == 200 and action == "submit":
+            db.execute(
+                "UPDATE review_sets SET submitted=1, selection=? WHERE owner=? AND id=?",
+                (json.dumps(values, sort_keys=True), owner, key),
+            )
+        return result, status
+    if any(p.source == p.snapshot.source for p in plans):
+        return {"error": "Saved pages can only be included in a GitHub review."}, 422
     receipt = secrets.token_hex(16)
     changes = [[p.node.slug, source_revision(p.source), p.snapshot.source] for p in plans]
     # Persist the recovery data before touching any file. A stale receipt cannot
@@ -353,6 +499,10 @@ def release(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]:
             db.execute("PRAGMA secure_delete=ON")
             db.execute("""CREATE TABLE IF NOT EXISTS releases (
                 owner TEXT, id TEXT PRIMARY KEY, created INTEGER, slugs TEXT, changes TEXT)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS review_sets (
+                owner TEXT, id TEXT, created INTEGER, stamp TEXT, selection TEXT, submitted INTEGER,
+                PRIMARY KEY(owner,id))""")
+            db.execute("DELETE FROM review_sets WHERE created <= ?", (time.time() - _TTL,))
             db.execute("DELETE FROM releases WHERE created <= ?", (time.time() - _TTL,))
             db.commit()
             # Keep read-only preview rendering out of the writer critical section.
@@ -364,7 +514,7 @@ def release(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]:
     except PermissionError:
         return {"error": "This release is unavailable."}, 403
     except _Changed, AuthorStoreError:
-        return {"error": "Pages changed. Reopen the release to check revisions."}, 409
+        return {"error": "These pages changed. Select them again to review the latest edits."}, 409
     except OverflowError:
         return {"error": "Keep each page within 512 KiB and the release within 2 MiB."}, 413
     except OSError, sqlite3.Error:

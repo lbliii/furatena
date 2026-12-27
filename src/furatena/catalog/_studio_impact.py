@@ -36,6 +36,16 @@ def _page(app: DocsApp, node: DocNode, source: str) -> DocNode:
     meta, body = parse_source_text(source, content_format=node.content_format)
     if not body.strip():
         raise ValueError("Missing body")
+    if "[[" in body and node.mount == app.catalog.default_mount.id:
+        # Match the public loader without scanning the draft directory or reading includes.
+        from furatena.catalog.author_review import resolve_studio_wikilinks
+
+        urls = {
+            n.slug: n.url
+            for n in app.catalog.nodes
+            if n.mount == node.mount and app.catalog.can_access_node(n, AccessSubject.anonymous())
+        }
+        body = resolve_studio_wikilinks(body, urls, node.content_format)
     document, ir = DocsRenderer().parse(body)
     text, sections = derive_search_content(ir, document, source=body)
     order = meta.get("order")

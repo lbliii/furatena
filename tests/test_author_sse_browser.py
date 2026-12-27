@@ -1772,7 +1772,7 @@ async def test_studio_review_keeps_unsaved_edits(
         await _apply_studio(page)
         await expect(review).to_be_enabled()
         assert path.read_text() == draft
-        await expect(hint).to_contain_text("saved revision")
+        await expect(hint).to_contain_text("saved page")
         await page.set_viewport_size({"width": 1280, "height": 900})
         preview = page.get_by_label("Rendered preview")
         await expect(preview).to_be_visible()
@@ -3134,7 +3134,7 @@ async def test_studio_publication(browser: Browser, author_server: tuple[str, Pa
         await _apply_studio(page)
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         await menu.click()
-        await expect(panel).to_contain_text("Opened → File")
+        await expect(panel).to_contain_text("Changes since opening")
         await expect(panel.locator('[data-effect="Updated"]')).to_have_count(3)
         await panel.get_by_title("Review unpublishing").click()
         await expect(panel.locator('[data-effect="Removed"]')).to_have_count(3)
@@ -3652,7 +3652,7 @@ async def test_studio_group_release(browser: Browser, author_server: tuple[str, 
         panel = page.locator("dialog[data-release]")
         await panel.get_by_role("checkbox", name="First").check()
         await panel.get_by_role("checkbox", name="Second").check()
-        await panel.get_by_role("button", name="Review release").click()
+        await panel.get_by_role("button", name="Review changes").click()
         await expect(panel.get_by_role("button", name="Preview site")).to_be_visible()
         await panel.get_by_role("button", name="Preview site").click()
         preview = page.get_by_role("dialog", name="Site preview")
@@ -3671,18 +3671,20 @@ async def test_studio_group_release(browser: Browser, author_server: tuple[str, 
             await expect(panel.locator("summary").filter(has_text=name).first).to_be_visible()
         assert await panel.evaluate("e=> e.scrollWidth<=e.clientWidth")
         assert [file.read_text() for file in files] == initial
-        await panel.get_by_role("button", name="Publish release").click()
-        await expect(panel.locator("strong")).to_have_text("Published")
+        await panel.get_by_role("button", name="Apply locally").click()
+        await expect(panel.locator("strong")).to_have_text("Changes saved locally")
+        await expect(panel).to_contain_text("Deploy the site")
+        await expect(panel.locator("[data-live-page]")).to_have_count(0)
         assert all("visibility: public" in f.read_text() for f in files)
         async with page.expect_navigation():
             await panel.get_by_role("button", name="Done").click()
         await opener.click()
         await panel.get_by_role("button", name="Release history").click()
         await panel.locator("summary").first.click()
-        await panel.get_by_role("button", name="Roll back").click()
+        await panel.get_by_role("button", name="Restore previous files").click()
         assert all("visibility: public" in f.read_text() for f in files)
-        await panel.get_by_role("button", name="Confirm rollback").click()
-        await expect(panel.locator("strong")).to_have_text("Restored")
+        await panel.get_by_role("button", name="Restore files").click()
+        await expect(panel.locator("strong")).to_have_text("Previous files restored")
         assert [file.read_text() for file in files] == initial
     finally:
         await page.close()
@@ -3872,3 +3874,118 @@ async def test_studio_shared_feedback(browser: Browser, author_server: tuple[str
     finally:
         await writer.close()
         await reviewer.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["release"], indirect=True)
+async def test_review_release_in_studio(browser: Browser, author_server: tuple[str, Path]) -> None:
+    """Exercise mobile confirmation and rechecking independently of GitHub credentials."""
+    base, path = author_server
+    page = await browser.new_page(viewport={"width": 320, "height": 740}, has_touch=True)
+    page.set_default_timeout(6000)
+    actions = []
+
+    async def intercept(route):
+        fields = parse_qs(route.request.post_data)
+        action = fields["release"][0]
+        actions.append(action)
+        if action == "review":
+            response = await route.fetch()
+            await route.fulfill(
+                json={**await response.json(), "repository": "example/docs", "base": "main"}
+            )
+        elif action in ("submit", "status"):
+            assert (fields.get("confirmed") == ["1"]) == (action == "submit")
+            done = action == "status"
+            attempt = actions.count("status")
+            if attempt == 3:
+                await route.fulfill(status=503, json={"error": "Site unavailable."})
+                return
+            state = {1: "mismatch", 2: "verified", 4: "rollback"}.get(attempt, "")
+            await route.fulfill(
+                json={
+                    "ok": True,
+                    "review": {
+                        "pull_number": 1,
+                        "repository": "example/docs",
+                        "review_status": "draft",
+                        "state": "closed" if done else "open",
+                        "merged": done,
+                        "deployment_status": state,
+                        "preview_url": "" if done else "/docs/_review/1/demo",
+                        "preview_token": "sample" if not done else "",
+                        "checks": [
+                            {
+                                "title": "First",
+                                "url": "/docs/first/",
+                                "live_url": "https://docs.example.com/docs/first/",
+                                "status": "verified",
+                            },
+                            {
+                                "title": "Second",
+                                "url": "/docs/second/",
+                                "live_url": "https://docs.example.com/docs/second/",
+                                "status": "navigation" if attempt == 1 else "verified",
+                            },
+                        ]
+                        if done and state != "rollback"
+                        else [],
+                    },
+                }
+            )
+        else:
+            await route.continue_()
+
+    try:
+        await page.route("**/docs/_author/transition", intercept)
+        await page.goto(base + "/docs/_author/dashboard")
+        await page.get_by_role("button", name="Releases", exact=True).click()
+        panel = page.locator("dialog[data-release]")
+        for name in ("First", "Second"):
+            await panel.get_by_role("checkbox", name=name).check()
+        await panel.get_by_role("button", name="Review changes").click()
+        await expect(panel.get_by_text("Apply locally instead")).to_be_hidden()
+        await panel.get_by_role("button", name="Continue").click()
+        await expect(panel).to_contain_text("Anyone with access to example/docs")
+        assert actions == ["list", "review"]
+        await panel.get_by_role("button", name="Send for review").click()
+        await expect(panel.get_by_role("link", name="Protected preview")).to_be_visible()
+        await panel.get_by_text("Share preview access").click()
+        await expect(panel.get_by_label("Preview password")).to_have_value("sample")
+        assert await panel.evaluate("e=> e.scrollWidth<=e.clientWidth")
+        await panel.get_by_role("button", name="Check status").click()
+        await expect(panel).to_contain_text("Check the sidebar link")
+        await expect(panel.get_by_text("First", exact=True)).to_have_count(0)
+        await expect(panel.locator("[data-live-page]")).to_have_count(0)
+        await panel.get_by_role("button", name="Check again").click()
+        await expect(panel.locator("strong")).to_have_text("Your changes are live")
+        for name in ("First", "Second"):
+            link = panel.get_by_role("link", name=name, exact=True)
+            await expect(link).to_have_attribute(
+                "href", "https://docs.example.com/docs/" + name.lower() + "/"
+            )
+            await expect(link).to_have_attribute("target", "_blank")
+        await page.context.route(
+            "https://docs.example.com/**", lambda route: route.fulfill(body="Live page")
+        )
+        async with page.expect_popup() as opened:
+            await panel.get_by_role("link", name="Second", exact=True).click()
+        live = await opened.value
+        await expect(live).to_have_url("https://docs.example.com/docs/second/")
+        await live.close()
+        await expect(panel.get_by_role("link", name="Open on GitHub")).to_have_count(0)
+        await expect(panel.get_by_role("button", name="Done")).to_be_visible()
+        assert await panel.evaluate("e=> e.scrollWidth<=e.clientWidth")
+        await panel.get_by_text("Release details").click()
+        await panel.get_by_role("button", name="Check again").click()
+        await expect(panel.get_by_role("alert")).to_have_text("Site unavailable.")
+        await expect(panel.locator("[data-live-page]")).to_have_count(0)
+        await panel.get_by_role("button", name="Try again").click()
+        await expect(panel).to_contain_text("Previous version restored")
+        await expect(panel.locator("[data-live-page]")).to_have_count(0)
+        assert actions == ["list", "review", "submit", "status", "status", "status", "status"]
+        assert "draft: true" in (path.parent / "second.md").read_text()
+    finally:
+        await page.close()

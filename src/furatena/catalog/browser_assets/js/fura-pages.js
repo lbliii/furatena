@@ -265,6 +265,7 @@
     const apply = panel.querySelector("[data-apply]");
     const close = panel.querySelector("[data-close]");
     const selection = new Set();
+    const titles = new Map();
     let task, changed;
 
     async function request(release, fields, signal) {
@@ -288,10 +289,11 @@
       apply.disabled = false;
       preview.onclick = apply.onclick = null;
       body.scrollTop = 0;
+      title.focus({preventScroll:true});
     }
 
-    function action(label, icon, run) {
-      window.FuraAuthor.tool(apply, icon, label);
+    function action(label, run) {
+      apply.textContent = label;
       apply.hidden = false;
       // A double-click on Review must never carry over to Publish.
       apply.onclick = event => { if (event.detail < 2) run(); };
@@ -300,6 +302,9 @@
     async function run(name, fields, then, writing = false) {
       const controller = task = new AbortController();
       alert.textContent = "";
+      const idle = status.textContent;
+      status.textContent = {list:"Loading…",review:"Checking pages…",submit:"Sending…",
+        status:"Checking…",publish:"Saving…",rollback:"Restoring…"}[name];
       panel.setAttribute("aria-busy", "true");
       close.disabled = writing;
       body.inert = back.disabled = history.disabled = preview.disabled = apply.disabled = true;
@@ -309,8 +314,13 @@
         then(data);
       } catch (error) {
         if (task !== controller) return;
-        if (name === "list") status.textContent = "";
-        alert.textContent = error.message;
+        status.textContent = name === "list" ? "" : idle;
+        alert.textContent = error instanceof TypeError ? "Can’t reach Studio. Check your connection and try again." : error.message;
+        if (name === "list") action("Try again", choose);
+        if (name === "status") {
+          title.textContent = "Can’t confirm status";
+          apply.hidden = false;
+        }
       } finally {
         if (task === controller) {
           task = null;
@@ -327,40 +337,157 @@
       return details;
     }
 
-    function result(count, restored) {
+    function countLabel(count) {
+      return count + (count === 1 ? " page" : " pages");
+    }
+
+    function result(restored) {
       changed = true;
       selection.clear();
-      screen(restored ? "Restored" : "Published", count + (count === 1 ? " source file" : " source files"));
-      body.append(el("span", "Deployment is separate."));
-      action("Done", "check", () => panel.close());
+      screen(restored ? "Previous files restored" : "Changes saved locally", "");
+      body.append(el("span", restored ? "The live site hasn’t changed." :
+        "Deploy the site when you’re ready for readers to see these changes."));
+      action("Done", () => panel.close());
     }
 
-    function showHistory(receipts) {
+    function link(label, url) {
+      const anchor = el("a", label);
+      anchor.href = url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      const icon = window.FuraAuthor.icon("external");
+      if (icon) {
+        icon.setAttribute("aria-hidden", "true");
+        anchor.append(icon);
+      }
+      return anchor;
+    }
+
+    function checkReview(fields, previous) {
+      screen("Checking status", "", previous);
+      action("Try again", () => checkReview(fields, previous));
+      apply.hidden = true;
+      run("status", fields, data => remoteResult(data.review, fields, previous));
+    }
+
+    function remoteResult(receipt, fields, previous) {
+      const feedback = {
+        draft: ["Draft sent to GitHub", "Mark the draft ready and choose a reviewer."],
+        ready: ["Ready for review", "Choose a reviewer on GitHub."],
+        waiting: ["Waiting for review", "You can close this window and check back in History."],
+        changes_requested: ["Changes requested", "Read the feedback, update the same pages and send them again."],
+        outdated: ["Review needed again", "The pages changed after review. Ask for a fresh review on GitHub."],
+        approval_recorded: ["Review approved", "Check the remaining requirements on GitHub before merging. The pages aren’t live yet."],
+        unavailable: ["Can’t check feedback", "Open GitHub to see the latest review."]
+      };
+      const deployment = {
+        verified: ["Your changes are live", ""],
+        review_unverified: ["Approval unclear", "Check that a reviewer approved these changes before they were merged."],
+        unconfigured: ["Can’t check the live site", "Ask the site owner to connect the live site to Studio."],
+        different_revision: ["Another version is live", "If publishing is still in progress, check again in a moment."],
+        rollback: ["Previous version restored", "These changes were rolled back. Check with the site owner before publishing again."],
+        mismatch: ["Some changes don’t match", "Check these pages before sharing the release."],
+        restricted: ["Can’t check these pages", "Check which pages are public before sharing them."],
+        unavailable: ["Can’t confirm publication", "The changes were merged. Check again before sharing them."]
+      };
+      const closed = !receipt.merged && receipt.state === "closed";
+      const [heading, note] = receipt.merged ? deployment[receipt.deployment_status] || deployment.unavailable :
+        closed ? ["Review closed", "The changes weren’t merged. The preview has expired."] :
+        feedback[receipt.review_status] || feedback.unavailable;
+      const live = receipt.merged && receipt.deployment_status === "verified";
+      const pull = "https://github.com/" + receipt.repository + "/pull/" + receipt.pull_number;
+      const refresh = () => checkReview(fields, previous);
+      screen(heading, "", live ? null : previous);
+      if (note) body.append(el("span", note));
+      const details = folder("Release details");
+      const checks = receipt.checks || [];
+      const issues = {article:"Page content differs", navigation:"Check the sidebar link",
+        markdown:"Check the Markdown version", agent:"Check the agent download",
+        search:"Check the search result", redirect:"Check the old address"};
+      for (const item of checks) {
+        const name = item.title || item.url;
+        const duplicate = checks.some(other => other !== item && other.title === item.title);
+        if (live) {
+          const page = link(name, item.live_url);
+          page.dataset.livePage = "";
+          if (duplicate) page.insertBefore(el("small", item.url), page.querySelector("svg"));
+          body.append(page);
+        } else if (item.status !== "verified") {
+          const row = el("span", duplicate ? name + " · " + item.url : name);
+          row.append(el("small", issues[item.status] || "Check this page"));
+          body.append(row);
+        }
+        details.append(el("p", item.url + (item.status === "verified" ? " · Checked" : " · Needs attention")));
+      }
+      const needsGitHub = (!receipt.merged && !closed && receipt.review_status !== "waiting") ||
+        receipt.deployment_status === "review_unverified";
+      const github = link(receipt.review_status === "changes_requested" && !receipt.merged ?
+        "Read feedback on GitHub" : "Open on GitHub", pull);
+      if (needsGitHub) { github.dataset.nextStep = ""; body.append(github); }
+      else details.append(github);
+      if (receipt.preview_url && receipt.preview_token && !closed && !receipt.merged) {
+        body.append(link("Protected preview", receipt.preview_url));
+        const access = folder("Share preview access");
+        const password = el("input");
+        password.type = "text";
+        password.readOnly = true;
+        password.autocomplete = "off";
+        password.setAttribute("aria-label", "Preview password");
+        password.value = receipt.preview_token;
+        password.onfocus = () => password.select();
+        access.append(el("p", "Send the link and password separately. Use the username preview."), password);
+        body.append(access);
+      }
+      if (live) details.append(tool("Check again", null, refresh));
+      if (details.childElementCount > 1) body.append(details);
+      if (live || closed) action("Done", () => panel.close());
+      else if (needsGitHub) action("Check status", refresh);
+      else action("Check again", refresh);
+    }
+
+    function showHistory(receipts, reviews) {
+      const reopen = () => showHistory(receipts, reviews);
       screen("Release history", "Last 7 days", choose);
-      for (const entry of receipts) {
-        const group = folder(new Date(entry.created*1000).toLocaleString() + " · " + entry.slugs.length);
-        for (const slug of entry.slugs) group.append(el("p", slug));
-        const button = tool("Roll back", "restore", () => {
-          screen("Roll back?", "Restore previous source files", () => showHistory(receipts));
-          for (const slug of entry.slugs) body.append(el("p", slug));
-          action("Confirm rollback", "restore", () => run("rollback",
-            {receipt:entry.id, confirmed:"1"}, () => result(entry.slugs.length, true), true));
-          back.focus();
-        });
-        group.append(button);
+      function historyGroup(kind, entry, names) {
+        const date = new Date(entry.created*1000).toLocaleString(undefined, {dateStyle:"short", timeStyle:"short"});
+        const group = folder(kind + " · " + date);
+        for (const name of names) group.append(el("p", name));
+        return group;
+      }
+      for (const entry of reviews) {
+        const names = Object.keys(entry.versions).map(slug => titles.get(slug) || slug);
+        const group = historyGroup("Review", entry, names);
+        group.append(tool("Check status", null, () =>
+          checkReview({pages:JSON.stringify(entry.versions)}, reopen)));
         body.append(group);
       }
-      body.querySelector("summary")?.focus();
+      for (const entry of receipts) {
+        const names = entry.titles || entry.slugs;
+        const group = historyGroup("Local changes", entry, names);
+        group.append(tool("Restore previous files", null, () => {
+          screen("Restore previous files?", "", reopen);
+          body.append(el("span", "This replaces the local files listed below. The live site stays as it is."));
+          for (const name of names) body.append(el("span", name));
+          action("Restore files", () => run("rollback",
+            {receipt:entry.id, confirmed:"1"}, () => result(true), true));
+        }));
+        body.append(group);
+      }
     }
 
-    function review({pages}) {
+    function review({pages, repository, base}) {
       const fields = {pages:JSON.stringify(Object.fromEntries(pages.map(p => [p.slug,p.revision])))};
-      const blocked = pages.some(p => p.issues.some(i => i.blocking));
-      screen("Review release", blocked ? "Fix release issues" : "Publish to source?", choose);
-      for (const page of pages) {
+      const revisit = () => review({pages, repository, base});
+      const affected = pages.filter(p => p.issues.some(i => i.blocking));
+      const blocked = affected.length > 0;
+      screen(blocked ? "Fix before continuing" : "Review changes", "", choose);
+      body.append(el("span", blocked ? "Resolve the issues on " + countLabel(affected.length) + " to continue." :
+        repository ? "Check what readers will see. Sending for review won’t publish these pages." :
+        "This updates local files and clears matching drafts. Readers see changes after deployment."));
+      for (const page of [...affected, ...pages.filter(p => !affected.includes(p))]) {
         const row = el("section");
         const group = folder(page.title);
-        group.querySelector("summary").append(el("small", page.edit ? "Update" : "Add"));
+        group.querySelector("summary").append(el("small", page.saved ? "Saved" : page.edit ? "Update" : "New"));
         const edit = tool("Edit " + page.title, "pencil", () => {
           location.assign("/docs/_author/studio?slug=" + encodeURIComponent(page.slug) + "&view=visual");
         });
@@ -390,8 +517,11 @@
         row.append(group);
         for (const issue of page.issues) {
           const message = el("p", issue.message);
-          if (issue.blocking) { message.className = "blocking"; group.open = true; }
-          row.append(message);
+          if (issue.blocking) {
+            message.className = "blocking";
+            group.open = true;
+            path.after(message);
+          } else row.append(message);
         }
         body.append(row);
       }
@@ -400,30 +530,72 @@
         const load = (path, signal) => request("preview", {...fields, path}, signal);
         document.dispatchEvent(new CustomEvent("fura:release-preview", {detail:{pages,button:preview,load}}));
       };
-      if (!blocked) action("Publish release", "rocket", () => run("publish",
-        {...fields, confirmed:"1"}, () => result(pages.length, false), true));
+      if (blocked) {
+        action("Change selection", choose);
+        return;
+      }
+      const save = () => run("publish", {...fields, confirmed:"1"}, () => result(false), true);
+      if (!repository) {
+        action("Apply locally", save);
+        return;
+      }
+      const options = folder("More options");
+      options.append(tool("Check existing review", null, () => checkReview(fields, revisit)));
+      if (!pages.some(p => p.saved)) {
+        options.append(tool("Apply locally instead", null, () => {
+          screen("Skip review?", "", revisit);
+          body.append(el("span", "This updates local files and clears matching drafts without a GitHub review. The live site won’t change."));
+          for (const page of pages) body.append(el("span", page.title));
+          action("Apply locally", save);
+        }));
+      }
+      body.append(options);
+      action("Continue", () => {
+        screen("Send for review?", "", revisit);
+        body.append(el("span", "Anyone with access to " + repository +
+          " on GitHub can read the full files, including comments and metadata."));
+        for (const page of pages) body.append(el("span", page.title));
+        body.append(el("small", "Your local drafts and the live site stay unchanged."));
+        const details = folder("Review details");
+        details.append(el("p", "This opens or updates a draft pull request for " + base + "."));
+        body.append(details);
+        action("Send for review", () => run("submit", {...fields, confirmed:"1"},
+          data => remoteResult(data.review, fields, revisit), true));
+      });
     }
 
     function choose() {
-      screen("New release", "Loading…");
+      screen("Choose pages", "Loading…");
       run("list", {}, data => {
-        history.hidden = !data.history.length;
-        history.onclick = () => showHistory(data.history);
+        titles.clear();
+        for (const page of data.pages) titles.set(page.slug, page.title);
+        const reviews = data.reviews || [];
+        history.hidden = !data.history.length && !reviews.length;
+        history.onclick = () => showHistory(data.history, reviews);
         const available = data.pages.filter(p => !p.conflict);
         for (const slug of selection) if (!available.some(p => p.slug === slug)) selection.delete(slug);
         if (!data.pages.length) {
           status.textContent = "";
           body.append(el("span", "No drafts or pending edits."));
+          action("Done", () => panel.close());
           return;
         }
+        const hint = el("span");
+        body.append(hint);
         const update = () => {
-          status.textContent = selection.size ? selection.size + " selected" : "Select pages";
-          apply.hidden = !selection.size;
+          hint.textContent = !available.length ? "Open Recover drafts in Pages to resolve conflicting edits." :
+            data.group_review && selection.size < 2 ? "Select at least two pages for a GitHub review. For one page, open Review in the editor." :
+            data.group_review ? "These pages will go together in one review." : "Select the changes to apply to your local files.";
+          status.textContent = selection.size === 20 ? "20 selected · limit reached" : selection.size + " selected";
+          const needsGroup = selection.size === 1 && available.some(p => p.saved && selection.has(p.slug));
+          if (needsGroup) status.textContent = "Select another page";
+          else if (selection.size === 1 && data.group_review) status.textContent = "Local only";
+          apply.hidden = !selection.size || needsGroup;
           for (const field of body.querySelectorAll("input[type=checkbox]:not([data-conflict])")) {
             field.disabled = !field.checked && selection.size >= 20;
           }
         };
-        if (available.length === 1) selection.add(available[0].slug);
+        if (available.length === 1 && !available[0].saved) selection.add(available[0].slug);
         if (data.pages.length > 7) {
           const filter = el("input");
           filter.type = "search";
@@ -431,7 +603,7 @@
           filter.setAttribute("aria-label", "Find release pages");
           filter.oninput = () => {
             for (const row of body.querySelectorAll("label")) {
-              row.hidden = !row.textContent.toLowerCase().includes(filter.value.trim().toLowerCase());
+              row.hidden = !(row.textContent + " " + row.dataset.slug).toLowerCase().includes(filter.value.trim().toLowerCase());
             }
           };
           body.append(filter);
@@ -448,11 +620,12 @@
             update();
           };
           const name = el("span", page.title);
-          name.append(el("small", page.slug));
-          label.append(check, name, el("small", page.conflict ? "Recover first" : page.edit ? "Edit" : "Draft"));
+          label.dataset.slug = page.slug;
+          if (data.pages.some(other => other !== page && other.title === page.title)) name.append(el("small", page.slug));
+          label.append(check, name, el("small", page.conflict ? "Recover first" : page.saved ? "Saved" : page.edit ? "Edited" : "Draft"));
           body.append(label);
         }
-        action("Review release", "arrow-right", () => run("review",
+        action("Review changes", () => run("review",
           {pages:JSON.stringify(Object.fromEntries([...selection].map(slug => [slug,""])))}, review));
         update();
       });
@@ -499,7 +672,7 @@
   window.FuraPages = {bind};
 
   document.addEventListener("click", async event => {
-    const button = event.target.closest("[data-answer-question], [data-resolve-question]");
+    const button = event.target.closest("[data-answer-question], [data-resolve-question], [data-inbox-action]");
     if (!button) return;
     const box = button.closest("[data-reader-questions]");
     const row = button.closest("li");
@@ -519,14 +692,49 @@
       field.select();
       return;
     }
+    const action = button.dataset.inboxAction || "resolve";
+    const resolve = row.querySelector("[data-resolve-question]");
+    const result = row.querySelector("[data-answer-result]");
+    const fields = {[action]:resolve.dataset.resolveQuestion};
+    if (action === "resolve" && row.dataset.revision) fields.revision = row.dataset.revision;
+    if (row.hasAttribute("aria-busy")) return;
+    row.setAttribute("aria-busy","true");
     button.disabled = true;
     try {
       const response = await fetch("/search/questions", {
         method:"POST", mode:"same-origin", redirect:"error",
         headers:{"X-Fura-Question":"1", "X-CSRF-Token":root.querySelector('[name="_csrf_token"]').value},
-        body:new URLSearchParams({resolve:button.dataset.resolveQuestion}),
+        body:new URLSearchParams(fields),
       });
-      if (!response.ok || !(await response.json()).ok) throw new Error();
+      if (response.status === 409) {
+        result.textContent = "The answer changed. Check again before resolving.";
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error();
+      if (action === "claim" || action === "release") {
+        const label = row.querySelector("small");
+        label.textContent = label.textContent.split(" · ").slice(0,2).join(" · ") +
+          (data.owner ? " · " + data.owner : "");
+        button.dataset.inboxAction = data.owner ? "release" : "claim";
+        button.textContent = data.owner ? "Unassign me" : "Assign to me";
+        return;
+      }
+      if (action === "check") {
+        const answer = data.answer;
+        delete row.dataset.revision;
+        result.replaceChildren();
+        if (answer.status !== "answered") {
+          result.textContent = "No public answer in this edition.";
+          return;
+        }
+        row.dataset.revision = answer.revision;
+        result.append(el("small", "Public catalog · " + answer.edition), el("p",answer.passage));
+        const citation = el("a",answer.title);
+        citation.href = answer.url;
+        result.append(citation);
+        return;
+      }
       row.remove();
       const count = box.querySelectorAll("li").length;
       box.querySelector("summary span").textContent = count;
@@ -538,8 +746,10 @@
       status.textContent = "Question resolved";
       setTimeout(() => { if (status.textContent === "Question resolved") status.textContent = ""; }, 2000);
     } catch {
+      status.textContent = "Couldn’t update this question. Refresh and try again.";
+    } finally {
       button.disabled = false;
-      status.textContent = "Couldn’t resolve. Try again.";
+      row.removeAttribute("aria-busy");
     }
   });
 

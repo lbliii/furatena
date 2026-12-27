@@ -2087,6 +2087,12 @@ class DocsApp:
     def _view_chrome_context(view_name: str, node, ctx: dict[str, Any]) -> dict[str, Any]:
         return RenderContextService.view_chrome_context(view_name, node, ctx)
 
+    def _search_edition(self, channel: str | None) -> str:
+        """Only materialize known editions. The requested channel still filters the results."""
+        if channel and any(self.catalog.has_edition(m.id, channel) for m in self.catalog.mounts):
+            return channel
+        return self.catalog.active_channel
+
     def _search_hits(
         self,
         query: str,
@@ -2159,8 +2165,11 @@ class DocsApp:
                 query,
                 tenant=self.config.identity.tenant,
                 surface="browser",
-                result_count=len(hits) if isinstance(hits, list) else 0,
+                result_count=len(hits) if isinstance(hits, (list, tuple)) else 0,
                 metadata={
+                    "workspace": self.config.identity.workspace,
+                    "site": self.config.identity.site,
+                    "public": not self._include_private_output(request),
                     "section": section_value or None,
                     "mount": mount_value or None,
                     "tag": tag_value or None,

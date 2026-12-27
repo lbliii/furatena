@@ -1,4 +1,4 @@
-"""Opt-in Studio review adapter. Only a single Markdown change can leave the checkout.
+"""Opt-in Studio review adapter. Only validated Markdown changes can leave the checkout.
 
 GitHub is the durable source of PR identity. An authenticated commit message binds the original
 base, file, tree and parent, allowing safe retries without retaining drafts or
@@ -159,8 +159,15 @@ def _review_status(
     return "outdated" if older else "waiting"
 
 
+def release_manifest(files: tuple[tuple[str, str], ...]) -> tuple[str, str]:
+    """Stable branch per path set, new review revision for any byte change."""
+    paths = json.dumps([path for path, _ in files])
+    manifest = json.dumps([(path, source_revision(source)) for path, source in files])
+    return paths, manifest
+
+
 class GitHubReviewTransport:
-    """One repository, one pinned checkout and a managed branch per page."""
+    """One repository, one pinned checkout and a managed branch per page or release."""
 
     def __init__(self, target: AuthorReviewTarget, env: Mapping[str, str]):
         self.target = target
@@ -230,6 +237,18 @@ class GitHubReviewTransport:
             and (not self.public_path or path == self.public_path)
         )
 
+    def _paths(self, key: str) -> list[str]:
+        if not key.startswith("["):
+            self._file(key)
+            return [key]
+        paths = json.loads(key)
+        _require(not self.public_path and isinstance(paths, list) and 2 <= len(paths) <= 20)
+        _require(paths == sorted(paths) and json.dumps(paths) == key)
+        for path in paths:
+            self._file(path)
+        _require(len({p.casefold() for p in paths}) == len(paths))
+        return paths
+
     def _repository(self) -> None:
         repo = self.api.request("GET", "")
         _require(
@@ -284,7 +303,7 @@ class GitHubReviewTransport:
         _require(commit["sha"] == head and len(commit["parents"]) == 1)
         payload = json.loads(commit["message"].split("\n\n")[-1])
         path, revision, signature = payload["path"], payload["revision"], payload["signature"]
-        self._file(path)
+        self._paths(path)
         note = payload.get("note", 0)
         _require(type(note) is int and note >= 0)
         expected = self._sign(
@@ -317,11 +336,12 @@ class GitHubReviewTransport:
                 "base_tree": tree,
                 "tree": [
                     {
-                        "path": path,
+                        "path": filename,
                         "mode": "100644",
                         "type": "blob",
-                        "content": submission.source_text,
+                        "content": source,
                     }
+                    for filename, source in submission.files or ((path, submission.source_text),)
                 ],
             },
         )
@@ -347,7 +367,11 @@ class GitHubReviewTransport:
                 break
             _require(segment == "changelog.d" and entry["type"] == "tree")
             directory = _sha(entry["sha"])
-        name = PurePosixPath(path).stem.replace("-", " ").replace("_", " ")
+        name = (
+            "release"
+            if path.startswith("[")
+            else PurePosixPath(path).stem.replace("-", " ").replace("_", " ")
+        )
         result = self.api.request(
             "POST",
             "/git/trees",
@@ -402,7 +426,11 @@ class GitHubReviewTransport:
             {
                 "tree": updated,
                 "parents": [parent],
-                "message": "Review Studio page\n\n" + metadata,
+                "message": (
+                    "Review Studio release" if path.startswith("[") else "Review Studio page"
+                )
+                + "\n\n"
+                + metadata,
             },
         )
         new_head = _sha(result["sha"])
@@ -430,7 +458,15 @@ class GitHubReviewTransport:
 
     def _submit(self, submission: ReviewSubmission, *, status_only: bool) -> ReviewRecord:
         path = submission.repository_path
-        self._file(path)
+        paths = self._paths(path)
+        if len(paths) > 1 or submission.files:
+            _require(
+                len(paths) > 1
+                and release_manifest(submission.files) == (path, submission.source_text)
+            )
+            sizes = [len(source.encode()) for _, source in submission.files]
+            _require(max(sizes) <= 512 * 1024 and sum(sizes) <= 2 * 1024 * 1024)
+            _require(source_revision(submission.source_text) == submission.source_revision)
         _require(
             submission.repository == self.target.repository
             and submission.base_ref == self.target.base_ref
@@ -493,7 +529,9 @@ class GitHubReviewTransport:
                 "POST",
                 "/pulls",
                 {
-                    "title": "Review documentation change to " + PurePosixPath(path).name,
+                    "title": f"Review documentation release ({len(paths)} pages)"
+                    if submission.files
+                    else "Review documentation change to " + PurePosixPath(path).name,
                     "draft": True,
                     "head": branch,
                     "base": self.target.base_ref,
@@ -570,7 +608,7 @@ class GitHubReviewTransport:
         if merged:
             _require(current["state"] == "closed")
             merge_commit = _sha(current["merge_commit_sha"])
-            self._source(submission.repository_path, merge_commit, submission.source_revision)
+            self._sources(submission.repository_path, merge_commit, submission.source_revision)
             if self.live_origin and observed:
                 review_status = self._feedback(current, head)
 
@@ -596,12 +634,16 @@ class GitHubReviewTransport:
             head_commit=head,
         )
 
-    def _source(self, path: str, head: str, revision: str) -> str:
+    def _sources(self, key: str, head: str, revision: str) -> tuple[tuple[str, str], ...]:
+        files = tuple((path, self._source(path, head)) for path in self._paths(key))
+        text = release_manifest(files)[1] if len(files) > 1 else files[0][1]
+        _require(source_revision(text) == revision)
+        return files
+
+    def _source(self, path: str, head: str) -> str:
         file = self.api.request("GET", "/contents/" + quote(path) + "?ref=" + head)
         _require(file["type"] == "file" and file["path"] == path and file["encoding"] == "base64")
-        source = base64.b64decode(file["content"]).decode()
-        _require(source_revision(source) == revision)
-        return source
+        return base64.b64decode(file["content"]).decode()
 
     def read_preview(self, number: int, revision: str, token: str) -> PreviewRead:
         head, _, signature = token.partition(".")
@@ -621,8 +663,11 @@ class GitHubReviewTransport:
             _require(actual == revision)
             self._verify_pull(pull, self._branch(path), head)
             _require(self._ref(self._branch(path)) == head)
-            source = self._source(path, head, revision)
-            return PreviewRead("current", number, revision, revision, source)
+            files = self._sources(path, head, revision)
+            if len(files) > 1:
+                _require(self._ref(self._branch(path)) == head)
+                return PreviewRead("current", number, revision, revision, "", files)
+            return PreviewRead("current", number, revision, revision, files[0][1])
         except AuthorReviewError, ValueError, TypeError, KeyError, IndexError, AttributeError:
             return PreviewRead("absent", number, revision, "", "")
 

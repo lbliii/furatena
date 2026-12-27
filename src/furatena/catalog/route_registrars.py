@@ -710,9 +710,15 @@ def register_author_routes(docs: Any, app: App) -> None:
         ctx["library"]["can_release"] = _studio_release.available(self)
         if _studio_questions.can_manage(self):
             try:
-                ctx["library"]["questions"] = _studio_questions.inbox(self)
+                ctx["library"]["questions"] = _studio_questions.inbox(
+                    self, actor=self._browser_author_subject().actor
+                )
             except OSError, sqlite3.Error:
                 ctx["library"]["inbox_unavailable"] = True
+            try:
+                ctx["library"]["search_summary"] = _studio_questions.search_summary(self)
+            except OSError, ValueError:
+                ctx["library"]["search_summary"] = ["Search counts unavailable."]
         return (
             Page.mounted("views/author_dashboard.html", **ctx),
             200,
@@ -1142,7 +1148,7 @@ def register_author_routes(docs: Any, app: App) -> None:
             response = Response(body, status=410, content_type="text/html; charset=utf-8")
             return _with_preview_headers(response, status="invalid", revision=read.current_revision)
         try:
-            rendered = render_submitted_body(read.source_text)
+            rendered = await asyncio.to_thread(read.render)
         except AuthorReviewError as error:
             response = Response(
                 f"{error}\n",
@@ -1445,6 +1451,21 @@ def register_search_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
 
+    if (
+        docs is not None
+        and os.environ.get("FURA_READER_MCP") == "1"
+        and os.environ.get("FURA_STATIC") != "1"
+        and not self._is_author_mode()
+        and self.preview_environment is None
+    ):
+        from furatena.catalog.mcp_reader import reader_transport, respond
+
+        transport = reader_transport(self)
+
+        @app.route("/mcp/docs", methods=["POST"])
+        async def reader_mcp(request: Request):
+            return await respond(transport, request)
+
     # Static exports and readers without an inbox keep their read-only route set.
     question_box = docs is not None and _studio_questions.enabled(self)
     if question_box:
@@ -1469,19 +1490,45 @@ def register_search_routes(docs: Any, app: App) -> None:
             self._ensure_catalog()
             question = " ".join(str(form.get("question") or "").split())
             resolve = str(form.get("resolve") or "")
-            if resolve:
+            claim = str(form.get("claim") or "")
+            release = str(form.get("release") or "")
+            check = str(form.get("check") or "")
+            actor = ""
+            if resolve or check or claim or release:
                 if not _studio_questions.can_manage(self):
                     return result(403)
+                if sum(bool(x) for x in (question, resolve, check, claim, release)) != 1:
+                    return result(422)
+                actor = self._browser_author_subject().actor
             elif not 3 <= len(question) <= 180 or not question.isprintable():
                 return result(422)
             edition = str(form.get("edition") or self.catalog.active_channel or "latest")
             try:
+                if check or (resolve and form.get("revision")):
+                    from furatena.catalog.mcp_reader import public_answer
+
+                    items = await asyncio.to_thread(_studio_questions.inbox, self)
+                    item = next((q for q in items if q["id"] == (check or resolve)), None)
+                    if not item:
+                        return result(404)
+                    answer = await asyncio.to_thread(
+                        public_answer, self, item["title"], item["edition"]
+                    )
+                    if check:
+                        return _json_response({"ok": True, "answer": answer}).with_header(
+                            "Cache-Control", "private, no-store"
+                        )
+                    if answer.get("revision") != form.get("revision"):
+                        return result(409)
                 await asyncio.to_thread(
                     _studio_questions.inbox,
                     self,
                     question=question,
                     edition=edition,
                     resolve=resolve,
+                    claim=claim,
+                    release=release,
+                    actor=actor,
                 )
             except OSError, sqlite3.Error:
                 return result(503)
@@ -1489,6 +1536,10 @@ def register_search_routes(docs: Any, app: App) -> None:
                 return result(422)
             except OverflowError:
                 return result(429)
+            if claim or release:
+                return _json_response({"ok": True, "owner": actor if claim else ""}).with_header(
+                    "Cache-Control", "private, no-store"
+                )
             return result(200)
 
     @app.route("/search", template="search.html")
@@ -1508,17 +1559,23 @@ def register_search_routes(docs: Any, app: App) -> None:
         scoped = _request_scope(self, request, query)
         if isinstance(scoped, Response):
             return scoped
-        ctx = self._search_context(
-            request,
-            query,
-            section=section,
-            mount=mount,
-            tag=tag,
-            channel=channel,
-            lang=lang,
-            global_search=global_search,
-            partial=partial,
-            scoped=scoped,
+        with self.catalog.use_edition(
+            self._search_edition(None if scoped or global_search else channel)
+        ):
+            ctx = self._search_context(
+                request,
+                query,
+                section=section,
+                mount=mount,
+                tag=tag,
+                channel=channel,
+                lang=lang,
+                global_search=global_search,
+                partial=partial,
+                scoped=scoped,
+            )
+        ctx["search_edition"] = (
+            "" if scoped or global_search else channel or self.catalog.active_channel
         )
         ctx["question_box"] = (
             len(query) <= 180 and question_box and not self._include_private_output(request)
@@ -1585,40 +1642,42 @@ def register_search_routes(docs: Any, app: App) -> None:
         scoped = _request_scope(self, request, query, limit=6)
         if isinstance(scoped, Response):
             return scoped
-        hits = (
-            list(scoped.result.hits)
-            if scoped
-            else (
-                self._search_hits(
-                    query,
-                    limit=6,
-                    section=section,
-                    channel=channel,
-                    subject=subject,
+        with self.catalog.use_edition(self._search_edition(None if scoped else channel)):
+            hits = (
+                list(scoped.result.hits)
+                if scoped
+                else (
+                    self._search_hits(
+                        query,
+                        limit=6,
+                        section=section,
+                        channel=channel,
+                        subject=subject,
+                    )
+                    if query
+                    else []
                 )
-                if query
-                else []
             )
-        )
-        return Fragment(
-            "partials/search_suggest.html",
-            "search_suggest",
-            question_box=len(query) <= 180
-            and question_box
-            and not self._include_private_output(request),
-            search_scope=scoped.scope if scoped else "",
-            search_query=query,
-            search_answer=search_answer_for(
-                self.catalog,
-                hits,
-                query,
-                channel="" if scoped else channel,
-                subject=subject,
-                scoped=scoped,
-                compact=True,
-            ),
-            hits=hits,
-        )
+            return Fragment(
+                "partials/search_suggest.html",
+                "search_suggest",
+                question_box=len(query) <= 180
+                and question_box
+                and not self._include_private_output(request),
+                search_scope=scoped.scope if scoped else "",
+                search_edition="" if scoped else channel,
+                search_query=query,
+                search_answer=search_answer_for(
+                    self.catalog,
+                    hits,
+                    query,
+                    channel="" if scoped else channel,
+                    subject=subject,
+                    scoped=scoped,
+                    compact=True,
+                ),
+                hits=hits,
+            )
 
     @app.route("/search.json", referenced=True)
     def search_json_route(request: Request):

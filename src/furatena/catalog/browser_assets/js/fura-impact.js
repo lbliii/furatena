@@ -150,7 +150,7 @@
       const source = field.value;
       const baseline = action === "edit" && !dirty() && opening !== field.defaultValue ? opening : "";
       find("comparison").textContent = action !== "edit" ? "Visibility change" :
-        dirty() ? "Draft changes" : baseline ? "Opened → File" : "Public output";
+        dirty() ? "Draft changes" : baseline ? "Changes since opening" : "What readers see";
       if (stale() || (action === "unpublish" && dirty())) {
         message.textContent = "Page changed. Reopen review.";
         return;
@@ -185,16 +185,17 @@
         projection = JSON.stringify(data.surfaces);
         menu.toggleAttribute("data-confirming", confirming);
         apply.disabled = false;
-        if (confirming) find("comparison").textContent = isPublic ? "Public → Draft" : "Draft → Public";
-        message.textContent = "";
+        if (confirming) find("comparison").textContent = isPublic ? "Make this a draft?" : "Make this page public?";
+        message.textContent = !confirming ? "" : isPublic ?
+          "Readers will lose access after the next deployment." :
+          (dirty() ? "This saves your edits. " : "") + "Readers will see this page after the next deployment.";
         draw(list, data.surfaces, !confirming && !dirty() && !baseline);
         change.hidden = dirty() && isPublic;
         back.hidden = !confirming || direct;
         apply.hidden = !confirming;
         plan.hidden = confirming || (dirty() && isPublic) || !["public", "draft"].includes(data.visibility);
-        find("visibility-note").textContent = confirming ?
-          (dirty() ? "Updates file · deploy separately" : "Deploy separately") :
-          "File · " + data.visibility;
+        find("visibility-note").textContent = confirming ? "Local file only" :
+          (isPublic ? "Public page" : "Draft page");
         window.FuraAuthor.tool(plan, isPublic ? "unpublish" : "rocket",
           isPublic ? "Review unpublishing" : "Review publishing");
         apply.textContent = isPublic ? "Make draft" : "Make public";
