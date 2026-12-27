@@ -184,6 +184,23 @@ def _exercise(scene: Locator, seed: int, *, expected: str | None) -> None:
         check_trajectory(scene, name, rng.uniform(0.1, 0.9))
 
 
+def _reader_trigger(page: Page, name: str) -> Locator:
+    """Reach a reader tool by keyboard in the guide, drawer or page menu."""
+    target = f'button[popovertarget="reader-{name}"]:not([popovertargetaction])'
+    guide = page.locator("[data-reader-guide]")
+    if guide.get_attribute("data-compact") is None:
+        return guide.locator(target)
+    switcher = page.locator("#docs-sidebar").locator(target)
+    if name == "sections" and switcher.count():
+        if not switcher.is_visible():
+            page.locator(".docs-sidebar-toggle").press("Enter")
+        return switcher
+    menu = page.locator('[data-fura-part="page-actions-menu"]')
+    if not menu.evaluate("el => el.matches(':popover-open')"):
+        page.locator('[data-fura-part="page-actions-trigger"]').press("Enter")
+    return menu.locator(target)
+
+
 def _reader_motion(page: Page) -> None:
     """Check real reader surfaces without depending on a specific refresh rate."""
     page.emulate_media(reduced_motion="no-preference")
@@ -198,15 +215,15 @@ def _reader_motion(page: Page) -> None:
         ("Enter", "#reader-sections"),
     ):
         if opener == "Enter":
-            page.locator(
-                '[data-reader-guide] button[popovertarget="reader-sections"]:not([popovertargetaction])'
-            ).focus()
+            _reader_trigger(page, "sections").focus()
         page.keyboard.press(opener)
         page.wait_for_function(
             "selector => readerArrivals.includes(document.querySelector(selector))", arg=target
         )
         page.keyboard.press("Escape")
         page.locator(target).wait_for(state="hidden")
+        if opener == "Enter" and page.locator("#docs-sidebar[data-open], :popover-open").count():
+            page.keyboard.press("Escape")
     page.emulate_media(reduced_motion="reduce")
     page.keyboard.press("Control+k")
     if page.locator("#search-modal .search-modal__container").evaluate(

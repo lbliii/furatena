@@ -1342,7 +1342,8 @@ def test_section_shortcuts_and_fallback_keep_export_prefix(page: Page) -> None:
     shortcut.press("Enter")
     expect(page).to_have_url(_ORIGIN + "/manual/docs/reference/")
     expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
-    page.get_by_role("button", name="All sections", exact=True).click()
+    page.locator(".docs-sidebar-toggle").click()
+    page.locator('#docs-sidebar button[popovertarget="reader-sections"]').click()
     field = page.locator("#reader-sections input")
     field.fill("zircon & silver")
     expect(page.locator("#reader-sections a:visible")).to_have_attribute(

@@ -455,7 +455,10 @@ export function openExplorer(link) {
     controller.abort();
     dispose?.();
     dialog.remove();
-    opener?.focus({ preventScroll: true });
+    // showModal dismisses the containing page menu on compact readers.
+    const parent = opener?.closest('[data-chirp-page-actions]');
+    const trigger = parent?.querySelector('[data-fura-part="page-actions-trigger"]');
+    (trigger || opener)?.focus({ preventScroll: true });
   }, { once: true });
   window.addEventListener('pagehide', () => dialog.close(), { signal: controller.signal });
   document.addEventListener('htmx:before:cleanup', event => {
