@@ -36,6 +36,7 @@ class EmbeddingIndex:
         self.provider = dict(provider or _local_provider_metadata())
         self._chunk_map = {chunk.chunk_id: chunk for chunk in chunks}
         self._vectors: list[dict[str, float]] = []
+        self._norms: list[float] = []
         self._idf: dict[str, float] = {}
         self._build_lock = Lock()
 
@@ -47,25 +48,27 @@ class EmbeddingIndex:
                 self._build()
 
     def _build(self) -> None:
-        tokenized = [
-            self._tokens(chunk.text + " " + chunk.title + " " + chunk.heading)
+        # Each chunk contributes once per distinct term to document frequency.
+        counts = [
+            Counter(self._tokens(chunk.text + " " + chunk.title + " " + chunk.heading))
             for chunk in self.chunks
         ]
-        doc_count = max(len(tokenized), 1)
+        doc_count = max(len(counts), 1)
         df: Counter[str] = Counter()
-        for tokens in tokenized:
-            df.update(set(tokens))
+        for terms in counts:
+            df.update(terms.keys())
         self._idf = {
             term: math.log((doc_count + 1) / (freq + 1)) + 1.0 for term, freq in df.items()
         }
-        self._vectors = [self._tfidf(tokens) for tokens in tokenized]
+        vectors = [self._tfidf(terms) for terms in counts]
+        self._norms = [self._norm(vector) for vector in vectors]
+        self._vectors = vectors
 
     @staticmethod
     def _tokens(text: str) -> list[str]:
         return [t.lower() for t in _WORD_RE.findall(text) if len(t) > 2]
 
-    def _tfidf(self, tokens: list[str]) -> dict[str, float]:
-        counts = Counter(tokens)
+    def _tfidf(self, counts: Counter[str]) -> dict[str, float]:
         total = sum(counts.values()) or 1
         vector: dict[str, float] = {}
         for term, count in counts.items():
@@ -73,16 +76,15 @@ class EmbeddingIndex:
         return vector
 
     @staticmethod
-    def _cosine(a: dict[str, float], b: dict[str, float]) -> float:
-        if not a or not b:
+    def _norm(vector: dict[str, float]) -> float:
+        return math.sqrt(sum(value * value for value in vector.values()))
+
+    @staticmethod
+    def _cosine(a: dict[str, float], b: dict[str, float], norm_a: float, norm_b: float) -> float:
+        if not norm_a or not norm_b or b.keys().isdisjoint(a):
             return 0.0
         shared = set(a) & set(b)
-        dot = sum(a[t] * b[t] for t in shared)
-        norm_a = math.sqrt(sum(v * v for v in a.values()))
-        norm_b = math.sqrt(sum(v * v for v in b.values()))
-        if norm_a == 0 or norm_b == 0:
-            return 0.0
-        return dot / (norm_a * norm_b)
+        return sum(a[t] * b[t] for t in shared) / (norm_a * norm_b)
 
     def search(
         self,
@@ -93,14 +95,15 @@ class EmbeddingIndex:
         edition: str | None = None,
     ) -> list[SemanticHit]:
         self._ensure_vectors()
-        query_vec = self._tfidf(self._tokens(query))
+        query_vec = self._tfidf(Counter(self._tokens(query)))
+        query_norm = self._norm(query_vec)
         hits: list[SemanticHit] = []
-        for chunk, vector in zip(self.chunks, self._vectors, strict=True):
+        for chunk, vector, norm in zip(self.chunks, self._vectors, self._norms, strict=True):
             if mount is not None and chunk.mount != mount:
                 continue
             if edition is not None and chunk.edition != edition:
                 continue
-            score = self._cosine(query_vec, vector)
+            score = self._cosine(query_vec, vector, query_norm, norm)
             if score > 0:
                 hits.append(SemanticHit(chunk=chunk, score=score))
         hits.sort(key=lambda hit: (-hit.score, hit.chunk.title.lower()))
@@ -123,7 +126,7 @@ class EmbeddingIndex:
                 continue
             if chunk.mount != source.mount or chunk.edition != source.edition:
                 continue
-            score = self._cosine(vector, candidate)
+            score = self._cosine(vector, candidate, self._norms[index], self._norms[idx])
             if score > 0:
                 hits.append(SemanticHit(chunk=chunk, score=score))
         hits.sort(key=lambda hit: (-hit.score, hit.chunk.title.lower()))
