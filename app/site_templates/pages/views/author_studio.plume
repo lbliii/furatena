@@ -42,6 +42,7 @@ required = "bool"
 headings = "str"
 
 [types.Review]
+can_inspect = "bool"
 missing_navigation = "bool"
 supports_status = "bool"
 public_source = "bool"
@@ -163,10 +164,27 @@ input = true
           <small title="{{ author_studio.source_path }}">{{ author_studio.file_label }} · {{ author_studio.visibility | title }}</small>
         </div>
       </details>
-      {% if author_studio.review.available %}
-      <details class="fura-menu fura-review">
+      {% if author_studio.review.available or author_studio.review.can_inspect %}
+      <details class="fura-menu fura-review"{% if not author_studio.review.available %} hidden{% end %}>
         <summary aria-label="Review" title="Review">{{ docs_icon('review') }}</summary>
         <div class="fura-popover">
+          {% if author_studio.review.can_inspect %}
+          <section data-impact hidden aria-label="Public output" hx-boost="false">
+            <div class="fura-impact-bar">
+              <strong data-comparison></strong>
+              <button type="button" data-impact-close title="Close review" aria-label="Close review">{{ docs_icon('close') }}</button>
+            </div>
+            <small role="status" data-impact-message></small>
+            <div data-surfaces></div>
+            <div class="fura-impact-bar" data-change-visibility hidden>
+              <button type="button" data-impact-back title="Back to changes" aria-label="Back to changes" hidden>{{ docs_icon('arrow-left') }}</button>
+              <small data-visibility-note></small>
+              <button type="button" data-impact-plan></button>
+              <button type="button" data-impact-apply hidden></button>
+            </div>
+          </section>
+          {% end %}
+          {% if author_studio.review.available %}
           <form
             id="author-studio-review"
             method="post"
@@ -201,7 +219,8 @@ input = true
           </form>
           {% end %}
           <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--secondary" form="author-studio-review" type="submit"
-            formtarget="_blank" aria-describedby="studio-review-hint" aria-label="Submit for review" title="Submit for review">{{ docs_icon('rocket') }} Submit</button>
+            formtarget="_blank" aria-describedby="studio-review-hint" aria-label="Submit for review" title="Submit for review">{{ docs_icon('send') }}</button>
+          {% end %}
         </div>
       </details>
       {% end %}
@@ -324,8 +343,8 @@ input = true
     {% end %}
     {% else %}
     <p>Submitted for review as #{{ author_studio.review.receipt.pull_number }}
-      on {{ author_studio.review.repository }} ({{ author_studio.review.base_ref }}).
-      Local review only. This pilot did not open a GitHub pull request or a Railway preview.</p>
+      · {{ author_studio.review.repository }} ({{ author_studio.review.base_ref }}).</p>
+    <small>Local review only. No GitHub pull request or Railway preview.</small>
     {% end %}
     {% if author_studio.review.receipt.preview_url %}
     <p>

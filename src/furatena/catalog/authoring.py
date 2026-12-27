@@ -577,6 +577,34 @@ def author_save_source(
     )
 
 
+def _transition_metadata(meta: dict[str, Any], operation: str) -> tuple[dict[str, Any], str]:
+    """Apply the same visibility change for projection and persistence."""
+    new_meta = dict(meta)
+
+    if operation in {"draft", "unpublish"}:
+        new_meta["draft"] = True
+        new_meta["visibility"] = "draft"
+        new_meta.pop("published_at", None)
+        new_meta.pop("archived_at", None)
+        resulting_visibility = "draft"
+    elif operation == "publish":
+        new_meta.pop("draft", None)
+        new_meta["visibility"] = "public"
+        new_meta.pop("archived_at", None)
+        new_meta.setdefault("published_at", _now_iso())
+        resulting_visibility = "public"
+    elif operation == "archive":
+        new_meta.pop("draft", None)
+        new_meta["visibility"] = "archived"
+        new_meta.pop("published_at", None)
+        new_meta.setdefault("archived_at", _now_iso())
+        resulting_visibility = "archived"
+    else:
+        raise ValueError(f"unknown author operation: {operation}")
+    new_meta["updated_at"] = _now_iso()
+    return new_meta, resulting_visibility
+
+
 def author_transition(
     operation: str,
     target: str,
@@ -609,36 +637,9 @@ def author_transition(
     if denied is not None:
         return denied
     previous_visibility = visibility_state(meta)
-    new_meta = dict(meta)
-
-    if operation == "draft":
-        new_meta["draft"] = True
-        new_meta["visibility"] = "draft"
-        new_meta.pop("published_at", None)
-        new_meta.pop("archived_at", None)
-        resulting_visibility = "draft"
-    elif operation == "publish":
-        new_meta.pop("draft", None)
-        new_meta["visibility"] = "public"
-        new_meta.pop("archived_at", None)
-        new_meta.setdefault("published_at", _now_iso())
-        resulting_visibility = "public"
-    elif operation == "unpublish":
-        new_meta["draft"] = True
-        new_meta["visibility"] = "draft"
-        new_meta.pop("published_at", None)
-        new_meta.pop("archived_at", None)
-        resulting_visibility = "draft"
-    elif operation == "archive":
-        new_meta.pop("draft", None)
-        new_meta["visibility"] = "archived"
-        new_meta.pop("published_at", None)
-        new_meta.setdefault("archived_at", _now_iso())
-        resulting_visibility = "archived"
-    else:
+    if operation not in {"draft", "publish", "unpublish", "archive"}:
         return _failed(operation, f"unknown author operation: {operation}")
-
-    new_meta["updated_at"] = _now_iso()
+    new_meta, resulting_visibility = _transition_metadata(meta, operation)
     old_source = snapshot.source
     new_source = _compose_source(new_meta, body)
     changed = old_source != new_source

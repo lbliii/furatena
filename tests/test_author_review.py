@@ -24,6 +24,7 @@ from furatena.catalog.author_review import (
 from furatena.catalog.author_store import source_revision
 from furatena.catalog.capability_policy import Capability, capability_for_author_operation
 from furatena.catalog.docs_app import DocsApp
+from furatena.catalog.export import llms_full_txt, llms_txt, search_json
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.cli.main import main
 
@@ -512,3 +513,110 @@ def test_returning_to_previous_text_requires_a_new_approval_and_token() -> None:
         service.read_preview(first.pull_number, revision, token=restored.preview_token).status
         == "current"
     )
+
+
+@pytest.mark.parametrize("role", [AccessRole.CONTRIBUTOR, AccessRole.PUBLISHER])
+def test_studio_public_output_comparison(tmp_path: Path, role: AccessRole) -> None:
+    docs = _app(tmp_path, role=role)
+    path = tmp_path / "docs-site/content/docs/get-started.md"
+    original = (
+        "---\ntitle: First steps\ndescription: Old summary\n---\n## Setup\n\nInstall alpha.\n"
+    )
+    path.write_text(original)
+    assert docs.catalog.apply_source_changes([path])
+    client = TestClient(docs.create_app())
+
+    async def run() -> None:
+        page = await client.get("/docs/_author/studio?slug=docs/get-started")
+        token, cookie = _csrf(page)
+        headers = {"Cookie": cookie, "X-CSRF-Token": token}
+        url = "/docs/_author/studio/save?impact=1"
+        updated = original.replace("alpha", "beta").replace("Old summary", "New summary")
+        data = {
+            "slug": "docs/get-started",
+            "mode": "preview",
+            "source_revision": _revision(page),
+            "projection": "impact",
+            "source": updated,
+        }
+        assert (await client.post(url, data=data, headers={"Cookie": cookie})).status == 403
+        response = await client.post(url, data=data, headers=headers)
+        assert response.status == (403 if role == AccessRole.CONTRIBUTOR else 200), response.text[
+            :250
+        ]
+        assert "no-store" in _header(response, "cache-control")
+        if role == AccessRole.CONTRIBUTOR:
+            assert "data-impact " not in page.text
+            assert response.status == 403
+            assert "alpha" not in response.text
+            return
+        assert response.status == 200, response.text
+        surfaces = response.json["surfaces"]
+        assert [row["name"] for row in surfaces] == ["Website", "Search", "AI"]
+        for row in surfaces:
+            assert row["state"] == "Updated"
+            assert any(
+                "alpha" in (item["before"] or "") and "beta" in (item["after"] or "")
+                for item in row["fields"]
+            )
+        ai = {field["name"]: field["after"] for field in surfaces[-1]["fields"]}
+        saved_ai = {field["name"]: field["before"] for field in surfaces[-1]["fields"]}
+        assert saved_ai["llms.txt"] in llms_txt(docs.catalog)
+        assert saved_ai["llms-full.txt"] in llms_full_txt(docs.catalog)
+        saved_search = {field["name"]: field["before"] for field in surfaces[1]["fields"]}
+        entries = search_json(docs.catalog)["entries"]
+        indexed = next(entry for entry in entries if entry["title"] == "First steps")
+        assert saved_search["Snippet"] == indexed["snippet"]
+        assert indexed["sections"][0]["body"] in saved_search["#setup"]
+        assert "New summary" in ai["llms.txt"]
+        assert "Install beta" in ai["llms-full.txt"]
+        assert "Install beta" in ai["Retrieval · #setup"]
+        assert path.read_text() == original
+        for overrides, status in (
+            ({"source_revision": "stale"}, 409),
+            ({"source": "---\ninvalid: [\n---\ntext"}, 422),
+            ({"source": "X" * 524289}, 413),
+            ({"operation": "unpublish"}, 409),
+            ({"operation": "erase"}, 400),
+        ):
+            error = await client.post(url, data={**data, **overrides}, headers=headers)
+            assert error.status == status
+            assert "alpha" not in error.text
+        plan = {**data, "operation": "unpublish", "source": original}
+        response = await client.post(url, data=plan, headers=headers)
+        assert response.status == 200, response.text
+        assert all(row["state"] == "Removed" for row in response.json["surfaces"])
+        assert path.read_text() == original
+        draft = original.replace("title:", "draft: true\ntitle:")
+        path.write_text(draft)
+        stale = await client.post(
+            "/docs/_author/transition",
+            data={
+                "slug": plan["slug"],
+                "source_revision": plan["source_revision"],
+                "operation": "unpublish",
+                "dry_run": "false",
+                "confirmed": "true",
+                "return_to": "studio",
+            },
+            headers=headers,
+        )
+        assert stale.status == 409
+        assert path.read_text() == draft
+        plan.update(source_revision=source_revision(draft), source=draft, operation="edit")
+        excluded = await client.post(url, data=plan, headers=headers)
+        assert excluded.status == 200
+        assert "alpha" not in excluded.text
+        assert all(row["state"] == "Excluded" for row in excluded.json["surfaces"])
+        plan["operation"] = "publish"
+        publishing = await client.post(url, data=plan, headers=headers)
+        assert publishing.status == 200, publishing.text
+        assert all(row["state"] == "Added" for row in publishing.json["surfaces"])
+        assert path.read_text() == draft
+        blocked = draft.replace("draft: true", "draft: true\naccess:\n  admin_only: true")
+        path.write_text(blocked)
+        denied = await client.post(url, data=plan, headers=headers)
+        assert denied.status in {403, 409}
+        assert "alpha" not in denied.text
+
+    asyncio.run(run())
