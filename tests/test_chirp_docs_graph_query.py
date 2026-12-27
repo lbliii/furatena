@@ -459,3 +459,128 @@ def test_graph_query_endpoint_uses_frozen_catalog(tmp_path: Path) -> None:
             "edition_status": "current",
         }
     ]
+
+
+def test_live_exports_reuse_public_bytes_until_publication(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import furatena.catalog.route_registrars as routes
+    from furatena.catalog.watch import SourceWatcher
+
+    watchers: list[SourceWatcher] = []
+    monkeypatch.setattr(SourceWatcher, "start", lambda watcher: watchers.append(watcher))
+
+    app_root, content = _write_query_fixture(tmp_path)
+    docs = DocsApp.from_paths(
+        app_root / "docs.yaml",
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+    )
+    client = TestClient(docs.create_app())
+    calls = 0
+    original = routes.catalog_graph
+
+    def counted(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(routes, "catalog_graph", counted)
+
+    async def exercise():
+        paths = (
+            "/catalog.json",
+            "/search.json",
+            "/search.json?q=source",
+            "/structure.json",
+            "/llms-full.txt",
+            "/catalog/query.json?tag=guide",
+        )
+        for path in paths:
+            first = await client.get(path)
+            assert first.status == 200 and "Source" in first.text
+            again = await client.get(path)
+            assert again.body == first.body
+            if path.endswith(".txt"):
+                assert not again.header("ETag")
+            else:
+                etag = first.header("ETag")
+                assert etag and again.header("ETag") == etag
+                conditional = await client.get(path, headers={"If-None-Match": etag})
+                assert conditional.status == 304 and not conditional.body
+        assert calls == 1
+
+        page = content / "docs/source.md"
+        page.write_text("---\ntitle: Source\nvisibility: private\ntags: [guide]\n---\n# Source\n")
+        (watcher,) = watchers
+        watcher.note_dirty(page)
+        for path in paths:
+            public = await client.get(path)
+            assert public.status == 200 and "Source" not in public.text, path
+        assert calls == 2
+        private = await client.get("/catalog.json?include_private=1")
+        assert "Source" in private.text
+        assert "Source" not in (await client.get("/catalog.json")).text
+        assert calls == 3
+
+    asyncio.run(exercise())
+
+
+def test_live_search_and_query_variants(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    app_root, _ = _write_query_fixture(tmp_path)
+    client = _client_for_app(app_root, repo_root=tmp_path)
+
+    async def exercise():
+        for base in ("https://example.org", "https://example.com"):
+            monkeypatch.setenv("FURA_BASE_URL", base)
+            index = await client.get("/search.json")
+            assert json.loads(index.text)["base_url"] == base
+        for term in ("Source", "missing", "Source"):
+            response = await client.get(f"/search.json?q={term}")
+            assert json.loads(response.text)["query"] == term
+        for tag in ("guide", "api", "guide"):
+            result = await client.get(f"/catalog/query.json?tag={tag}")
+            assert json.loads(result.text)["query"]["tag"] == tag
+            assert result.header("Accept-Query") == ACCEPT_QUERY
+            query = await _query(client, {"tag": tag})
+            assert result.body == query.body
+            assert result.header("ETag") != query.header("ETag")
+
+    asyncio.run(exercise())
+
+
+def test_live_exports_follow_mount_policy_changes(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from furatena.catalog.access import AccessPolicy
+
+    app_root, _ = _write_query_fixture(tmp_path)
+    docs = DocsApp.from_paths(
+        app_root / "docs.yaml",
+        repo_root=tmp_path,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    client = TestClient(docs.create_app())
+
+    async def exercise():
+        paths = (
+            "/catalog.json",
+            "/catalog/query.json",
+            "/search.json",
+            "/search.json?q=source",
+            "/structure.json",
+            "/llms-full.txt",
+        )
+        for path in paths:
+            assert "Source" in (await client.get(path)).text
+        docs.catalog.mounts = tuple(
+            replace(mount, access=AccessPolicy(visibility="private"))
+            for mount in docs.catalog.mounts
+        )
+        for path in paths:
+            response = await client.get(path)
+            assert response.status == 200 and "Source" not in response.text, path
+
+    asyncio.run(exercise())

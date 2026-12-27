@@ -61,6 +61,56 @@ performance work:
 make benchmark BENCHMARK_ARGS="--output benchmarks/catalog-baseline.json"
 ```
 
+## Live public HTTP reads
+
+Run the in-process comparison from the checkout root. Use the same benchmark
+script with both source trees and the same locked environment.
+
+```bash
+export PYTHON_GIL=0 PYTHONHASHSEED=1 SOURCE_DATE_EPOCH=1700000000
+baseline=$(mktemp -d)
+git archive 65b4ef66 src | tar -x -C "$baseline"
+PYTHONPATH="$baseline/src" uv run python benchmarks/live_backend.py
+PYTHONPATH="$PWD/src" uv run python benchmarks/live_backend.py
+```
+
+The benchmark serves 1,000 deterministic linked pages in preview mode with
+one indexing worker, autodoc off and no frozen files. It warms the HTTP stack
+with a robots request and records each first read separately. It then times
+21 sequential rounds with Chirp's test client, checking the response bytes
+outside the timer. A round sums one GET per row below. An additional series
+uses a different search string on each request.
+
+Free-threaded CPython 3.14.8 on arm64 macOS 27.2.1 produced these times in
+milliseconds. Each column shows the median of three runs, using the median
+within each run for repeated requests. All six body digests matched across
+revisions.
+
+| Request | First before | First after | Warm before | Warm after |
+| --- | ---: | ---: | ---: | ---: |
+| `/catalog.json` | 52.557 | 50.660 | 27.701 | 0.102 |
+| `/catalog/query.json?tag=benchmark` | 12.799 | 12.766 | 2.954 | 0.093 |
+| `/search.json` | 14.662 | 18.032 | 14.423 | 0.115 |
+| `/search.json?q=documentation` | 7.111 | 5.924 | 5.853 | 0.115 |
+| `/structure.json` | 6.720 | 4.000 | 6.626 | 0.104 |
+| `/llms-full.txt` | 8.429 | 6.751 | 6.808 | 0.103 |
+
+The median warm round fell from 65.895 ms to 0.641 ms (102.8×). Distinct
+searches fell from 5.560 ms to 4.922 ms. The first search index request took
+longer in this sample, with substantial variation between runs.
+These measurements exclude network transfer, HTML rendering and production
+traffic variability. Large exports account for much of the warm gain.
+
+Each app retains up to 128 encoded responses and 32 MiB of bodies per local
+catalog generation. Entries vary by edition and mount policy. Concurrent
+requests for the same representation share one render. Frozen files take
+precedence. Privileged subjects, remote catalogs, scoped searches and HTTP
+QUERY requests bypass the response cache.
+Batch access checks reuse decisions only within one subject and permission
+and still check the policy of each page in an allowed mount.
+[HTTP checks](../tests/test_chirp_docs_graph_query.py) ·
+[Cache checks](../tests/test_live_artifact_cache.py)
+
 ## Tiered shard residency profile
 
 Measure descriptor memory, cold-first and hot node-id routing, and Python

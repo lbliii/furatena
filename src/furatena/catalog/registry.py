@@ -442,7 +442,8 @@ class CatalogRegistry:
         self._edges: list[EdgeRecord] | None = None
         self._namespaces: list[NamespaceRecord] | None = None
         self._query_graph_cache: dict[
-            tuple[str, bool, AccessSubject | None], CatalogGraphRecord
+            tuple[str, bool, AccessSubject | None, tuple[tuple[str, AccessPolicy], ...]],
+            CatalogGraphRecord,
         ] = {}
         self._query_graph_lock = Lock()
         self._generation = 0
@@ -1261,7 +1262,12 @@ class CatalogRegistry:
         snap = self._snapshot
         if snap is None:
             raise RuntimeError("The catalog snapshot has not been initialized yet.")
-        if target_edition == snap.edition and not assets and not include_remote:
+        if (
+            target_edition == snap.edition
+            and not assets
+            and not include_remote
+            and snap.mounts is self.mounts
+        ):
             return snap
         if target_edition == snap.edition:
             shards = dict(snap.shards)
@@ -1648,7 +1654,12 @@ class CatalogRegistry:
         """Return one access-scoped graph serialization per catalog generation."""
 
         with self._publication_lock:
-            key = (self.active_channel, include_private, subject)
+            key = (
+                self.active_channel,
+                include_private,
+                subject,
+                tuple((m.id, m.access) for m in self.mounts),
+            )
             with self._query_graph_lock:
                 cached = self._query_graph_cache.get(key)
                 if cached is not None:
@@ -1812,10 +1823,12 @@ class CatalogRegistry:
                     catalog=self,
                     inventory_store=self._inventory_store,
                 )
-            with self._generation_lock:
-                self._generation += 1
-                generation_id = self._generation
+            # The publication lock serializes writers. Readers must never cache
+            # the previous snapshot under the incoming generation number.
+            generation_id = self.generation + 1
             self._publish_snapshot(generation_id=generation_id)
+            with self._generation_lock:
+                self._generation = generation_id
 
     @property
     def generation(self) -> int:

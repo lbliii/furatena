@@ -76,6 +76,7 @@ from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.conditional_response import (
     AssetResponseMiddleware,
     ConditionalResponseMiddleware,
+    LiveArtifactCache,
 )
 from furatena.catalog.config import DocsConfig, load_docs_config
 from furatena.catalog.content_profiles import ContentProfile, studio_guidance
@@ -533,6 +534,8 @@ class DocsApp:
         return tuple(roots)
 
     def _build_app(self) -> App:
+        # Public projection builds a new app over a cloned catalog.
+        self.live_artifacts = LiveArtifactCache(self.catalog)
         component_dirs = tuple(
             str(path) for path in (*self.theme.template_roots, self.config.framework_templates_dir)
         )
