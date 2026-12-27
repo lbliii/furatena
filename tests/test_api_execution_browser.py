@@ -71,7 +71,9 @@ def _reader(root: Path, embedded: bool) -> Iterator[tuple[str, str]]:
         check=True,
     )
     with (root / "content/docs/get-started.md").open("a") as guide:
-        guide.write("\n\n```python\nprint(1 + 2)\n```\n")
+        guide.write(
+            "\n\n::::{code-tabs}\n```js\nconsole.log(2)\n```\n```python\nprint(1 + 2)\n```\n::::\n"
+        )
     subprocess.run(
         [FURA, "build", "--catalog-only", "--workers", "1"], cwd=root, env=env, check=True
     )
@@ -152,7 +154,10 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
             pytest.skip(f"Chromium unavailable: {exc}")
         try:
             with _reader(tmp_path, embedded) as (origin, endpoint):
-                page = await browser.new_page(viewport={"width": 390, "height": 844})
+                context = await browser.new_context(
+                    viewport={"width": 320, "height": 844}, has_touch=True
+                )
+                page = await context.new_page()
                 page.set_default_timeout(10000)
                 panel = page.locator(".fura-request")
                 async with page.expect_response(endpoint) as described:
@@ -168,11 +173,11 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                 )
                 await expect(panel.get_by_role("radio", name="Live")).to_be_hidden()
                 await panel.get_by_role("radio", name="Sandbox").check()
-                async with page.expect_response(endpoint) as created:
-                    await panel.get_by_role("button", name="Create sandbox").click()
-                first = (await (await created.value).json())["session"]
                 run = panel.get_by_role("button", name="Run in sandbox")
-                await run.click()
+                async with page.expect_response(endpoint) as created:
+                    await run.click()
+                first = (await (await created.value).json())["session"]
+                assert first not in await page.content()
                 response = panel.locator("[data-response]")
                 await expect(response).to_contain_text("Example widget")
                 assert json.loads(await response.inner_text()) == WIDGETS
@@ -214,16 +219,45 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 )
 
+                await panel.get_by_role("button", name="Python").click()
+                other = await page.context.new_page()
+                await other.goto(page.url)
+                await expect(other.locator("[data-snippet]")).to_contain_text("import requests")
+                await expect(other.locator("[data-action=reset]")).to_be_hidden()
+                assert replacement not in await other.evaluate("JSON.stringify(localStorage)")
+                await other.close()
                 prefix = "" if embedded else "/project"
                 guide = await page.goto(origin + prefix + "/docs/get-started/")
                 assert guide and guide.ok
                 if embedded:
                     assert guide.headers["x-frame-options"] == "DENY"
+                tabs = page.locator("fura-doc-tabs").last
+                await expect(tabs.get_by_role("tab", name="Python")).to_have_attribute(
+                    "aria-selected", "true"
+                )
+                await expect(tabs.locator(".code-language:visible")).to_have_count(0)
+                await expect(tabs.get_by_role("button", name="Run")).to_be_visible()
+                assert await tabs.evaluate("""group => {
+                    const list = group.querySelector('[role=tablist]');
+                    const run = group.querySelector('[role=tabpanel]:not([hidden]) [data-try-code]');
+                    const a = list.getBoundingClientRect(), b = run.getBoundingClientRect();
+                    return list.scrollWidth <= list.clientWidth && a.right <= b.left
+                        && a.top <= b.top && a.bottom >= b.bottom;
+                }""")
+                await tabs.locator("[data-inline-edit]:visible").tap()
+                inline = tabs.get_by_label("Edit inline example")
+                await inline.fill("print(6 * 7)")
+                await expect(page.locator("iframe[title='Example runtime']")).to_have_count(0)
                 async with page.expect_response("**/examples/runner.html") as frame:
-                    await page.locator("[data-try-code]").last.click()
+                    await tabs.get_by_role("button", name="Run").tap()
                 if embedded:
                     assert (await frame.value).headers["x-frame-options"] == "SAMEORIGIN"
-                await expect(page.get_by_label("Example output")).to_have_text("3")
+                await expect(tabs.get_by_label("Example output")).to_have_text("42")
+                await expect(page.locator("[data-reader-tooltip]")).to_have_count(0)
+                await tabs.get_by_role("tab", name="JavaScript").click()
+                await page.goto(origin + prefix + OPERATION)
+                await expect(panel.locator("[data-snippet]")).to_contain_text("await fetch")
+                assert "print(6 * 7)" not in await page.evaluate("JSON.stringify(localStorage)")
         finally:
             await browser.close()
 
@@ -284,7 +318,9 @@ async def test_edited_request_drops_previous_results_and_late_replies(tmp_path: 
                     if query.startswith("delayed"):
                         waiting.set()
                         await release.wait()
-                    if query.endswith("error"):
+                    if query == "missing":
+                        await route.fulfill(json={"status": 404, "body": {"reason": "missing"}})
+                    elif query.endswith("error"):
                         await route.fulfill(status=400, json={"error": "Invalid search"})
                     else:
                         await route.fulfill(json={"status": 200, "body": body})
@@ -318,7 +354,13 @@ async def test_edited_request_drops_previous_results_and_late_replies(tmp_path: 
                 await expect(panel.locator("[data-api-copy=id]")).to_be_hidden()
 
                 status = panel.locator("[data-status]")
+                await query.fill("missing")
+                await run.click()
+                recovery = panel.locator("[data-recovery]")
+                await expect(recovery).to_contain_text("Check the resource ID")
+                await expect(response).to_contain_text("missing")
                 await query.fill("error")
+                await expect(recovery).to_be_hidden()
                 await run.click()
                 await expect(status).to_have_text("Invalid search")
                 for value in ("delayed success", "delayed error"):

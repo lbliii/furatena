@@ -141,6 +141,23 @@ server-only auth token references without exposing token values. Static exports
 always degrade to mock examples when available, otherwise render-only static
 mode; authenticated live requests require a configured server-side proxy.
 
+### Running examples
+
+Choose **Sandbox** and **Run** to submit a request against the configured
+sample data. The first run creates a session in this tab. Reset restores
+the sample and rotates the session. An expired session needs another
+explicit run. A failed write is never retried automatically. HTTP errors
+leave the response available for inspection alongside a recovery hint.
+Live mode still requires the configured gateway and explicit authorization.
+
+Python and JavaScript fences can be edited before running. Use the play
+icon or press Ctrl+Enter or Cmd+Enter in the editor. Execution stays in
+the isolated example runtime. JSON fences validate the edited value.
+The API client and embedded requests share a language preference with
+default code tabs named Python, JavaScript or cURL. Only the language key
+is stored in local storage. Custom sync groups keep their own behavior.
+Without browser storage, the language selection lasts on the current page.
+
 ## Rendering Heads
 
 Rendering heads are output contracts layered above view kinds. They define how
