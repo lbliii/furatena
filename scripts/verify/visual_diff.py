@@ -118,10 +118,11 @@ def build_ref_export(repo_root: Path, ref: str, out_dir: Path, fura_bin: Path) -
 
 
 async def wait_for_settled(page: Page, *, js_enabled: bool, timeout_ms: int = 15000) -> None:
-    if not js_enabled:
-        await page.wait_for_load_state("load", timeout=timeout_ms)
-        return
     await page.wait_for_load_state("load", timeout=timeout_ms)
+    if not js_enabled:
+        # Browser automation can await fonts even when site scripts are disabled.
+        await page.evaluate("() => document.fonts.ready")
+        return
     await page.wait_for_load_state("networkidle", timeout=timeout_ms)
     with contextlib.suppress(Exception):
         await page.add_style_tag(content=DISABLE_ANIMATIONS_CSS)
@@ -246,7 +247,7 @@ async def capture_page(
             else:
                 raise ValueError(f"Unknown visual step: {action}")
 
-        await page.screenshot(path=str(screenshot_path), full_page=False)
+        await page.screenshot(path=str(screenshot_path), full_page=False, animations="disabled")
     finally:
         await context.close()
     return errors
