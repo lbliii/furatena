@@ -29,7 +29,9 @@ def _inline(children: tuple[Any, ...], marks: tuple = ()) -> list[_TextRun]:
             case nodes.Text(content=text):
                 pass
             case nodes.SoftBreak():
-                text = "\n"
+                # The visual editor reuses the raw Markdown of untouched blocks.
+                # Let prose reflow to the available width just as the reader does.
+                text = " "
             case nodes.CodeSpan(code=code) if "`" not in code and code.strip() == code:
                 if code:
                     result.append(

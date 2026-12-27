@@ -124,7 +124,44 @@ export function mountVisual(form, field, model, onSource) {
   const marks = {bold:schema.marks.strong, italic:schema.marks.em, code:schema.marks.code};
   const apply = command => command(view.state, view.dispatch, view);
   const focus = () => { if (!locked()) view.focus(); };
+  // Reader anchors disappear when we replace the article. Reuse its outline
+  // with live editor positions so renamed headings and repeated titles work.
+  const outline = form.closest(".fura-inline-editor") && document.querySelector("#toc-panel .toc-items");
+  let headings = [], indexed;
+  function syncOutline(state) {
+    if (!outline) return;
+    if (indexed !== state.doc) {
+      indexed = state.doc;
+      const previous = headings;
+      headings = [];
+      indexed.forEach((node, pos) => {
+        if (node.type === schema.nodes.heading) headings.push({pos, title:node.textContent});
+      });
+      if (!previous.length || previous.length !== headings.length || headings.some((h, i) => h.title !== previous[i].title)) {
+        outline.removeAttribute("role");
+        outline.replaceChildren(...headings.map(({title}, index) => {
+          const row = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = title || "Untitled";
+          button.onclick = () => {
+            const at = headings[index].pos + 1;
+            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)).scrollIntoView());
+            focus();
+            view.nodeDOM(at - 1)?.scrollIntoView({block:"center"});
+          };
+          row.append(button);
+          return row;
+        }));
+      }
+    }
+    const active = headings.findLastIndex(h => h.pos < state.selection.from);
+    [...outline.children].forEach((row, index) => {
+      row.firstElementChild.setAttribute("aria-current", index === active ? "location" : "false");
+    });
+  }
   const sync = state => {
+    syncOutline(state);
     controls("undo").disabled = !undoDepth(state) || locked();
     controls("redo").disabled = !redoDepth(state) || locked();
     controls("insert").disabled = locked();
@@ -363,18 +400,50 @@ export function mountVisual(form, field, model, onSource) {
     }
     return [cursor, cursor];
   }
+  function startWriting() {
+    const {doc, tr} = view.state;
+    if (doc.childCount !== 1 || doc.firstChild.type !== schema.nodes.heading) return;
+    tr.insert(doc.content.size, schema.node("paragraph", {spacer:true}));
+    // The empty insertion point is part of the view, not an authored edit.
+    view.updateState(view.state.apply(tr.setSelection(TextSelection.atEnd(tr.doc)).setMeta("addToHistory", false)));
+    focus();
+  }
+
+  function placeCaret(point) {
+    const normal = text => text.replace(/\s+/g, " ").trim();
+    const matches = [];
+    view.state.doc.forEach((node, pos) => {
+      if (node.type === schema.nodes.paragraph && normal(node.textContent) === normal(point.text)) {
+        matches.push({node, pos});
+      }
+    });
+    if (matches.length !== point.count || !matches[point.occurrence]) return;
+    const {node, pos} = matches[point.occurrence];
+    const length = point.text.slice(0, point.offset).replace(/\s+/g, " ").trimStart().length;
+    let offset = 0, count = 0;
+    for (const part of node.textContent.matchAll(/\s+|\S/g)) {
+      if (count++ >= length) break;
+      offset += part[0].length;
+    }
+    const at = pos + 1 + offset;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+    focus();
+    const rect = view.coordsAtPos(at);
+    window.scrollBy({top:rect.top - Math.max(120, point.y - 10), behavior:"instant"});
+  }
+
   function bookmark() {
     const {from, to} = view.state.selection;
     return {from, to, top:host.scrollTop, focused:view.hasFocus(), source:field.value};
   }
   function restore(saved) {
-    if (saved.source !== field.value) return;
+    if (saved.source != null && saved.source !== field.value) return;
     const doc = view.state.doc;
     const clamp = pos => doc.resolve(Math.min(pos, doc.content.size));
     view.dispatch(view.state.tr.setSelection(TextSelection.between(clamp(saved.from), clamp(saved.to))));
     host.scrollTop = saved.top;
     if (saved.focused) focus();
   }
-  return {focus, jump, format, bookmark, restore, sourceRange, sync: () => sync(view.state), value: () => serialize(view.state.doc),
+  return {focus, jump, format, placeCaret, startWriting, bookmark, restore, sourceRange, sync: () => sync(view.state), value: () => serialize(view.state.doc),
     owns: el => view.dom.contains(el), destroy() {observer.disconnect(); view.destroy();}};
 }

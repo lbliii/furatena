@@ -27,63 +27,135 @@
     return control;
   }
 
-  // Only a file save clears the unsaved indicator. Successful backups
-  // belong with page details, while recovery failures need attention now.
-  function notice(state, message, backedUp = false) {
-    const status = state.root.querySelector("[data-recovery-state]");
-    if (!status) return;
-    const detail = state.root.querySelector("[data-backup-state]");
-    if (detail) detail.textContent = backedUp ? "Recovery copy saved" : "";
-    status.textContent = message;
+  // File revision and private persistence are independent. Only an acknowledged
+  // snapshot of the exact current text can silence the navigation guard.
+  function isSaved(field) {
+    return active?.field === field && !active.pending && !active.timer &&
+      active.persisted === field.value;
   }
 
-  function unavailable(state, error) {
-    const message = error.message === "413" ? "Recovery limit exceeded · 512 KiB" :
-      "Recovery unavailable · save your work";
-    notice(state, message);
+  function syncStatus(field) {
+    const state = active;
+    if (state?.field !== field) return;
+    const root = state.root;
+    const saved = isSaved(field);
+    const dirty = window.FuraAuthor.studioHasDraft(field);
+    const status = root.querySelector(".fura-save-state");
+    const detail = root.querySelector("[data-backup-state]");
+    const label = saved ? "Private draft saved · kept for 7 days" : "";
+    if (detail.textContent !== label) detail.textContent = label;
+    root.querySelector("[data-draft-retry]").hidden = !state.error || !dirty;
+    root.querySelector("[data-recovery-state]").textContent = state.error || "";
+    if (status.hasAttribute("data-error") || field.readOnly || field.disabled) return;
+    let message = status.hasAttribute("data-author-studio-saved") ? "Applied" : "";
+    if (dirty) message = saved ? "Draft saved" : state.error ? "" : "Saving…";
+    if (status.title !== label) status.title = label;
+    if (status.textContent !== message) status.textContent = message;
   }
 
-  function close(state, saved = false) {
+  function failure(error) {
+    if (error.message === "413") return "Draft too large · 512 KiB limit";
+    if (error.message === "409") return "Draft limit reached · clear old drafts";
+    return "Draft not saved";
+  }
+
+  function cancelTimer(state) {
     clearTimeout(state.timer);
     state.timer = null;
-    const copies = [state.copy, saved && state.restored].filter(Boolean);
+    state.started = null;
+  }
+
+  function close(state) {
+    cancelTimer(state);
+    const copy = state.copy;
     state.copy = null;
-    if (saved) state.restored = null;
-    return Promise.all(copies.map(copy => send(state.token, "discard", copy, true)));
+    state.persisted = undefined;
+    state.pending = null;
+    state.error = "";
+    if (!copy) return Promise.resolve();
+    // Wait for the last write to supply its version before deleting this copy.
+    return state.queue.then(() => send(state.token, "discard", copy, true)).catch(error => {
+      if (!state.copy && error.message !== "409") state.copy = copy;
+      throw error;
+    });
+  }
+
+  function newCopy(state) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const copy = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    return {copy, slug: state.slug, source_revision: state.revision};
   }
 
   function flush(state, leaving = false) {
     if (!state?.timer) return;
-    clearTimeout(state.timer);
-    state.timer = null;
-    if (!state.copy) {
-      const bytes = crypto.getRandomValues(new Uint8Array(16));
-      const copy = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-      state.copy = {copy, slug: state.slug, source_revision: state.revision};
-    }
-    const copy = state.copy;
+    cancelTimer(state);
     const source = state.field.value;
+    const copy = state.copy ||= newCopy(state);
     const save = async () => {
-      if (state.copy !== copy) return;
+      if (state.copy !== copy || state.field.value !== source) return;
+      const put = () => send(state.token, "put", {...copy, source, title: state.title}, leaving);
       try {
-        await send(state.token, "put", {...copy, source, title: state.title}, leaving);
-        if (state.copy === copy && source === state.field.value) notice(state, "", true);
+        let result;
+        try {
+          result = await put();
+        } catch (error) {
+          if (error.message !== "409" || !copy.version || state.copy !== copy) throw error;
+          // Another tab advanced this draft. Fork instead of overwriting it.
+          delete copy.version;
+          Object.assign(copy, newCopy(state));
+          result = await put();
+        }
+        copy.version = result.version;
+        if (state.copy === copy) {
+          state.persisted = source;
+          state.error = "";
+        }
       } catch (error) {
-        if (state.copy === copy) unavailable(state, error);
+        if (state.copy === copy && state.field.value === source) state.error = failure(error);
       }
     };
-    state.queue = state.queue.then(save);
+    const task = state.queue.then(save);
+    state.pending = task;
+    state.queue = task.then(() => {
+      if (state.pending !== task) return;
+      state.pending = null;
+      syncStatus(state.field);
+      if (active === state) window.FuraStudio?.remember();
+    });
   }
 
   function changed(state) {
-    clearTimeout(state.timer);
-    if (!window.FuraAuthor.studioHasDraft(state.field)) {
-      notice(state, "");
-      close(state).catch(error => unavailable(state, error));
-      return;
+    state.touched = true;
+    state.error = "";
+    const field = state.field;
+    delete state.root.querySelector(".fura-save-state").dataset.error;
+    if (!window.FuraAuthor.studioHasDraft(field)) {
+      close(state).catch(() => {
+        state.error = "Could not clear draft";
+        syncStatus(field);
+      });
+    } else if (!isSaved(field)) {
+      clearTimeout(state.timer);
+      state.started ??= Date.now();
+      state.timer = setTimeout(() => flush(state), Math.min(450, state.started + 3000 - Date.now()));
     }
-    notice(state, "");
-    state.timer = setTimeout(() => flush(state), 450);
+    syncStatus(field);
+  }
+
+  function flushNow() {
+    if (!active?.field.isConnected) return;
+    if (active.error) changed(active);
+    flush(active);
+  }
+
+  function resume(state, info, source, restore) {
+    state.copy = info;
+    state.persisted = source;
+    restore(source);
+  }
+
+  function identity(draft) {
+    return {copy: draft.id, slug: draft.slug, source_revision: draft.revision, version: draft.modified};
   }
 
   function comparison(box, data) {
@@ -112,7 +184,7 @@
   }
 
   function showCopy(state, panel, draft, restore) {
-    const info = {copy: draft.id, slug: draft.slug, source_revision: draft.revision, version: draft.modified};
+    const info = identity(draft);
     const row = element("div", "");
     const date = new Date(draft.modified / 1000);
     const when = element("time", date.toLocaleString(undefined, {
@@ -167,13 +239,9 @@
           } else if (apply) {
             if (window.FuraAuthor.studioHasDraft(state.field) || state.field.readOnly ||
                 state.field.disabled) {
-              message.textContent = "Save your current edits first, or copy from the comparison.";
+              message.textContent = "Apply or discard your current draft first.";
             } else {
-              state.restored = info;
-              restore(data.source);
-              clearTimeout(state.timer);
-              state.timer = null;
-              notice(state, "Draft recovered · save to apply");
+              resume(state, info, data.source, restore);
               removeCopy();
               panel.close();
               state.field.focus();
@@ -233,7 +301,27 @@
           field.dataset.recoveryBound = "true";
           field.addEventListener("input", () => changed(state));
         }
-        if (saved && previous?.slug === slug) await close(previous, true);
+        root.querySelector("[data-draft-retry]").onclick = flushNow;
+        root.querySelector("[data-discard-draft]").onclick = async () => {
+          if (!confirm("Discard this private draft and revert your edits?")) return;
+          const source = field.value;
+          try {
+            await close(state);
+            if (root.isConnected && field.value === source) restore(field.defaultValue);
+          } catch {
+            state.error = "Could not discard draft";
+            syncStatus(field);
+          }
+        };
+        if (saved && previous?.slug === slug) {
+          try {
+            await close(previous);
+          } catch {
+            state.error = "File updated · previous draft retained";
+          }
+        }
+        if (!state.touched && window.FuraAuthor.studioHasDraft(field)) changed(state);
+        else syncStatus(field);
       }
       const {copies} = await send(token, "list", {slug});
       if (!root.isConnected) return;
@@ -244,8 +332,27 @@
       panel.append(header);
       trigger.onclick = () => panel.showModal();
       panel.onclose = () => { state.comparing = null; };
+      const url = new URL(location.href);
+      const fresh = field && url.searchParams.has("fresh");
+      if (fresh) {
+        url.searchParams.delete("fresh");
+        history.replaceState(history.state, "", url);
+      }
+      const matching = copies.filter(d => d.revision === revision && (revision || d.title === state.title));
+      const canResume = () => field && root.isConnected && !state.touched && !field.readOnly &&
+        !field.disabled && !window.FuraAuthor.studioHasDraft(field) &&
+        !root.querySelector("[data-author-studio-saved]") && location.hash !== "#drafts" && !fresh;
+      if (matching.length === 1 && canResume()) {
+        const info = identity(matching[0]);
+        try {
+          const data = await send(token, "read", info);
+          if (canResume() && data.revision === revision) resume(state, info, data.source, restore);
+        } catch {
+          // Leave it in the picker if a concurrent write or network error won.
+        }
+      }
       for (const draft of copies) {
-        if (draft.id !== state.copy?.copy && draft.id !== state.restored?.copy) {
+        if (draft.id !== state.copy?.copy) {
           showCopy(state, panel, draft, restore);
         }
       }
@@ -254,13 +361,17 @@
         reopen = true;
       }
       if (reopen && !trigger.hidden) panel.showModal();
-    } catch (error) {
-      if (!field) notice(state, "Could not load drafts. Reload to retry.");
-      else unavailable(state, error);
+    } catch {
+      if (!state.touched) root.querySelector("[data-recovery-state]").textContent = "Could not load drafts. Reload to retry.";
     }
   }
 
   window.addEventListener("pagehide", () => flush(active, true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(active, true); });
-  window.FuraRecovery = {bind};
+  window.addEventListener("online", () => { if (active?.error) flushNow(); });
+  function version() {
+    if (!active?.copy?.version) return null;
+    return {id:active.copy.copy, version:active.copy.version};
+  }
+  window.FuraRecovery = {bind, flushNow, isSaved, version};
 })();

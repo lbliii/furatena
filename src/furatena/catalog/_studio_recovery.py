@@ -135,6 +135,8 @@ def recovery(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]
             ).fetchone()[0]
             if count >= 40:
                 return {"ok": False}, 409
+        if row:
+            now = max(now, row["modified"] + 1)
         # Close the id on discard, even if the last autosave is still in flight.
         db.execute(
             "INSERT OR REPLACE INTO copies VALUES(?,?,?,?,?,?,?)",
@@ -148,4 +150,4 @@ def recovery(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]
                 source if op == "put" else None,
             ),
         )
-        return {"ok": True}, 200
+        return {"ok": True, "version": now}, 200

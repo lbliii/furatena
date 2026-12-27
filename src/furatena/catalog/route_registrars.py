@@ -938,6 +938,10 @@ def register_author_routes(docs: Any, app: App) -> None:
             saved=bool(result.ok),
         )
         status = 200 if result.ok else 409 if _author_conflict(result) else 422
+        if result.ok and result.source_revision:
+            # A concurrent write can land between replace() and the context
+            # reread. Follow-up actions must refer to the file we wrote.
+            ctx["author_studio"]["source_revision"] = result.source_revision
         if status == 409:
             # A rejected draft still belongs to the revision the user edited.
             ctx["author_studio"]["source_revision"] = expected_revision

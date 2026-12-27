@@ -516,9 +516,12 @@ def test_studio_gateway_recovery_is_private_versioned_and_expires(
         return recovery(docs, {**fields, "recovery": operation, **extra})
 
     sign_in("writer")
-    assert run("put", source="first")[1] == 200
-    version = str(run("list")[0]["copies"][0]["modified"])
-    assert run("put", source="newer")[1] == 200
+    first, status = run("put", source="first")
+    assert status == 200
+    version = str(first["version"])
+    assert version == str(run("list")[0]["copies"][0]["modified"])
+    assert run("put", source="newer", version=version)[1] == 200
+    assert run("put", source="stale", version=version)[1] == 409
     assert run("discard", version=version)[1] == 409
     assert run("put", copy="b" * 32, source="parallel")[1] == 200
     sign_in("another-writer")

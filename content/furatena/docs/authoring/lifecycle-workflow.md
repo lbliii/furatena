@@ -25,8 +25,10 @@ existing page in Author Studio with
 `/docs/_author/studio?slug=docs/get-started`, or create a draft with
 `/docs/_author/studio?new=1&slug=docs/proposed-page&title=Proposed%20page`.
 
-Author Studio saves are POST-only, require the signed session/CSRF proof rendered
-by the app, and reindex the changed source. Keep author mode loopback-only unless
+Studio autosaves private drafts on the author server for seven days after the
+last edit. Wait for **Draft saved** before leaving. Open **Review** and select
+**Update file** or **Create file** to write and reindex the file. Writes require a POST
+with the signed session and CSRF proof rendered by the app. Keep author mode loopback-only unless
 an authenticated role and deployment boundary protect it.
 
 ## 2. Inspect status and validate
@@ -59,14 +61,16 @@ inspect the content available to anonymous readers.
 - **AI** shows the page entries in `llms.txt` and `llms-full.txt`, the Markdown
   download and the text of individual retrieval chunks.
 
-**Saved → Edits** compares the saved file with your unsaved changes. After a save,
-**Opened → Saved** compares the page you opened in this tab with your latest save.
+**Draft changes** compares the source file with your private draft. After you apply changes,
+**Opened → File** compares the page you opened in this tab with the updated file.
 Reopening the page resets that baseline. **Public output** shows the current
 projection when there are no edits to compare. Studio compares one page up to
 512 KiB. It does not fetch a deployed site or expand file includes.
 
-A draft stays excluded from public output. Save it, then select **Review publishing**
-to inspect what will appear. On a public page, **Review unpublishing** shows
+A draft stays excluded from public output. **Review** opens a publication
+preview for a draft file. If a review service is configured, select **Review publishing**
+to inspect what will appear. **Make public** writes pending edits to the draft file
+and checks the projected output again before changing visibility. On a public page, **Review unpublishing** shows
 what will disappear. Go back to cancel or confirm **Make public** or **Make draft**.
 Studio checks the saved revision again before changing the source. Deployment
 is separate.
@@ -74,7 +78,8 @@ is separate.
 ### Submit a saved revision for review
 
 If your operator has [configured Studio review](https://github.com/lbliii/furatena/blob/main/docs/STUDIO_REVIEW.md),
-save a Markdown page, open **Review** and select **Submit for review**. The receipt identifies
+open **Review** and select **Submit for review**. For pending edits, choose
+**Update file and submit for review** to submit the new revision in one step. The receipt identifies
 a local rehearsal or links to a GitHub draft pull request. A public GitHub
 branch exposes its source immediately. Send unpublished work only to a private
 repository whose readers are authorized to see the source.

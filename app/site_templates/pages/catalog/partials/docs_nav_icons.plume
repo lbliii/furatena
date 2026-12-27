@@ -112,7 +112,7 @@ title = "Docs Nav Icons"
 {% elif name == 'send' %}
 <path d="M21 3 3 10l8 3 3 8 7-18Zm0 0L11 13"/>
 {% elif name == 'review' %}
-<path d="M4 5h16v12H9l-5 4zM8 9h8m-8 4h5"/>
+<path d="M5 3h9l5 5v13H5zM14 3v5h5M9 14l2 2 4-5"/>
 {% elif name == 'visual' %}
 <path d="M4 4h10M9 4v14m-3 0h5m2-1 6-6 2 2-6 6-3 1z"/>
 {% elif name == 'format' %}

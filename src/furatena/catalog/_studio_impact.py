@@ -187,8 +187,19 @@ def studio_impact(
             if source != saved:
                 after = _page(app, node, source)
         else:
-            if source != saved or baseline:
-                return {"error": "Save edits before changing visibility."}, 409
+            candidate = current
+            if baseline or (source != saved and operation != "publish"):
+                return {"error": "Update the file before changing visibility."}, 409
+            if source != saved:
+                candidate = _page(app, node, source)
+                if (
+                    visibility_state(current.meta) != "draft"
+                    or visibility_state(candidate.meta) != "draft"
+                    or not app.catalog.can_access_node(
+                        candidate, subject, permission=AccessPermission.PUBLISH
+                    )
+                ):
+                    return {"error": "Review the file permissions before publishing."}, 409
             plan = author_transition(
                 operation,
                 node.slug,
@@ -201,8 +212,8 @@ def studio_impact(
             )
             if not plan.ok or plan.source_revision != revision:
                 return {"error": "Cannot change this revision. Reload and retry."}, 409
-            meta, _ = _transition_metadata(current.meta, operation)
-            after = replace(current, meta=meta, ast_json=current._ast_payload)
+            meta, _ = _transition_metadata(candidate.meta, operation)
+            after = replace(candidate, meta=meta, ast_json=candidate._ast_payload)
         left = _records(app, before)
         right = left if before is after else _records(app, after)
     except Exception:

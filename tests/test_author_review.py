@@ -612,6 +612,12 @@ def test_studio_public_output_comparison(tmp_path: Path, role: AccessRole) -> No
         publishing = await client.post(url, data=plan, headers=headers)
         assert publishing.status == 200, publishing.text
         assert all(row["state"] == "Added" for row in publishing.json["surfaces"])
+        candidate = {**plan, "source": draft.replace("alpha", "candidate")}
+        preview = await client.post(url, data=candidate, headers=headers)
+        assert preview.status == 200
+        assert "candidate" in preview.text
+        invalid = await client.post(url, data={**plan, "source": original}, headers=headers)
+        assert invalid.status == 409
         assert path.read_text() == draft
         blocked = draft.replace("draft: true", "draft: true\naccess:\n  admin_only: true")
         path.write_text(blocked)

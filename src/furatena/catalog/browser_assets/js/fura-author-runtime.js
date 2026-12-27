@@ -25,7 +25,12 @@
     var saved = workspace.querySelector("[data-author-studio-saved]");
     if (saved && !saved.matches(".fura-save-state")) saved.hidden = dirty;
     button.disabled = dirty;
-    var message = dirty ? "Save changes before submitting for review." : "Review uses the saved revision.";
+    var combined = workspace.querySelector("[data-submit-draft]");
+    if (combined) {
+      combined.hidden = !dirty || stale;
+      button.hidden = !combined.hidden;
+    }
+    var message = dirty ? "Submitting updates the file first." : "Review uses the saved revision.";
     if (stale) {
       message = "The page changed. Copy your edits before reloading.";
       const review = form.closest("details");
@@ -57,7 +62,8 @@
   // A development server or the browser can navigate outside the author refresh path.
   window.addEventListener("beforeunload", function (event) {
     var editor = document.getElementById("author-studio-source");
-    if (!(editor instanceof HTMLTextAreaElement) || !studioHasDraft(editor)) return;
+    if (!(editor instanceof HTMLTextAreaElement) || !studioHasDraft(editor) ||
+        window.FuraRecovery?.isSaved(editor)) return;
     event.preventDefault();
     event.returnValue = true;
   });
@@ -356,11 +362,21 @@
       template.innerHTML = html;
       var editor = document.getElementById("author-studio-source");
       var incoming = template.content.querySelector("#author-studio-source");
+      // A reader response cannot replace a live inline editor with article HTML.
+      if (editor?.closest(".fura-inline-editor") && !incoming) {
+        const revision = template.content.querySelector("[data-edit-page]")?.dataset.revision;
+        if (revision !== editor.form.elements.source_revision.value && !editor.readOnly) requestHardReload();
+        return;
+      }
       if (editor instanceof HTMLTextAreaElement && incoming instanceof HTMLTextAreaElement) {
         var currentStudio = editor.closest("[data-author-studio-slug]");
         var nextStudio = incoming.closest("[data-author-studio-slug]");
         if (currentStudio && nextStudio && currentStudio.dataset.authorStudioSlug &&
             currentStudio.dataset.authorStudioSlug === nextStudio.dataset.authorStudioSlug) {
+          // A delayed echo of this file update must not dismiss the comparison.
+          if ((currentStudio.inert || currentStudio.querySelector(".fura-review[open]")) &&
+              editor.form?.elements.source_revision?.value &&
+              editor.form.elements.source_revision.value === incoming.form?.elements.source_revision?.value) return;
           // A delayed save refresh can arrive during or after a review of that same revision.
           var revision = nextStudio.querySelector('#author-studio-review input[name="source_revision"]');
           var current = currentStudio.querySelector('#author-studio-review input[name="source_revision"]');
@@ -722,5 +738,5 @@
     return control;
   }
 
-  window.FuraAuthor = { setupAuthorReload, studioHasDraft, icon, tool };
+  window.FuraAuthor = { setupAuthorReload, bindStudioReview, studioHasDraft, icon, tool };
 })();
