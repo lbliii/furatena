@@ -2871,6 +2871,10 @@ async def test_reading_shortcuts_resolve_only_in_the_current_outline() -> None:
 
             # Saving a nested section leaves its disclosure and line breaks alone.
             await page.goto(ORIGIN + "/docs/authoring/directives/")
+            # The first scroll update closes inactive groups after the page loads.
+            await page.locator(
+                "#toc-panel .toc-sidebar[data-toc-bound=true] a[aria-current=location]"
+            ).first.wait_for()
             group = page.locator("#toc-panel summary:visible > [data-bookmark]").first
             await group.wait_for()
             expanded = "button => button.closest('details').open"
