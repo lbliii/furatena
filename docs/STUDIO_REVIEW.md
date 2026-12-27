@@ -18,6 +18,7 @@ For GitHub, use a trusted author instance and a checkout of the repository at th
 | `FURA_STUDIO_REVIEW_TOKEN` | Server credential with repository metadata read access, contents and pull requests read/write |
 | `FURA_STUDIO_REVIEW_SECRET` | Independent random signing secret of at least 32 bytes. Keep it stable across restarts and workers. |
 | `FURA_STUDIO_REVIEW_CHANGELOG` | Optional. Set to `towncrier` for a generated `changelog.d/NUMBER.changed.md` alongside the page. |
+| `FURA_STUDIO_REVIEW_LIVE_ORIGIN` | Optional trusted HTTPS origin of the deployed Furatena site, such as `https://docs.example.com`. Use the canonical host without credentials, a path, a query or a fragment. |
 | `FURA_STUDIO_REVIEW_PUBLIC_PATH` | Leave unset for private repositories. For a public rehearsal, specify one exact approved Markdown path under the prefix. |
 
 **A draft PR on a public repository is public immediately.** This includes the branch, commit history, raw front matter and comments inside the source. The protected preview cannot hide the GitHub copy. Use a public path only for content already approved for public distribution. The saved source must explicitly set `visibility: public` and `draft: false`. Restricted metadata, a nonpublic catalog page or an unexpected repository visibility blocks submission. For a private repository, every person and integration with repository access must be cleared for the drafts under the prefix.
@@ -30,7 +31,7 @@ GitHub branch rules must require an independent reviewer and invalidate stale ap
 2. Follow the link to the draft PR. Review the diff for unexpected metadata or private notes. Use **Share preview access** to send the protected link and password separately. Keep credentials out of GitHub comments and logs. The reviewer needs network access to the trusted Studio host.
 3. Open **Protected preview** with username `preview` and the supplied password. The page shows the saved body and revision. The preview is a single page. A [full-site PR environment](GOVERNED_PR_PREVIEWS.md) requires its own controller and credentials.
 4. For a correction, save and submit again. Studio updates the same open PR. An unchanged retry reuses its commit. A new commit retires the previous preview password. Opening or reading a preview does not approve the change.
-5. Mark the PR ready and request an independent review on GitHub. After approval and the required checks, merge there. **Check review status** opens a read-only report for the saved revision without replacing unsaved edits. A merged result verifies the file at GitHub’s merge commit. It does not establish that the site is serving it.
+5. Mark the PR ready and request an independent review on GitHub. After approval and the required checks, merge there. **Check review status** opens a read-only report for the saved revision without replacing unsaved edits. A merged result verifies the file at GitHub’s merge commit. Only **Verified live** confirms that Studio also checked the deployed page.
 
 ### Check feedback on the saved revision
 
@@ -39,6 +40,16 @@ Choose **Check review status** to see what to do next. For a draft, check the pr
 Studio shows the latest decision per reviewer on this commit. A request for changes takes precedence over another reviewer’s approval. Comments, bots and the PR author do not count as approvals. Studio keeps review text and reviewer names out of the report. If the lookup fails or returns a full page of 100 reviews, check GitHub directly because the list may be incomplete.
 
 An approval means GitHub recorded feedback. Only GitHub can confirm reviewer eligibility, branch rules and required checks. Studio cannot establish that a GitHub account and a Studio writer belong to different people.
+
+### Verify a deployed correction
+
+After the release, choose **Check review status** again in the original Studio tab. **Verified live** links to the public page. Follow it to check the correction as a reader. The report describes the moment you checked. Check again after another release or rollback.
+
+With a live origin configured, Studio looks for a submitted approval on the exact PR head at or before merge. A change request on that head, incomplete evidence or a missing approval leaves the deployment unverified. Studio only contacts the live site for public catalog pages whose saved source explicitly declares `visibility: public` and `draft: false`. It sends anonymous GET requests to the configured origin without following redirects. No draft text, review token, GitHub credential or browser cookie goes with them.
+
+The check requires a ready Furatena server with matching content identity in `/meta.json` before and after reading the page. Managed content must have an active, running generation. An embedded Railway build needs matching build and deployment commits. Studio compares the rendered article and the negotiated Markdown on the same page URL with the saved page's catalog output. The pilot supports the standard docs article layout and canonical root-relative paths. Other layouts, static-only sites, unavailable evidence and responses over 2 MB require manual verification.
+
+If another revision is serving, ask the release operator which release is active. If the page differs, compare both responses before deciding whether to [roll back](#release-operator). A rollback hold keeps the prior generation selected. Studio never triggers a deployment, clears a hold or grants approval.
 
 ### Repositories that require release notes
 

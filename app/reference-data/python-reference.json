@@ -1763,9 +1763,11 @@
         {
           "annotations": {
             "base_ref": "str",
+            "deployment_status": "str",
             "diagnostics": "tuple[ReviewDiagnostic, ...]",
             "failure": "str",
             "head_commit": "str",
+            "live_url": "str",
             "merge_commit": "str",
             "merged": "bool",
             "ok": "bool",
@@ -1783,7 +1785,7 @@
           "description": "",
           "kind": "class",
           "qualified_name": "furatena.catalog.author_review.ReviewReceipt",
-          "signature": "ReviewReceipt(ok, repository, base_ref, pull_number, source_revision, preview_url, preview_status, preview_token, review_required, opened_remotely, state, merged, failure, diagnostics, head_commit='', merge_commit='', review_status='')",
+          "signature": "ReviewReceipt(ok, repository, base_ref, pull_number, source_revision, preview_url, preview_status, preview_token, review_required, opened_remotely, state, merged, failure, diagnostics, head_commit='', merge_commit='', review_status='', deployment_status='', live_url='')",
           "url": "/api/furatena/catalog/author_review/#furatenacatalogauthor_reviewreviewreceipt"
         },
         {

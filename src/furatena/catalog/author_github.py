@@ -15,6 +15,7 @@ import json
 import re
 import time
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -104,7 +105,9 @@ class GitHubAPI:
             connection.close()
 
 
-def _review_status(reviews: object, head: str, author: object) -> str:
+def _review_status(
+    reviews: object, head: str, author: object, *, merged_at: datetime | None = None
+) -> str:
     """Summarize submitted feedback only. GitHub enforces the actual merge rules."""
     # The endpoint returns oldest first. A full page can omit newer decisions.
     if not isinstance(reviews, list) or len(reviews) >= 100 or type(author) is not int:
@@ -132,6 +135,16 @@ def _review_status(reviews: object, head: str, author: object) -> str:
             return "unavailable"
         if user.get("type") != "User" or reviewer == author:
             continue
+        if merged_at is not None and commit == head and state != "DISMISSED":
+            submitted = review.get("submitted_at")
+            if not isinstance(submitted, str):
+                return "unavailable"
+            try:
+                when = datetime.fromisoformat(submitted)
+            except ValueError:
+                return "unavailable"
+            if when.tzinfo is None or when > merged_at:
+                return "unavailable"
         if state == "DISMISSED":
             if commit == head:
                 decisions.pop(reviewer, None)
@@ -159,6 +172,16 @@ class GitHubReviewTransport:
                 "Set FURA_STUDIO_REVIEW_CHANGELOG to towncrier or leave it unset for page-only submissions."
             )
         self.towncrier = bool(policy)
+        self.live_origin = ""
+        if origin := env.get("FURA_STUDIO_REVIEW_LIVE_ORIGIN", ""):
+            from furatena.catalog.preview_auth_contracts import canonical_preview_origin
+
+            try:
+                self.live_origin = canonical_preview_origin(origin)
+            except ValueError as error:
+                raise AuthorReviewConfigError(
+                    "Set FURA_STUDIO_REVIEW_LIVE_ORIGIN to one HTTPS origin without credentials or a path."
+                ) from error
         self.public_path = env.get("FURA_STUDIO_REVIEW_PUBLIC_PATH", "")
         self._key = env.get("FURA_STUDIO_REVIEW_SECRET", "").strip().encode()
         token = env.get("FURA_STUDIO_REVIEW_TOKEN", "").strip()
@@ -485,6 +508,22 @@ class GitHubReviewTransport:
             submission, pull["number"], head, observed=False, prior_head=prior_head
         )
 
+    def _feedback(self, current: dict[str, Any], head: str) -> str:
+        number = current["number"]
+        user = current.get("user")
+        author = user.get("id") if isinstance(user, dict) else None
+        merged_at = None
+        try:
+            if current.get("merged") is True:
+                merged_at = datetime.fromisoformat(str(current.get("merged_at")))
+                if merged_at.tzinfo is None:
+                    return "unavailable"
+            reviews = self.api.request("GET", f"/pulls/{number}/reviews?per_page=100")
+        except AuthorReviewError, ValueError:
+            # A failed lookup does not invalidate the saved page or the merge receipt.
+            return "unavailable"
+        return _review_status(reviews, head, author, merged_at=merged_at)
+
     def _receipt(
         self,
         submission: ReviewSubmission,
@@ -521,14 +560,7 @@ class GitHubReviewTransport:
             elif not observed:
                 review_status = "ready"
             else:
-                try:
-                    reviews = self.api.request("GET", f"/pulls/{number}/reviews?per_page=100")
-                except AuthorReviewError:
-                    # An unavailable review list does not invalidate the saved page.
-                    reviews = None
-                user = current.get("user")
-                author = user.get("id") if isinstance(user, dict) else None
-                review_status = _review_status(reviews, head, author)
+                review_status = self._feedback(current, head)
                 # Feedback is useful only while the same revision is still under review.
                 current = self.api.request("GET", f"/pulls/{number}")
                 self._verify_pull(current, branch, head)
@@ -539,6 +571,8 @@ class GitHubReviewTransport:
             _require(current["state"] == "closed")
             merge_commit = _sha(current["merge_commit_sha"])
             self._source(submission.repository_path, merge_commit, submission.source_revision)
+            if self.live_origin and observed:
+                review_status = self._feedback(current, head)
 
         token = head + "." + self._sign("preview", number, submission.source_revision, head)
         return ReviewRecord(

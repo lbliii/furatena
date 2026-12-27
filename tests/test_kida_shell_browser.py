@@ -1651,12 +1651,14 @@ async def test_docs_code_controls_clear_first_line_in_tabs_and_steps(
 @pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_authoring
-async def test_studio_browser_remote_review_and_status(tmp_path):
+async def test_studio_browser_remote_review_and_status(tmp_path, monkeypatch):
+    from furatena.catalog import _studio_publication
     from tests.test_author_github import PAGE, PUBLIC, SECRET, Repository
 
     repo = Repository(tmp_path / "repository")
     repo.repo["private"] = False
     repo.env["FURA_STUDIO_REVIEW_PUBLIC_PATH"] = PAGE
+    repo.env["FURA_STUDIO_REVIEW_LIVE_ORIGIN"] = "https://docs.example.com"
     docs = DocsApp.from_paths(
         repo.path / "app/docs.yaml",
         repo_root=repo.path,
@@ -1671,6 +1673,7 @@ async def test_studio_browser_remote_review_and_status(tmp_path):
             await context.route("**/*", _serve_docs(docs))
             page = await context.new_page()
             await page.goto(ORIGIN + "/docs/_author/studio?slug=docs/start")
+            assert "/__chirp__/dev-reload" not in await page.content()
             await expect(page.locator("#author-studio-review")).to_contain_text(
                 "source public on GitHub"
             )
@@ -1728,6 +1731,45 @@ async def test_studio_browser_remote_review_and_status(tmp_path):
             assert repo.calls and all(method == "GET" for method, _ in repo.calls)
             await page.set_viewport_size({"width": 390, "height": 844})
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+            head = repo.pull["head"]["sha"]
+            repo.pull.update(
+                state="closed", merged=True, merge_commit_sha=head, merged_at="2026-10-04T01:00:00Z"
+            )
+            repo.reviews[0].update(state="APPROVED", submitted_at="2026-10-04T00:00:00Z")
+            build = {
+                "content": {"status": "embedded", "resolved_ref": head},
+                "railway": {"build_commit": head, "deployment_commit": head},
+            }
+            live = {
+                ("/meta.json", "application/json"): json.dumps({"build": build}),
+                ("/readyz", "application/json"): json.dumps({"ok": True}),
+            }
+            reader = TestClient(docs.create_app())
+            for media in ("text/html", "text/markdown"):
+                rendered = await reader.get("/docs/start/", headers={"Accept": media})
+                live[("/docs/start/", media)] = rendered.text
+
+            def read(origin, path, media, deadline):
+                assert origin == "https://docs.example.com"
+                return live[path, media]
+
+            monkeypatch.setattr(_studio_publication, "_read", read)
+            await page.bring_to_front()
+            await page.locator(".fura-review summary").click()
+            async with context.expect_page() as opened:
+                await page.get_by_role("button", name="Check review status").click()
+            published = await opened.value
+            verified = published.locator('[data-deployment-status="verified"]')
+            await expect(verified).to_contain_text("Verified live")
+            await expect(verified.get_by_role("link", name="Open live page")).to_have_attribute(
+                "href", "https://docs.example.com/docs/start/"
+            )
+            await expect(verified.get_by_text("Protected preview")).to_have_count(0)
+            await expect(editor).to_have_value("Unsaved local note")
+            await published.set_viewport_size({"width": 390, "height": 844})
+            assert await verified.evaluate("el => el.scrollWidth <= el.clientWidth")
+            assert repo.calls and all(method == "GET" for method, _ in repo.calls)
         finally:
             await browser.close()
 
