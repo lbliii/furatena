@@ -685,3 +685,12 @@ page and its assets require an existing delivery mechanism to work offline.
 
 Check a missing nested URL in light and dark mode. Follow the Home link with
 JavaScript off and confirm it returns to the project root.
+
+
+## Studio visual editor
+
+The Plume source for `views/author_studio.html` supplies the editing area, toolbar and `#studio-insert` dialog. The visual editor loads on demand in author mode. The editor uses the active theme’s prose, display and monospace families. Its buttons, selected state, dialog and callouts use Studio control sizes, surface, accent, selection and border tokens. Native dialog focus, disabled controls, validation alerts, loading feedback and the Markdown fallback are part of this interface.
+
+The browser module `fura-components.js` receives the callout names from the directive manifest, published image choices, selected text and an optional existing block. It returns an edited block only on explicit confirmation. The authoring guide describes the supported fields and defaults. Unsupported variants keep their source. Extend the parser, component reader and Markdown writer together and cover opening, editing, saving and rendering through the reader.
+
+The ProseMirror runtime ships in the Python package. Ordinary sites need no JavaScript build. To refresh the vendored engine, use `npm ci --ignore-scripts` followed by `npm run bundle` in `scripts/studio-vendor`. Review the lockfile and generated `fura-prosemirror.js`, including the license notices. The editor loads only from the site.

@@ -119,16 +119,62 @@ def test_browser_enforces_same_matrix_for_htmx_and_fallback(
         source_revision = _source_revision_context(page) if "edit" in allowed else None
         base_headers = {"Cookie": cookie, "X-CSRF-Token": token}
 
-        assert (">Edit page</a>" in page.text) is ("edit" in allowed)
-        assert ('href="/docs/_author/dashboard">Pages</a>' in page.text) is ("edit" in allowed)
+        assert ('aria-label="Edit page" title="Edit page"' in page.text) is ("edit" in allowed)
+        assert ('href="/docs/_author/dashboard" aria-label="Pages"' in page.text) is (
+            "edit" in allowed
+        )
         preview_path = "/docs/_author/studio/save"
+        organize = {"mode": "organize", "action": "load", "slug": "docs/get-started"}
+        assert asyncio.run(client.post(preview_path, data=organize)).status == 403
+        result = asyncio.run(client.post(preview_path, headers=base_headers, data=organize))
+        assert result.status == (200 if "edit" in allowed else 403)
         draft = {
             "mode": "preview",
             "slug": "docs/get-started",
             "source_revision": source_revision or "",
             "source": "## Unpublished\n\n<script>unsafe()</script>",
         }
+        visual = {**draft, "projection": "visual"}
+        assert asyncio.run(client.post(preview_path, data=visual)).status == 403
+        model = asyncio.run(client.post(preview_path, headers=base_headers, data=visual))
+        assert model.status == (200 if "edit" in allowed else 403)
+        if "edit" in allowed:
+            assert "no-store" in dict(model.headers).get("cache-control", "")
+            data = json.loads(model.text)
+            assert data["blocks"][0]["model"]["type"] == "heading"
+            assert "html" not in data
         assert asyncio.run(client.post(preview_path, data=draft)).status == 403
+        copy = {
+            **draft,
+            "mode": "recovery",
+            "recovery": "put",
+            "copy": "a" * 32,
+            "actor": "forged-admin",
+        }
+        assert asyncio.run(client.post(preview_path, data=copy)).status == 403
+        saved = asyncio.run(client.post(preview_path, headers=base_headers, data=copy))
+        assert saved.status == (200 if "edit" in allowed else 403)
+        if "edit" in allowed:
+
+            def recover(
+                operation: str,
+                client=client,
+                preview_path=preview_path,
+                base_headers=base_headers,
+                copy=copy,
+            ):
+                return asyncio.run(
+                    client.post(
+                        preview_path, headers=base_headers, data={**copy, "recovery": operation}
+                    )
+                )
+
+            assert "no-store" in dict(saved.headers).get("cache-control", "")
+            assert "Unpublished" not in recover("list").text
+            assert json.loads(recover("read").text)["source"] == draft["source"]
+            assert recover("discard").status == 200
+            assert recover("put").status == 409
+            assert json.loads(recover("list").text)["copies"] == []
         preview = asyncio.run(client.post(preview_path, headers=base_headers, data=draft))
         assert preview.status == (200 if "edit" in allowed else 403)
         if "edit" in allowed:
@@ -434,3 +480,119 @@ def test_mcp_revision_rejects_change_to_edited_span(tmp_path: Path) -> None:
     assert payload["diagnostics"][0]["rule_id"] == "fura.author.conflict"
     assert payload["current_revision"] == _source_revision(target)
     assert target.read_text(encoding="utf-8") == concurrent
+
+
+def test_studio_gateway_recovery_is_private_versioned_and_expires(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog._studio_recovery import recovery
+    from furatena.catalog.gateway_identity import map_gateway_claims
+
+    root = tmp_path / "site"
+    main(["init", str(root), "--name", "Recovery"])
+    docs = DocsApp.from_paths(
+        root / "docs.yaml",
+        repo_root=root,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+    )
+    docs._ensure_catalog()
+    session = {}
+
+    def sign_in(actor: str, role: str = "contributor") -> None:
+        session.clear()
+        session["fura_author_subject"] = map_gateway_claims(
+            {**docs.config.identity.to_meta(), "sub": actor, "roles": [role]},
+            trusted_transport=True,
+        ).to_session()
+
+    monkeypatch.setattr("furatena.catalog.docs_app.get_session", lambda: session)
+    monkeypatch.setattr("furatena.catalog._studio_recovery.get_session", lambda: session)
+    source = root / "content/docs/get-started.md"
+    original = _source_revision(source)
+    fields = {"slug": "docs/get-started", "source_revision": original, "copy": "a" * 32}
+
+    def run(operation: str, **extra: str):
+        return recovery(docs, {**fields, "recovery": operation, **extra})
+
+    sign_in("writer")
+    assert run("put", source="first")[1] == 200
+    version = str(run("list")[0]["copies"][0]["modified"])
+    assert run("put", source="newer")[1] == 200
+    assert run("discard", version=version)[1] == 409
+    assert run("put", copy="b" * 32, source="parallel")[1] == 200
+    sign_in("another-writer")
+    assert run("list")[0]["copies"] == []
+    assert run("read")[1] == 404
+    sign_in("writer", "reader")
+    assert run("read")[1] == 403
+    assert run("list")[0]["copies"] == []
+    sign_in("writer")
+    assert run("read")[0]["source"] == "newer"
+    assert run("read", copy="b" * 32)[0]["source"] == "parallel"
+    assert run("put", source="a" * (512 * 1024 + 1))[1] == 413
+    monkeypatch.setattr("furatena.catalog._studio_recovery._TTL", 0)
+    assert run("list")[0]["copies"] == []
+    assert run("read")[1] == 404
+    assert _source_revision(source) == original
+
+
+def test_organizer_paths_and_concurrent_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "site"
+    main(["init", str(root), "--name", "Pages"])
+    monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
+    folder = root / "content/docs"
+    (folder / "another.md").write_text("---\ntitle: Another\n---\nText.\n")
+    (folder / "outside").symlink_to(tmp_path, target_is_directory=True)
+    docs = DocsApp.from_paths(
+        root / "docs.yaml",
+        repo_root=root,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+        author_subject=_subject(AccessRole.CONTRIBUTOR),
+    )
+    client = TestClient(docs.create_app())
+    token, cookie = _csrf_context(asyncio.run(client.get("/docs/_author/dashboard")))
+
+    def send(action, slug="docs/get-started", **fields):
+        return asyncio.run(
+            client.post(
+                "/docs/_author/studio/save",
+                headers={"Cookie": cookie, "X-CSRF-Token": token},
+                data={"mode": "organize", "action": action, "slug": slug, **fields},
+            )
+        )
+
+    state = send("load")
+    assert state.status == 200, state.text
+    revision = json.loads(state.text)["revision"]
+    for url in (
+        "//etc",
+        "https://example.com",
+        "/docs/_author/settings",
+        "/docs/../escape",
+        "/docs/another/",
+        "/docs/outside/file/",
+        "/docs/get-started/",
+    ):
+        assert send("move", destination=url, revision=revision).status == 422, url
+        assert send("redirects", values=json.dumps([url]), revision=revision).status == 422, url
+
+    target = folder / "get-started.md"
+    target.write_text(target.read_text() + "\nMore.\n")
+    target.chmod(0o600)
+    assert send("move", destination="docs/new", revision=revision).status == 409
+    revision = json.loads(send("load").text)["revision"]
+    saved = send("move", destination="docs/first", revision=revision)
+    assert saved.status == 200, saved.text
+    assert not target.exists()
+    assert "More." in (folder / "first.md").read_text()
+    assert (folder / "first.md").stat().st_mode & 0o777 == 0o600
+    revision = json.loads(send("load", "docs/first").text)["revision"]
+    assert send("move", "docs/first", destination="docs/second", revision=revision).status == 200
+    for path in ("get-started", "first"):
+        response = asyncio.run(client.get(f"/docs/{path}/?a=1"))
+        assert response.status == 307
+        assert dict(response.headers)["location"] == "/docs/second/?a=1"

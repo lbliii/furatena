@@ -158,6 +158,8 @@ class TestMiniStaticExport:
                 "toc": [],
                 "backlinks": [],
             }
+            if node.slug == "docs/hello":
+                record["redirect_from"] = ["/docs/old/", "/docs/index/", "/docs/../escape/"]
             shard_graph["pages"].append(record)
             merged_graph["pages"].append(record)
         shard_graph["page_count"] = len(shard_graph["pages"])
@@ -207,6 +209,9 @@ class TestMiniStaticExport:
                 include_search=False,
             ),
         )
+        stub = (out / "docs/old/index.html").read_text()
+        assert 'content="0;url=/docs/hello/"' in stub and "noindex" in stub
+        assert not (out / "escape").exists()
         assert not list(out.rglob("theme.unused.css"))
         assert (out / "docs-theme/generated/theme-preset.css").is_file()
         assert result.page_count >= 2

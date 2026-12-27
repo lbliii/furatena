@@ -30,6 +30,10 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
+from furatena.catalog._studio_pages import organize
+from furatena.catalog._studio_publication import verify_publication
+from furatena.catalog._studio_recovery import recovery
+from furatena.catalog._studio_visual import visual_model
 from furatena.catalog.author_review import (
     PREVIEW_AUTH_REALM,
     AuthorReviewError,
@@ -728,7 +732,12 @@ def register_author_routes(docs: Any, app: App) -> None:
             # A request for a new page must never become an edit of an
             # existing file. Return the entered values to the creation form.
             slug = (request.query.get("slug") or "").strip().strip("/")
-            if node is not None or not slug or slug.split("/")[-1] == "_index":
+            if (
+                node is not None
+                or not slug
+                or slug.split("/")[-1] == "_index"
+                or self.catalog.get(f"/{slug}/") is not None
+            ):
                 retry = urlencode(
                     {"new": "1", "slug": slug, "title": request.query.get("title") or ""}
                 )
@@ -753,13 +762,28 @@ def register_author_routes(docs: Any, app: App) -> None:
             self.catalog.clear_invalidation_hints(node.slug)
         return Page.mounted("views/author_studio.html", **ctx)
 
-    async def _studio_preview(source: str):
+    async def _studio_preview(source: str, *, visual: bool = False):
         """Render a draft without changing the catalog, source or review state."""
         denied = self._browser_author_denial("read")
         if denied is not None:
             return denied
         if len(source.encode("utf-8")) > 512 * 1024:
             raise PayloadTooLarge("Live preview supports Markdown drafts up to 512 KiB.")
+        if visual:
+            try:
+                model = await asyncio.to_thread(visual_model, source)
+            except ValueError, RecursionError:
+                model = {"ok": False}
+            model["images"] = sorted(
+                url
+                for url, file in self.asset_release.files.items()
+                if url.startswith(
+                    ("/docs-theme/imported-images/", "/docs-theme/branding/", "/docs-presentation/")
+                )
+                and file.suffix.lower()
+                in {".jpg", ".jpeg", ".png", ".gif", ".avif", ".webp", ".svg"}
+            )
+            return _json_response(model).with_header("Cache-Control", "private, no-store")
         try:
             rendered = await asyncio.to_thread(render_submitted_body, source)
         except AuthorReviewError:
@@ -783,8 +807,51 @@ def register_author_routes(docs: Any, app: App) -> None:
         form = await request.form()
         source_text = str(form.get("source") or "")
         mode = str(form.get("mode") or "").strip()
+        if mode == "recovery" or "recovery" in form or "recovery" in request.query:
+            self._ensure_catalog()
+            denied = self._browser_author_denial("read")
+            if denied is not None:
+                return denied
+            try:
+                payload, status = await asyncio.to_thread(
+                    recovery,
+                    self,
+                    {
+                        k: str(form.get(k) or "")
+                        for k in (
+                            "recovery",
+                            "copy",
+                            "slug",
+                            "source_revision",
+                            "source",
+                            "title",
+                            "version",
+                        )
+                    },
+                )
+            except sqlite3.Error, OSError:
+                payload, status = {"ok": False}, 503
+            return _json_response(payload, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
+        if mode == "organize":
+            self._ensure_catalog()
+            denied = self._browser_author_denial("save_source")
+            if denied is not None:
+                return denied
+            payload, status = await asyncio.to_thread(
+                organize,
+                self,
+                {
+                    k: str(form.get(k) or "")
+                    for k in ("action", "slug", "revision", "destination", "values")
+                },
+            )
+            return _json_response(payload, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
         if mode == "preview":
-            return await _studio_preview(source_text)
+            return await _studio_preview(source_text, visual=form.get("projection") == "visual")
 
         self._ensure_catalog()
         slug = str(form.get("slug") or request.query.get("slug") or "").strip().strip("/")
@@ -795,6 +862,10 @@ def register_author_routes(docs: Any, app: App) -> None:
         subject = self._browser_author_subject()
 
         if create:
+            if self.catalog.get(f"/{slug}/") is not None and self.catalog.get_by_slug(slug) is None:
+                return _json_response(
+                    {"ok": False, "error": "That path is a redirect."}, status=409
+                )
             source_text = _draft_source_text(source_text, slug=slug, title=title)
             result = author_new(
                 slug,
@@ -943,6 +1014,10 @@ def register_author_routes(docs: Any, app: App) -> None:
             ),
             status_only=service.supports_status and form.get("review_action") != "submit",
         )
+        if receipt.merged and (origin := getattr(service.transport, "live_origin", "")):
+            receipt = await asyncio.to_thread(
+                verify_publication, origin, receipt, self, node, source_text
+            )
         return _studio_review_response(self, request, node, receipt)
 
     @app.route(

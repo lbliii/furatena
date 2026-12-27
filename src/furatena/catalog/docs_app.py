@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlencode
 
 from furatena.catalog.home_landing import search_available, static_nav_externalized
+from furatena.catalog.rewrites import is_doc_path, redirect_paths
 
 if TYPE_CHECKING:
     from furatena.catalog.authoring import AuthorOperationResult
@@ -42,6 +43,7 @@ from chirp.middleware.stack import secure_stack
 from chirp.middleware.static import StaticFiles
 from kida.template import Markup
 
+from furatena.catalog._studio_sections import studio_sections
 from furatena.catalog.access import (
     AccessPermission,
     AccessPolicy,
@@ -555,6 +557,8 @@ class DocsApp:
             component_dirs=component_dirs,
             owned_roots=self._owned_template_roots(),
             debug=not preview,
+            # The dev stream reloads on disconnect, even with an unsaved Studio form.
+            dev_browser_reload=not preview and self.serve.auto_reload,
             skip_contract_checks=skip_checks,
             htmx=enhanced,
             safe_target=enhanced,
@@ -987,6 +991,15 @@ class DocsApp:
             permission=AccessPermission.READ,
         ):
             raise NotFound("Page not found.")
+        if self.catalog.strip_identity_route(path).rstrip("/") + "/" in redirect_paths(match.node):
+            target = self.catalog.scoped_url(match.node.url)
+            if request.query:
+                target += "?" + urlencode(request.query)
+            return (
+                Response("", status=307)
+                .with_header("Location", target)
+                .with_header("Cache-Control", "private, no-store")
+            )
         return self._render_negotiated_node(match.node, request, locale_match=match)
 
     def _edition_route_for_request(self, request: Request, segment: str):
@@ -1347,6 +1360,8 @@ class DocsApp:
     def _browser_author_subject(self) -> AccessSubject:
         """Resolve the server-owned subject from the signed browser session."""
         session = get_session()
+        if "fura_recovery_session" not in session:
+            session["fura_recovery_session"] = secrets.token_urlsafe(24)
         raw = session.get("fura_author_subject")
         if isinstance(raw, dict) and raw.get("source") == "trusted_gateway":
             try:
@@ -1506,6 +1521,9 @@ class DocsApp:
             "title": node.title,
             "source_path": source_path,
             "source_exists": source["exists"],
+            "sections": studio_sections(node)
+            if not dirty and self._studio_editable(node, self._browser_author_subject())
+            else [],
             "can_manage": evaluate_author_access(
                 "status", AccessPolicy(), self._browser_author_subject()
             ).allowed,
@@ -1655,6 +1673,15 @@ class DocsApp:
             and self.catalog.can_access_node(node, subject, permission=AccessPermission.AUTHOR)
         )
 
+    def _studio_manageable(self, node: Any) -> bool:
+        mount = self.catalog.default_mount
+        return (
+            isinstance(self.author_store, FilesystemAuthorMutationStore)
+            and mount.source.provider == "filesystem"
+            and is_doc_path(node.url)
+            and node.url == f"/{node.slug}/"
+        )
+
     def _studio_library(self, request: Request) -> dict[str, Any]:
         subject = self._browser_author_subject()
         mount = self.catalog.default_mount
@@ -1676,6 +1703,8 @@ class DocsApp:
                     {
                         "title": node.title,
                         "path": node.source_path,
+                        "manage": node.slug if self._studio_manageable(node) else "",
+                        "label": node.nav_title,
                         "visibility": visibility,
                         "href": f"/docs/_author/studio?slug={quote(node.slug)}",
                     }
@@ -1926,6 +1955,9 @@ class DocsApp:
                     "preview_revision": self.catalog._author_update(slug)[0] if node else "",
                     "source_path": source_path,
                     "source_regions": _source_heading_regions(source_text or ""),
+                    "sections": studio_sections(node, source_text)
+                    if node and source_text == current_source
+                    else [],
                     "file_label": node.source_path if node else f"{slug}.md",
                     "has_ast": bool(getattr(node, "ast_json", None)) if node is not None else False,
                     "source_provenance": "patitas-ast"

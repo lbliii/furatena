@@ -28,6 +28,7 @@ from furatena.catalog.record_types import (
     SearchIndexRecord,
     SearchSectionRecord,
 )
+from furatena.catalog.rewrites import redirect_paths
 from furatena.catalog.search import search_nodes
 from furatena.catalog.snapshot import CatalogReadable
 from furatena.catalog.text import intro_titles, search_excerpt, section_texts, sections_record
@@ -242,6 +243,10 @@ def _page_record(
         ],
         "backlinks": backlinks,
     }
+    if type(node.meta.get("journey_order")) is int:
+        record["journey_order"] = node.meta["journey_order"]
+    if redirects := redirect_paths(node):
+        record["redirect_from"] = list(redirects)
     if schema_version >= 3:
         if isinstance(node.meta.get("profile"), str):
             record["profile"] = node.meta["profile"]

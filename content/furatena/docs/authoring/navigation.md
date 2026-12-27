@@ -13,6 +13,27 @@ nav_title: "Navigation"
 Furatena builds navigation from the **catalog graph** — folder structure, front matter
 `weight`, and section roots. No separate nav config file is required for standard docs trees.
 
+## Organize pages in Studio
+
+Open **Pages** in author mode and choose **…** on an editable Markdown page under
+`/docs/` in the default filesystem mount.
+
+- **Navigation** shows the page’s siblings or the pages pinned to its catalog group.
+  Drag a row or select it and use the arrows, then choose **Save order**. Studio
+  writes `order` (which takes precedence over `weight`) or `journey_order` for a
+  pinned group. The outer groups stay in the order configured in `docs.yaml`.
+- **Move** changes an individual page’s folder or slug and keeps the old address.
+  Section indexes and pages with children stay in place. Check relative links
+  and images after moving between folders.
+- **Redirects** lists old paths for this page. Add, edit or remove a path and
+  save. Each address points directly to the page, even after another move.
+
+Studio saves to the author server. Include all affected files in your review.
+The `redirect_from` list in front matter holds exact paths such as
+`["/docs/old-start/"]`. The server checks reader access before redirecting.
+Static builds write a redirect page for each exported destination.
+A real page takes precedence over a redirect at the same address.
+
 ## Include a sibling section in search
 
 When a site has a `docs/` directory, placing a page in a sibling directory

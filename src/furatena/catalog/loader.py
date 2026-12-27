@@ -23,7 +23,12 @@ if TYPE_CHECKING:
 from furatena.catalog.access import is_public_meta
 from furatena.catalog.ast_store import document_from_json, freeze_sidecars, read_sidecar
 from furatena.catalog.autodoc import generate_autodoc_nodes
-from furatena.catalog.catalog_nav import CatalogNavConfig, resolve_doc_sections, section_index_slug
+from furatena.catalog.catalog_nav import (
+    CatalogNavConfig,
+    journey_pages,
+    resolve_doc_sections,
+    section_index_slug,
+)
 from furatena.catalog.code_blocks import inert_code_blocks
 from furatena.catalog.content_ir import collect_content_ir_urls, content_ir_from_record
 from furatena.catalog.context import NodeStub
@@ -47,7 +52,7 @@ from furatena.catalog.incremental import (
 from furatena.catalog.models import ContentIR, DocNode, SectionChunk, TocEntry
 from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
 from furatena.catalog.render import DocsRenderer
-from furatena.catalog.rewrites import RewriteTable
+from furatena.catalog.rewrites import RewriteTable, redirect_paths
 from furatena.catalog.safe_html import sanitize_rendered_html
 from furatena.catalog.search import SearchHit, search_nodes
 from furatena.catalog.sources import (
@@ -245,17 +250,6 @@ def _compact_graph(data: bytes) -> dict[str, Any] | None:
         return None
 
 
-def _catalog_page_slug(slug_prefix: str, page_slug: str) -> str:
-    """Resolve a configured journey page to its catalog slug."""
-    slug = page_slug.strip("/")
-    if not slug.startswith("docs/"):
-        slug = f"docs/{slug}"
-    prefix = slug_prefix.strip("/")
-    if prefix and not slug.startswith(f"{prefix}/"):
-        slug = f"{prefix}/{slug}"
-    return slug
-
-
 def _normalize_url(url: str) -> str:
     if url == "/":
         return url
@@ -410,6 +404,7 @@ class DocCatalog:
         self._html_cache: dict[str, str] = {}
         self._nodes: list[DocNode] = []
         self._nodes_by_url: dict[str, DocNode] = {}
+        self._redirects: dict[str, frozenset[str]] = {}
         self._nodes_by_slug: dict[str, DocNode] = {}
         self._doc_nodes_by_lang: dict[str | None, list[DocNode]] = {}
         self._nav_cache: dict[str, list[dict[str, Any]]] = {}
@@ -472,6 +467,7 @@ class DocCatalog:
         updated = copy(self)
         updated._nodes = self._nodes.copy()
         updated._nodes_by_url = self._nodes_by_url.copy()
+        updated._redirects = self._redirects.copy()
         updated._nodes_by_slug = self._nodes_by_slug.copy()
         updated._ast_documents = self._ast_documents.copy()
         updated._body_by_slug = self._body_by_slug.copy()
@@ -591,6 +587,7 @@ class DocCatalog:
     def _reset_indexes(self) -> None:
         self._nodes = []
         self._nodes_by_url = {}
+        self._redirects = {}
         self._nodes_by_slug = {}
         self._doc_nodes_by_lang = {}
         self._nav_cache = {}
@@ -1093,6 +1090,8 @@ class DocCatalog:
         if node.url != "/":
             self._nodes_by_url[node.url.rstrip("/")] = node
         self._nodes_by_slug[node.slug] = node
+        for path in redirect_paths(node):
+            self._redirects[path] = self._redirects.get(path, frozenset()) | {node.slug}
 
     def _unregister_slug(self, slug: str) -> None:
         node = self._nodes_by_slug.pop(slug, None)
@@ -1100,6 +1099,8 @@ class DocCatalog:
             return
         self._nodes = [item for item in self._nodes if item.slug != slug]
         self._nodes_by_url.pop(node.url, None)
+        for path in redirect_paths(node):
+            self._redirects[path] = self._redirects[path] - {slug}
         if node.url != "/":
             self._nodes_by_url.pop(node.url.rstrip("/"), None)
 
@@ -1308,7 +1309,12 @@ class DocCatalog:
 
     def get(self, url: str) -> DocNode | None:
         normalized = url if url.endswith("/") or url == "/" else f"{url}/"
-        return self._nodes_by_url.get(normalized) or self._nodes_by_url.get(url)
+        node = self._nodes_by_url.get(normalized) or self._nodes_by_url.get(url)
+        if node is not None:
+            return node
+        # Real pages win. Ambiguous old URLs never select an arbitrary owner.
+        owners = self._redirects.get(normalized)
+        return self._nodes_by_slug.get(next(iter(owners))) if owners and len(owners) == 1 else None
 
     def get_by_slug(self, slug: str, *, mount: str | None = None) -> DocNode | None:
         _ = mount
@@ -1596,10 +1602,7 @@ class DocCatalog:
                 )
 
             page_items: list[dict[str, Any]] = []
-            for page_slug in section.page_slugs:
-                page_node = self.get_by_slug(_catalog_page_slug(slug_prefix, page_slug))
-                if page_node is None:
-                    continue
+            for page_node in journey_pages(self, section.page_slugs, slug_prefix):
                 section_urls.add(page_node.url)
                 page_items.append(
                     {
@@ -1751,11 +1754,9 @@ class DocCatalog:
                 member_hrefs.append(member_href)
                 active_urls.update({member_href, *(page.url for page in pages)})
             page_hrefs: list[str] = []
-            for page_slug in section.page_slugs:
-                page_node = self.get_by_slug(_catalog_page_slug(slug_prefix, page_slug))
-                if page_node is not None:
-                    page_hrefs.append(page_node.url)
-                    active_urls.add(page_node.url)
+            for page_node in journey_pages(self, section.page_slugs, slug_prefix):
+                page_hrefs.append(page_node.url)
+                active_urls.add(page_node.url)
             if not member_hrefs and not page_hrefs:
                 continue
             href = section.href or (member_hrefs[0] if member_hrefs else page_hrefs[0])
@@ -1894,6 +1895,7 @@ class DocCatalog:
         catalog._html_cache = {}
         catalog._nodes = []
         catalog._nodes_by_url = {}
+        catalog._redirects = {}
         catalog._nodes_by_slug = {}
         catalog._doc_nodes_by_lang = {}
         catalog._nav_cache = {}
@@ -2005,6 +2007,10 @@ class DocCatalog:
                 value = page.get(key)
                 if value not in (None, ""):
                     meta[key] = value
+            if type(page.get("journey_order")) is int:
+                meta["journey_order"] = page["journey_order"]
+            if page.get("redirect_from"):
+                meta["redirect_from"] = page["redirect_from"]
             provenance = page.get("provenance")
             if isinstance(provenance, dict):
                 for source_key, target_key in (
@@ -2133,6 +2139,7 @@ class DocCatalog:
         catalog._html_cache = {}
         catalog._nodes = []
         catalog._nodes_by_url = {}
+        catalog._redirects = {}
         catalog._nodes_by_slug = {}
         catalog._doc_nodes_by_lang = {}
         catalog._nav_cache = {}
@@ -2213,6 +2220,10 @@ class DocCatalog:
                 value = page.get(key)
                 if value not in (None, ""):
                     meta[key] = value
+            if type(page.get("journey_order")) is int:
+                meta["journey_order"] = page["journey_order"]
+            if page.get("redirect_from"):
+                meta["redirect_from"] = page["redirect_from"]
             provenance = page.get("provenance")
             if isinstance(provenance, Mapping):
                 for source_key, target_key in (
