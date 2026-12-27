@@ -120,3 +120,52 @@ def test_search_preserves_non_markdown_native_documents(tmp_path: Path) -> None:
     config = MountSourceConfig.from_mount_dict({"extensions": [".html"]})
     catalog = DocCatalog(tmp_path, autodoc=False, source_config=config)
     assert "Still visible." in search_json(catalog)["entries"][0]["snippet"]
+
+
+def test_search_reaches_visible_cards_callouts_and_code_tabs(tmp_path: Path) -> None:
+    catalog = _catalog(
+        tmp_path,
+        """## Setup
+
+::::{cards}
+:::{card} Installation
+:link: ./installation/
+:description: Use Quicksilver to install
+:icon: privateicon
+Set up the environment.
+:::{/card}
+:::{card} Scaffold
+Create a workspace.
+:::{/card}
+::::{/cards}
+
+:::{tip} Zircon boundary
+Testing tip.
+:::
+
+::::{tabs}
+:::{tab-item} Tungsten
+~~~bash
+run frobnicate
+~~~
+:::{/tab-item}
+:::{tab-item} Unreleased
+:disabled: true
+PrivateCanary
+:::{/tab-item}
+::::{/tabs}
+""",
+    )
+    node = catalog.get_by_slug("docs/guide")
+    assert node is not None
+    entry = search_json(catalog)["entries"][0]
+    section = entry["sections"][0]
+    assert section["anchor"] == "setup"
+    for term in ("Installation", "Quicksilver", "Zircon", "Tungsten", "frobnicate"):
+        assert catalog.search(term) == [node]
+        assert term in section["body"]
+    for text in (node.body_text, section["body"], entry["snippet"]):
+        assert "environment.Scaffold" not in text
+        assert not any(
+            part in text for part in ("privateicon", "./installation/", ":::", "PrivateCanary")
+        )
