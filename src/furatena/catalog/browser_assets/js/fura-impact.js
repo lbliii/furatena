@@ -10,34 +10,60 @@
     return item;
   }
 
+  // Match runs inside short replacement lines so two edits don't paint
+  // the unchanged sentence between them. Long lines retain the line diff.
+  function wordDiff(old, next) {
+    if (old.length !== 1 || next.length !== 1 || !old[0] || !next[0]) return null;
+    if (old[0].length + next[0].length > 8000) return null;
+    const [a, b] = [old, next].map(([line]) => line.match(/\s*\S+|\s+$/g));
+    if (a.length * b.length > 100000) return null;
+    const lengths = Array.from({length:a.length + 1}, () => new Uint16Array(b.length + 1));
+    for (let i = a.length - 1; i >= 0; i--) {
+      for (let k = b.length - 1; k >= 0; k--) {
+        lengths[i][k] = a[i] === b[k] ? 1 + lengths[i + 1][k + 1] :
+          Math.max(lengths[i + 1][k], lengths[i][k + 1]);
+      }
+    }
+    const left = el("span"), right = el("span");
+    let i = 0, k = 0;
+    while (i < a.length || k < b.length) {
+      if (a[i] === b[k]) {
+        left.append(a[i++]);
+        right.append(b[k++]);
+      } else if (k === b.length || (i < a.length && lengths[i + 1][k] >= lengths[i][k + 1])) {
+        left.append(el("mark", a[i++]));
+      } else {
+        right.append(el("mark", b[k++]));
+      }
+    }
+    return [left, right];
+  }
+
+  function excerpt(field, content) {
+    if (field.name === "Snippet" && Array.from(content.textContent).length === 240) {
+      content.classList.add("fura-excerpt-limit");
+      content.title = "Search snippet limit · 240 characters";
+    }
+    return content;
+  }
+
   function fieldRow(field, changed) {
     const row = el("div");
     row.className = "fura-impact-field";
     row.append(el("strong", field.name));
     if (!changed) {
-      row.append(el("p", field.after));
+      row.append(excerpt(field, el("p", field.after)));
       return row;
     }
     for (const [old, next] of field.edits || [[
       field.before == null ? [] : [field.before], field.after == null ? [] : [field.after],
     ]]) {
-      // Emphasize the replacement inside a single changed line.
-      let start = 0, end = 0;
-      const a = old.length === 1 ? old[0].split(/(\s+)/) : [];
-      const b = next.length === 1 ? next[0].split(/(\s+)/) : [];
-      const size = Math.min(a.length, b.length);
-      while (start < size && a[start] === b[start]) start++;
-      while (start + end < size && a.at(-end - 1) === b.at(-end - 1)) end++;
-      for (const [lines, words, tag, sign] of [[old, a, "del", "−"], [next, b, "ins", "+"]]) {
+      const words = wordDiff(old, next);
+      for (const [lines, side, tag, sign] of [[old, 0, "del", "−"], [next, 1, "ins", "+"]]) {
         if (!lines.length) continue;
-        const content = el("span");
-        if (start || end) {
-          content.append(words.slice(0, start).join(""),
-            el("mark", words.slice(start, words.length - end).join("")),
-            words.slice(words.length - end).join(""));
-        } else content.textContent = lines.join("\n") || "(empty)";
+        const content = words?.[side] || el("span", lines.join("\n") || "(empty)");
         const part = el(tag);
-        part.append(el("span", sign), content);
+        part.append(el("span", sign), excerpt(field, content));
         row.append(part);
       }
     }

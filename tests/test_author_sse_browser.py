@@ -2805,6 +2805,8 @@ async def test_studio_publication(browser: Browser, author_server: tuple[str, Pa
             details = panel.locator("#impact-" + name)
             await expect(details).to_contain_text("Hello from browser SSE")
             await expect(details).to_contain_text("Hello from a new revision")
+            highlights = await details.locator("ins mark").all_text_contents()
+            assert "new" in "".join(highlights) and "Hello" not in "".join(highlights)
             assert await panel.evaluate("e => e.scrollWidth <= e.clientWidth")
             await button.click()
         assert path.read_text() == original

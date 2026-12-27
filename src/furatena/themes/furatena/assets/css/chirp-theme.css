@@ -8439,6 +8439,10 @@ main#author-studio-workspace:has(.fura-section-context:not([hidden])) .chirp-the
   background: color-mix(in srgb, var(--change) 10%, transparent);
   border-inline-start: 2px solid var(--change);
 }
+.fura-impact-field .fura-excerpt-limit::after {
+  content: "…";
+  color: var(--fura-text-muted);
+}
 .fura-impact-field mark {
   background: color-mix(in srgb, var(--change) 20%, transparent);
   color: inherit;
