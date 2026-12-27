@@ -1419,45 +1419,51 @@ def register_search_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
 
-    @app.route("/search/questions", methods=["POST"])
-    async def reader_question(request: Request):
-        def result(status: int):
-            return _json_response({"ok": status == 200}, status=status).with_header(
-                "Cache-Control", "private, no-store"
-            )
+    # Static exports and readers without an inbox keep their read-only route set.
+    question_box = _reader_questions.enabled(self)
+    if question_box:
 
-        if not _reader_questions.enabled(self):
-            return result(404)
-        # The optional public endpoint has no session. Require an explicit,
-        # same-origin fetch. Author mode also uses the normal CSRF middleware.
-        if (
-            request.headers.get("X-Fura-Question") != "1"
-            or request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
-        ):
-            return result(403)
-        if len(await request.body()) > 4096:
-            return result(413)
-        form = await request.form()
-        self._ensure_catalog()
-        question = " ".join(str(form.get("question") or "").split())
-        resolve = str(form.get("resolve") or "")
-        if resolve:
-            if not _reader_questions.can_manage(self):
+        @app.route("/search/questions", methods=["POST"])
+        async def reader_question(request: Request):
+            def result(status: int):
+                return _json_response({"ok": status == 200}, status=status).with_header(
+                    "Cache-Control", "private, no-store"
+                )
+
+            # The optional public endpoint has no session. Require an explicit,
+            # same-origin fetch. Author mode also uses the normal CSRF middleware.
+            if (
+                request.headers.get("X-Fura-Question") != "1"
+                or request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
+            ):
                 return result(403)
-        elif not 3 <= len(question) <= 180 or not question.isprintable():
-            return result(422)
-        edition = str(form.get("edition") or self.catalog.active_channel or "latest")
-        try:
-            await asyncio.to_thread(
-                _reader_questions.inbox, self, question=question, edition=edition, resolve=resolve
-            )
-        except OSError, sqlite3.Error:
-            return result(503)
-        except ValueError:
-            return result(422)
-        except OverflowError:
-            return result(429)
-        return result(200)
+            if len(await request.body()) > 4096:
+                return result(413)
+            form = await request.form()
+            self._ensure_catalog()
+            question = " ".join(str(form.get("question") or "").split())
+            resolve = str(form.get("resolve") or "")
+            if resolve:
+                if not _reader_questions.can_manage(self):
+                    return result(403)
+            elif not 3 <= len(question) <= 180 or not question.isprintable():
+                return result(422)
+            edition = str(form.get("edition") or self.catalog.active_channel or "latest")
+            try:
+                await asyncio.to_thread(
+                    _reader_questions.inbox,
+                    self,
+                    question=question,
+                    edition=edition,
+                    resolve=resolve,
+                )
+            except OSError, sqlite3.Error:
+                return result(503)
+            except ValueError:
+                return result(422)
+            except OverflowError:
+                return result(429)
+            return result(200)
 
     @app.route("/search", template="search.html")
     def search(request: Request):
@@ -1489,9 +1495,7 @@ def register_search_routes(docs: Any, app: App) -> None:
             scoped=scoped,
         )
         ctx["question_box"] = (
-            len(query) <= 180
-            and _reader_questions.enabled(self)
-            and not self._include_private_output(request)
+            len(query) <= 180 and question_box and not self._include_private_output(request)
         )
         if partial:
             ctx["search_oob"] = True
@@ -1574,7 +1578,7 @@ def register_search_routes(docs: Any, app: App) -> None:
             "partials/search_suggest.html",
             "search_suggest",
             question_box=len(query) <= 180
-            and _reader_questions.enabled(self)
+            and question_box
             and not self._include_private_output(request),
             search_scope=scoped.scope if scoped else "",
             search_query=query,

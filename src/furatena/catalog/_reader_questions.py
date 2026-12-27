@@ -24,6 +24,8 @@ _CAPACITY = 100
 
 def enabled(app: DocsApp) -> bool:
     """Public readers may only send to an explicitly connected private state root."""
+    if os.environ.get("FURA_STATIC") == "1":
+        return False
     return app._is_author_mode() or (
         app.preview_environment is None
         and Path(os.environ.get("FURA_QUESTION_INBOX", "")).is_absolute()
