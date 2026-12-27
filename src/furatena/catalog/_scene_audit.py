@@ -24,6 +24,16 @@ def _pixels(data: bytes) -> Image.Image:
     return Image.open(BytesIO(data)).convert("RGB")
 
 
+def _wait_for_plate(scene: Locator) -> None:
+    """Only the selected engraving loads when the radio choice changes."""
+    from playwright.sync_api import expect
+
+    image = scene.locator('[data-plume-track="print"] img:visible')
+    expect(image).to_have_js_property("complete", True, timeout=10000)
+    if not image.evaluate("img => img.decode().then(() => true, () => false)"):
+        raise ValueError("Cannot decode the selected fura-press engraving.")
+
+
 def _exercise(scene: Locator, seed: int, *, expected: str | None) -> None:
     name = scene.get_attribute("data-plume-timeline") or ""
     # A third-party cover may use a recipe with its own controls and content.
@@ -92,6 +102,8 @@ def _exercise(scene: Locator, seed: int, *, expected: str | None) -> None:
     # Seek without disabling animations. Playwright's fast-forward would
     # otherwise finish the very WAAPI animations whose paint we want to test.
     page.emulate_media(reduced_motion="no-preference")
+    if product and name == "fura-press":
+        _wait_for_plate(scene)
     first, middle, last = frame(0), frame(0.5), frame(1)
     for before, after in ((first, middle), (middle, last)):
         if before.size != after.size:
@@ -181,6 +193,8 @@ def _exercise(scene: Locator, seed: int, *, expected: str | None) -> None:
     if scene.evaluate(effect_count) != baseline:
         raise ValueError(f"Track effects changed after interruptions on {name}. Check cleanup.")
     if product:
+        if name == "fura-press":
+            _wait_for_plate(scene)
         check_trajectory(scene, name, rng.uniform(0.1, 0.9))
 
 

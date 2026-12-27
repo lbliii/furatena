@@ -28,6 +28,7 @@ from scripts.reader_baselines import (
 )
 from scripts.reader_journey import verify_journey
 from scripts.reader_upgrade import Publishers, compare_exports, digest, install, shard
+from scripts.release import parse_semver
 from scripts.rollout_candidate import migrate_site
 
 MANIFEST = Path(os.environ.get("FURA_READER_MANIFEST", DEFAULT)).resolve()
@@ -152,6 +153,17 @@ def _serve(page: Page, public: Path, name: str) -> None:
     page.route("**/*", handle)
 
 
+def title_size(width: int, *, deployed_version: str | None) -> int:
+    """Use the Pages publisher pin for live sites, even when main still has the same version."""
+    if deployed_version is not None:
+        release = parse_semver(deployed_version)
+        if release < (0, 8, 5):
+            return {1440: 54, 1024: 43, 390: 35, 320: 35}[width]
+        if release <= (0, 8, 6):
+            return {1440: 46, 1024: 36, 390: 32, 320: 32}[width]
+    return {1440: 34, 1024: 34, 390: 29, 320: 29}[width]
+
+
 def _measure(
     page: Page,
     width: int,
@@ -161,6 +173,7 @@ def _measure(
     baseline: bool,
     view: dict[str, Any],
     image: Path | None,
+    deployed_version: str | None,
 ) -> None:
     trigger = page.locator('[data-fura-part="page-actions-trigger"]')
     menu = page.locator('[data-fura-part="page-actions-menu"]')
@@ -235,7 +248,11 @@ def _measure(
         expected_width = {1440: 690, 1024: 725, 390: 351, 320: 288}[width]
         assert values["metadataAligned"], values
     assert values["width"] == pytest.approx(expected_width, abs=1)
-    assert values["titleSize"] == {1440: 34, 1024: 34, 390: 29, 320: 29}[width]
+    expected_size = title_size(width, deployed_version=deployed_version)
+    assert values["titleSize"] == expected_size, (
+        f"{page.url} at {width}px ({deployed_version or 'candidate'}): "
+        f"expected {expected_size}px title, got {values['titleSize']}px"
+    )
     assert values["aligned"] and values["overflow"] == 0, values
     assert values["bounded"] and values["menu"] == values["paper"], values
     assert values["paper"] != "rgba(0, 0, 0, 0)"
@@ -458,6 +475,7 @@ def _check_site(
                             require_backlinks=slug == backlink_route,
                             python_index=python_index,
                             baseline=baseline,
+                            deployed_version=None,
                             view=view,
                             image=image,
                         )
