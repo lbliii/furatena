@@ -617,7 +617,7 @@ class TestAuthorStaleRoute:
         assert ".fura-author-chrome__pathline" in css
         assert ".fura-author-chrome__details-panel" in css
         assert ".fura-author-truth .fura-author-chrome__details[open]" in css
-        assert "grid-template-columns: 1.7rem minmax(0, 1fr) minmax(7rem, auto);" in css
+        assert 'aria-label="Details for Validate"' in response.text
         assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
         assert ".fura-author-chrome__details-actions" in css
         assert "@media (max-width: 700px)" in css

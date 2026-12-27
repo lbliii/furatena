@@ -2,13 +2,43 @@
   box-sizing: border-box;
 }
 :root {
-  font:
-    14px/1.5 system-ui,
-    sans-serif;
-  color: #202c26;
-  --green: #124b3a;
-  --line: #dfe5e0;
-  --muted: #5e7069;
+  /* This isolated settings page follows the reader sizing contract. */
+  --reader-target: 30px;
+  --reader-row: 32px;
+  --reader-radius: 6px;
+  --reader-title: 34px;
+  --paper: #fff;
+  --surface: #f4f6f5;
+  --ink: #132b22;
+  --green: #07634e;
+  --on-green: #fff;
+  --line: #d5ded9;
+  --muted: #53675e;
+  --selection: #e4f1ea;
+  color: var(--ink);
+  font: 13px/1.45 Inter, system-ui, sans-serif;
+}
+@media (width < 64rem), (pointer: coarse) {
+  :root {
+    --reader-target: 40px;
+    --reader-row: 40px;
+  }
+}
+@media (width < 64rem) {
+  :root { --reader-title: 29px; }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #0e2524;
+    --surface: #071919;
+    --ink: #edf7f4;
+    --green: #81e5c4;
+    --on-green: #06201e;
+    --line: #304947;
+    --muted: #b2c6c0;
+    --selection: #143c35;
+  }
 }
 body,
 h1,
@@ -18,7 +48,7 @@ p {
   margin: 0;
 }
 body {
-  background: #f2f5f3;
+  background: var(--surface);
 }
 header,
 .row,
@@ -28,7 +58,7 @@ nav,
 header a {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 header,
@@ -37,9 +67,10 @@ header,
   justify-content: space-between;
 }
 header {
-  padding: 12px 24px;
+  min-height: 57px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--line);
-  background: white;
+  background: var(--paper);
 }
 a {
   text-decoration: none;
@@ -47,9 +78,10 @@ a {
   font-weight: 600;
 }
 header a {
-  font-size: 18px;
+  font-size: 19px;
   letter-spacing: -0.6px;
-  color: #132b22;
+  color: var(--ink);
+  min-height: var(--reader-row);
 }
 .link {
   font-size: 13px;
@@ -61,10 +93,11 @@ select,
 textarea {
   font: inherit;
   color: inherit;
-  padding: 8px 11px;
-  background: white;
-  border: 1px solid #d6ded8;
-  border-radius: 8px;
+  padding: 4px 8px;
+  min-height: var(--reader-row);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--reader-radius);
   min-width: 0;
   max-width: 100%;
 }
@@ -74,15 +107,15 @@ select {
   font-weight: 560;
   cursor: pointer;
 }
-button:hover,
+button:enabled:hover,
 a:hover,
 button[aria-pressed="true"] {
   color: var(--green);
-  background: #e4f1ea;
+  background: var(--selection);
 }
 nav button {
   border: 0;
-  color: #4c5c54;
+  color: var(--muted);
 }
 button[disabled] {
   opacity: 0.55;
@@ -90,29 +123,33 @@ button[disabled] {
 }
 button.primary {
   background: var(--green);
-  color: white;
+  color: var(--on-green);
   border-color: transparent;
 }
-.primary:hover {
-  background: #23644d;
+button.primary:enabled:hover {
+  color: var(--on-green);
+  background: color-mix(in srgb, var(--green) 85%, var(--ink));
 }
 :focus-visible {
-  outline: 3px solid #25966c;
+  outline: 2px solid var(--green);
   outline-offset: 2px;
 }
 main {
   display: grid;
-  grid-template-columns: 365px minmax(0, 1fr);
-  min-height: calc(100dvh - 64px);
+  grid-template-columns: minmax(328px, 25%) minmax(0, 1fr);
+  min-height: calc(100dvh - 57px);
 }
 aside {
-  background: white;
+  background: var(--paper);
   border-right: 1px solid var(--line);
-  padding: 24px;
+  padding: 0 16px 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 #canvas {
   min-width: 0;
-  padding: 25px clamp(18px, 4vw, 65px);
+  padding: 12px clamp(16px, 3vw, 48px);
   position: sticky;
   top: 0;
   align-self: start;
@@ -120,11 +157,11 @@ aside {
   overflow: auto;
 }
 article {
-  background: white;
+  background: var(--paper);
   border: 1px solid var(--line);
   box-shadow: 0 8px 24px #20392808;
-  border-radius: 14px;
-  margin: 17px 0;
+  border-radius: 10px;
+  margin: 8px 0;
   overflow: auto;
   overflow-wrap: anywhere;
 }
@@ -133,13 +170,13 @@ article.phone {
   margin-inline: auto;
 }
 h1 {
-  font-size: 24px;
+  font-size: var(--reader-title);
   letter-spacing: -0.8px;
   line-height: 1.18;
   margin: 0 0 9px;
 }
 h2 {
-  font-size: 16px;
+  font-size: 15px;
   letter-spacing: -0.3px;
 }
 h3 {
@@ -159,39 +196,41 @@ small,
 small {
   font-size: 12px;
 }
-fieldset,
-#actions {
+fieldset {
   border: 0;
   border-top: 1px solid var(--line);
-  margin: 20px 0 0;
-  padding: 17px 0 0;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
   min-width: 0;
 }
 label {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   font-size: 13px;
-  color: #384e46;
+  color: var(--ink);
   font-weight: 500;
   margin: 12px 0;
 }
 input,
 textarea {
   font-weight: 400;
-  font-size: 14px;
-  color: #1c2c25;
+  font-size: 13px;
+  color: var(--ink);
 }
 input[type="checkbox"] {
   accent-color: var(--green);
+  min-height: 0;
 }
 label.check {
+  min-height: var(--reader-row);
+  justify-content: space-between;
   display: flex;
   align-items: center;
 }
 input[type="color"] {
   padding: 3px;
   width: 46px;
-  height: 35px;
+  height: var(--reader-row);
 }
 input[type="file"] {
   font-size: 12px;
@@ -200,7 +239,7 @@ input[type="file"] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
-  margin: 13px 0 8px;
+  margin: 8px 0;
 }
 .social-options label {
   position: relative;
@@ -224,7 +263,7 @@ input[type="file"] {
   font-weight: 700;
 }
 .social-options label:has(:focus-visible) {
-  outline: 3px solid #25966c;
+  outline: 2px solid var(--green);
   outline-offset: 2px;
 }
 .social-options input {
@@ -238,6 +277,7 @@ input[type="file"] {
   border-radius: 5px;
   aspect-ratio: 1.9;
   background: #edf5f1;
+  --green: #124b3a;
   display: grid;
   place-items: center;
 }
@@ -293,15 +333,17 @@ input[type="file"] {
 .swatches {
   display: flex;
   justify-content: space-between;
-  margin: 17px 0;
+  margin: 12px 0;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .swatches button {
-  height: 29px;
-  width: 29px;
+  min-height: var(--reader-target);
+  width: var(--reader-target);
   border-radius: 50%;
   padding: 0;
   color: white;
-  border: 2px solid white;
+  border: 2px solid var(--paper);
 }
 .swatches button[aria-pressed="true"] {
   outline: 2px solid var(--green);
@@ -311,13 +353,45 @@ summary {
   cursor: pointer;
   font-size: 13px;
   font-weight: 580;
-  margin: 14px 0;
+  margin: 4px 0;
+  min-height: var(--reader-row);
+  padding: 6px 0;
 }
-#actions > * {
-  margin-bottom: 10px;
+#actions:empty { display: none; }
+#actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
 }
-#actions button {
-  width: 100%;
+#actions .primary {
+  flex: 1;
+}
+#reviews > * {
+  margin-top: 8px;
+}
+#editor { scroll-margin-top: 64px; }
+#editor:focus-within :focus { scroll-margin-block: 64px 12px; }
+button.icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--reader-target);
+  min-height: var(--reader-target);
+  border: none;
+  padding: 0;
+  color: var(--muted);
+}
+.icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 textarea {
   resize: vertical;
@@ -333,7 +407,7 @@ pre {
   overflow-wrap: anywhere;
   padding: 15px;
   border-radius: 9px;
-  background: #f6f8f7;
+  background: var(--surface);
 }
 textarea.yaml {
   min-height: 420px;
@@ -343,7 +417,8 @@ dialog {
   max-height: 88dvh;
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 24px;
+  padding: 16px;
+  background: var(--paper);
   color: inherit;
   box-shadow: 0 20px 80px #122c1b24;
 }
@@ -353,7 +428,7 @@ dialog::backdrop {
 dialog p {
   margin: 13px 0;
 }
-dialog button {
+dialog button:not(.icon) {
   margin-top: 8px;
 }
 #message:not(:empty),
@@ -469,24 +544,23 @@ dialog button {
 #notes p {
   margin: 5px 0;
 }
-@media (max-width: 920px) {
-  main {
-    grid-template-columns: 310px minmax(0, 1fr);
-  }
-  aside {
-    padding: 18px;
-  }
-  #canvas {
-    padding: 16px;
-  }
-  header {
-    padding: 10px 16px;
-  }
+@media (width < 64rem), (pointer: coarse) {
+  input:not([type="file"]), textarea:not(.yaml), select { font-size: 16px; }
+}
+@media (max-width: 720px) {
+  header { padding: 4px 12px; }
   nav {
     order: 3;
     width: 100%;
-    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-block: 4px;
   }
+  nav button { white-space: nowrap; padding-inline: 5px; }
+  nav button:focus-visible { outline-offset: -2px; }
+}
+@media (min-width: 701px) {
+  button.phone-only { display: none; }
 }
 @media (max-width: 700px) {
   main {
@@ -503,7 +577,7 @@ dialog button {
     border-bottom: 1px solid var(--line);
   }
   nav button {
-    padding: 8px;
+    font-size: 12px;
   }
   #preview .hero h1 {
     font-size: 32px;

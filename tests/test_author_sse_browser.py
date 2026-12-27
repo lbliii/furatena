@@ -952,6 +952,18 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
         details_panel = chrome.locator(".fura-author-chrome__details-panel")
 
         assert await chrome.locator(".fura-author-tray").is_visible()
+        close = chrome.locator(".fura-author-tray [data-fura-author-close-workflow]")
+        await close.click(trial=True)
+        toggle = chrome.get_by_label("Details for Validate", exact=True)
+        await expect(toggle).to_have_css("height", "40px")
+        step = chrome.locator('[data-author-action="validate"]')
+        assert await step.evaluate(
+            "el => el.offsetHeight <= 48 && el.scrollWidth <= el.clientWidth"
+        )
+        await toggle.press("Enter")
+        await expect(step.locator("dl")).to_be_visible()
+        await toggle.press("Enter")
+        await expect(step.locator("dl")).to_be_hidden()
         assert await article.is_visible()
         assert await chrome.locator('[data-author-plane="lifecycle"]').is_visible()
         assert await chrome.locator('[data-author-plane="repository"]').count() == 0
@@ -1959,6 +1971,8 @@ async def test_reviewed_settings_and_article_starter(
     page.set_default_timeout(5000)
     try:
         await page.goto(url + "/docs/_author/settings")
+        await expect(page.locator("#actions .icon:visible").first).to_have_css("height", "30px")
+        await expect(page.get_by_label("Site name")).to_have_css("height", "32px")
 
         async def click(name: str) -> None:
             await page.get_by_role("button", name=name, exact=True).click()
@@ -2055,6 +2069,39 @@ async def test_reviewed_settings_and_article_starter(
         await click("MCP preview")
         await click("Voice")
         await expect(page.locator("#preview")).to_contain_text("Internal writing guidance.")
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["settings"], indirect=True)
+async def test_narrow_settings_preserve_the_editing_position(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page(viewport={"width": 320, "height": 720}, has_touch=True)
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(url + "/docs/_author/dashboard")
+        summary = page.locator(".chirp-theme-author-dashboard__summary")
+        assert await summary.evaluate(
+            "el => el.offsetHeight <= 100 && el.scrollWidth <= el.clientWidth"
+        )
+        await page.goto(url + "/docs/_author/settings")
+        jump = page.get_by_role("button", name="Jump to preview")
+        await expect(jump).to_have_css("height", "40px")
+        await page.get_by_label("Site name").fill("Field notes")
+        before = await page.evaluate("scrollY")
+        await jump.click()
+        await expect(page.locator("#preview .bar")).to_contain_text("Field notes")
+        await page.get_by_role("button", name="Dark mode", exact=True).click()
+        await page.get_by_role("button", name="Back to settings").click()
+        await expect(jump).to_be_focused()
+        assert abs(await page.evaluate("scrollY") - before) <= 1
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await expect(page.get_by_label("Site name")).to_have_value("Field notes")
     finally:
         await page.close()
 
