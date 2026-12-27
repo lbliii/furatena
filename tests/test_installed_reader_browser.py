@@ -308,6 +308,7 @@ def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
         for name in ("Page formats", "Backlinks", "Agent view"):
             assert page.get_by_role("button", name=name, exact=True).is_visible()
         page.keyboard.press("Escape")
+        page.locator('[data-fura-part="page-actions-menu"]').wait_for(state="hidden", timeout=2000)
         for tool in tools.all():
             tool.scroll_into_view_if_needed()
             metrics = "g => [g.clientWidth,g.scrollWidth,g.clientHeight,g.scrollHeight]"
