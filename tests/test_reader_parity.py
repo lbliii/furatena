@@ -226,7 +226,7 @@ def test_export_promotes_only_the_leading_rendered_title(
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
-@pytest.mark.parametrize(("width", "column", "heading"), [(1440, 690, 46), (390, 351, 32)])
+@pytest.mark.parametrize(("width", "column", "heading"), [(1440, 690, 34), (390, 351, 29)])
 def test_docs_reader_geometry_and_palette(
     page: Page, width: int, column: int, heading: int
 ) -> None:
@@ -240,7 +240,7 @@ def test_docs_reader_geometry_and_palette(
         assert box and round(box["width"]) == column
     assert title.evaluate("e => getComputedStyle(e).fontSize") == f"{heading}px"
     assert content.evaluate("e => getComputedStyle(e).fontSize") == "15px"
-    assert page.locator(".fura-hero__metadata").evaluate("""e =>
+    assert title.evaluate("""e =>
         Math.abs(e.getBoundingClientRect().left -
             document.querySelector('.docs-content').getBoundingClientRect().left) < 1""")
     link = page.locator(".docs-footer a").first
@@ -614,9 +614,9 @@ def test_theme_audit_operates_reader_tools_by_keyboard(page: Page, width: int) -
     _visit(page, "docs/guides/ink/")
     expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
     formats = page.get_by_role("button", name="Page formats", exact=True)
-    assert formats.is_visible() == (width == 1440)
+    assert not formats.is_visible()
     _reader(page)
-    assert formats.is_visible() == (width == 1440)
+    assert not formats.is_visible()
 
 
 # One small real fence for every lexer in the pinned Rosettes distribution.

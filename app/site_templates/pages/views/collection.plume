@@ -49,7 +49,7 @@ input = true
 
 {% block catalog_hero_metadata %}
 {% if collection %}
-<span>{{ collection_sections | length }} sections</span>
+<span data-reader-byline>{{ collection_sections | length }} sections</span>
 {% end %}
 {% end %}
 

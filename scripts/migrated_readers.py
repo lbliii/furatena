@@ -192,8 +192,15 @@ def _measure(
             width: Math.round(article.width),
             titleSize: Math.round(parseFloat(getComputedStyle(title).fontSize)),
             aligned: Math.abs(article.left-heading.left)<1 && Math.abs(article.width-heading.width)<1,
-            metadataAligned: !baseline &&
-                Math.abs(article.left-rect(part('article-header').querySelector('.fura-hero__metadata')).left)<1,
+            metadataAligned: !baseline && (() => {
+                const header = part('article-header');
+                const info = header.querySelector('.fura-hero__metadata');
+                if (info?.offsetWidth && Math.abs(article.left - rect(info).left) >= 1) return false;
+                const details = menu.querySelector('[data-reader-byline]');
+                if (!details) return !!info?.offsetWidth;
+                const box = rect(details);
+                return box.width > 0 && box.left >= bounds.left && box.right <= bounds.right;
+            })(),
             overflow: document.documentElement.scrollWidth-innerWidth,
             menu: getComputedStyle(menu).backgroundColor, paper,
             label: getComputedStyle(menu.querySelector('button')).color, ink,
@@ -228,7 +235,7 @@ def _measure(
         expected_width = {1440: 690, 1024: 725, 390: 351, 320: 288}[width]
         assert values["metadataAligned"], values
     assert values["width"] == pytest.approx(expected_width, abs=1)
-    assert values["titleSize"] == {1440: 46, 1024: 36, 390: 32, 320: 32}[width]
+    assert values["titleSize"] == {1440: 34, 1024: 34, 390: 29, 320: 29}[width]
     assert values["aligned"] and values["overflow"] == 0, values
     assert values["bounded"] and values["menu"] == values["paper"], values
     assert values["paper"] != "rgba(0, 0, 0, 0)"

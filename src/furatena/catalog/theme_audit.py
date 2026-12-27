@@ -182,7 +182,6 @@ def _reader(page: Page) -> None:
         focus.press("Enter")
         expect(focus).to_have_attribute("aria-pressed", state)
     toggle = guide.locator("[data-reader-toggle]")
-    compact = guide.get_attribute("data-compact") is not None
     more = page.locator('[data-fura-part="page-actions-trigger"]')
     for name in ("sections", "formats", "links", "agent"):
         if name == "formats" and toggle.is_visible():
@@ -206,7 +205,7 @@ def _reader(page: Page) -> None:
         expect(trigger).to_be_focused()
         if name == "sections" and page.locator("#docs-sidebar[data-open]").count():
             page.keyboard.press("Escape")
-    if compact:
+    if page.locator('[data-fura-part="page-actions-menu"]').is_visible():
         page.keyboard.press("Escape")
         expect(more).to_be_focused()
         expect(page.locator('[data-fura-part="page-actions-menu"]')).to_be_hidden()
