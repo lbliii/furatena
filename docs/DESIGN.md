@@ -23,6 +23,7 @@ Use the article title and introduction as the main landmark. Keep the current br
 
 - Use the same short `nav_title` on live, frozen and exported navigation. Keep the full document title on the page. Wrap longer labels when no short title is available.
 - Use `--reader-title` for page titles (34 px on desktop, 29 px on narrow screens) and 23 px for article section headings. Keep the text measure independent of control sizing.
+- On phones, align reference pages with regular articles using `--reader-compact-width`. Keep the wider reference layout for screens with persistent navigation.
 - Use `--reader-row` for navigation and fields (32 px), `--reader-target` for actions (30 px) and `--reader-code-target` for code tools (24 px). On narrow screens and coarse pointers these all follow `--reader-touch` (40 px). Let text rows grow with their labels.
 - For compact icon buttons, paint the highlight inside `--reader-face` (32 px). Apply `--reader-hit-border`, `--reader-hit-radius` and `background-clip: padding-box` on touch layouts. The edge stays clickable without overlapping adjacent actions. Preserve the focus ring on keyboard input. Keep hover, press, copy and retry feedback within the same footprint.
 - The reader shell, quick search and expanded viewer share their dimensions in `docs-reader.css`. Use `--reader-icon` and `--reader-code-icon` for glyphs. Match inline and expanded labels with `--reader-code-label` and align source text to `--reader-code-inset`. Use the active code palette for API and Python examples, including their expanded states.
