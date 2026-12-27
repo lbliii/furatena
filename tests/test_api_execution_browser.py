@@ -246,6 +246,10 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                 }""")
                 await tabs.locator("[data-inline-edit]:visible").tap()
                 inline = tabs.get_by_label("Edit inline example")
+                await inline.fill("x" * 65537)
+                await inline.press("Control+Enter")
+                await expect(tabs.get_by_label("Example output")).to_contain_text("64 KiB")
+                await expect(tabs.get_by_role("button", name="Run")).to_be_visible()
                 await inline.fill("print(6 * 7)")
                 await expect(page.locator("iframe[title='Example runtime']")).to_have_count(0)
                 async with page.expect_response("**/examples/runner.html") as frame:

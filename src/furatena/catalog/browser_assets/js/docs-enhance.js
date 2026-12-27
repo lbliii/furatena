@@ -1612,7 +1612,6 @@
         consolePane.hidden = true;
         output.textContent = '';
       }
-      if (lang === next && !cancel) return;
       cancel?.();
       cancel = null;
       lang = next;
@@ -1666,7 +1665,7 @@
       }
     });
     dialog.addEventListener('input', e => {
-      if (e.target.matches('textarea')) reset(lang);
+      if (e.target.matches('textarea') && consolePane && !consolePane.hidden) reset(lang);
     });
     dialog.addEventListener('close', () => reset(''), {once:true});
     return reset;
