@@ -608,8 +608,13 @@
     .page-navigation .fura-resource-card__header {background:transparent;border:none}
     /* Give short row labels room while keeping long tokens breakable. */
     @media (width <= 40rem) {
-      .docs-content table:not(:has(th:nth-child(4)),.fura-options) :is(th,td):first-child {
+      .docs-content table:not(:has(th:nth-child(3)),.fura-options) :is(th,td):first-child {
         min-width:6rem; padding-inline:.75rem;
+      }
+      /* Three-column comparisons need room for words alongside commands. */
+      .docs-content > table:has(th:nth-child(3):last-child):not(.fura-options,.fura-records) {
+        :is(th,td) {padding:7px 6px; overflow-wrap:break-word}
+        :is(th,td):last-child {min-width:13ch}
       }
     }
     .docs-content table:has(th:nth-child(4)) {

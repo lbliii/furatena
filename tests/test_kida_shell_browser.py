@@ -1834,6 +1834,16 @@ async def test_preview_search_passages_and_revisit_current_navigation() -> None:
             await page.keyboard.press("Enter")
             await expect(page).to_have_url(ORIGIN + target)
             await expect(page.locator("#serve-modes")).to_be_in_viewport()
+            await page.set_viewport_size({"width": 320, "height": 740})
+            comparison = page.locator("#serve-modes ~ table").first
+            await expect(comparison).to_be_visible()
+            assert await comparison.evaluate("""table => {
+                const summary = table.rows[1].cells[2];
+                const style = getComputedStyle(summary);
+                const space = summary.clientWidth - parseFloat(style.paddingLeft)
+                    - parseFloat(style.paddingRight);
+                return space >= 80 && table.scrollWidth <= table.clientWidth + 1;
+            }""")
 
             await page.set_viewport_size({"width": 1400, "height": 900})
             await page.goto(ORIGIN + "/search?q=serve+modes")
