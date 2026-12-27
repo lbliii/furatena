@@ -1,8 +1,8 @@
 (function () {
   var searchRequest = 0;
   var searchModalActiveIndex = -1;
-  var searchModalSuggestTimer = null;
   var searchReturnFocus = null;
+  var searchScroll;
 
   function searchModalElements() {
     return {
@@ -71,14 +71,16 @@
 
   function isTypingTarget(target) {
     if (!target || typeof target.closest !== "function") return false;
-    return !!target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']");
+    return target.isContentEditable ||
+      !!target.closest("input, textarea, select, [role=textbox], [role=combobox]");
   }
 
-  function closeSearchModal() {
+  function closeSearchModal(navigating) {
     var modal = searchModalElements().modal;
     if (!modal) return;
     if (modal.open && typeof modal.close === "function") {
       modal.close();
+      if (!navigating && searchScroll) window.scrollTo(searchScroll);
       return;
     }
     modal.removeAttribute("open");
@@ -87,15 +89,16 @@
     var restore = searchReturnFocus;
     searchReturnFocus = null;
     if (restore && restore !== document.body && typeof restore.focus === "function" && document.contains(restore)) {
-      restore.focus();
+      restore.focus({preventScroll:true});
     }
   }
 
-  function openSearchModal() {
+  function openSearchModal(trigger) {
     var els = searchModalElements();
     if (!els.modal || !els.input || !els.results) return;
-    if (!els.modal.open && document.activeElement && document.activeElement !== document.body) {
-      searchReturnFocus = document.activeElement;
+    if (!els.modal.open) {
+      searchReturnFocus = trigger || document.activeElement;
+      searchScroll = {top:window.scrollY, left:window.scrollX, behavior:"instant"};
     }
     if (typeof els.modal.showModal === "function" && !els.modal.open) {
       els.modal.showModal();
@@ -105,7 +108,7 @@
     document.body.classList.add("search-modal-open");
     els.input.value = "";
     els.input.dispatchEvent(new Event("input"));
-    els.input.focus();
+    els.input.focus({preventScroll:true});
   }
 
   function focusPageSearch() {
@@ -116,13 +119,13 @@
     return true;
   }
 
-  function openSearchUi() {
+  function openSearchUi(trigger) {
     var sidebarToggle = document.querySelector('.docs-sidebar-toggle[aria-expanded="true"]');
     if (sidebarToggle) sidebarToggle.click();
     var siteToggle = document.querySelector('.chirp-theme-shell__mobile-toggle[aria-expanded="true"]');
     if (siteToggle) siteToggle.click();
     if (focusPageSearch()) return;
-    openSearchModal();
+    openSearchModal(trigger);
   }
 
   function setupSearchModal() {
@@ -131,10 +134,28 @@
     if (els.modal.dataset.furaSearchModalBound) return;
     els.modal.dataset.furaSearchModalBound = "1";
 
+    // Keep an early Enter local to the current query and the current dialog.
+    // Switching scope, editing, blurring or cancelling invalidates the intent.
+    var pending;
+    function cancelSuggestions() {
+      if (!pending) return;
+      window.clearTimeout(pending.timer);
+      pending.controller.abort();
+      pending = null;
+    }
+    els.input.addEventListener("blur", function () {
+      if (pending) pending.openFirst = false;
+    });
+
     els.modal.addEventListener("click", function (event) {
       if (event.target === els.modal || event.target.closest("[data-close-modal], a[href]")) {
-        closeSearchModal();
+        closeSearchModal(!!event.target.closest("a[href]"));
       }
+    });
+
+    els.modal.addEventListener("cancel", function (event) {
+      event.preventDefault();
+      closeSearchModal();
     });
 
     els.modal.addEventListener("close", function () {
@@ -143,19 +164,29 @@
       if (els.modal.open) return;
       window.visualViewport?.removeEventListener("resize", sizeForKeyboard);
       ++searchRequest;
-      window.clearTimeout(searchModalSuggestTimer);
+      cancelSuggestions();
       document.body.classList.remove("search-modal-open");
       searchModalActiveIndex = -1;
       var restore = searchReturnFocus;
       searchReturnFocus = null;
       if (document.activeElement === document.body && restore && document.contains(restore)) {
-        restore.focus();
+        restore.focus({preventScroll:true});
       }
     });
 
     els.input.addEventListener("keydown", function (event) {
+      if (event.isComposing || event.defaultPrevented) return;
+      if (event.key === "Enter" && pending && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        pending.openFirst = true;
+        if (pending.timer != null) {
+          window.clearTimeout(pending.timer);
+          pending.run();
+        }
+        return;
+      }
       var links = searchModalResultLinks(els.results);
-      if (event.isComposing || !links.length) return;
+      if (!links.length) return;
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setSearchModalActiveIndex((searchModalActiveIndex + 1) % links.length);
@@ -214,7 +245,7 @@
     function findHeading(query) {
       var terms = query.slice(1).toLowerCase().trim().split(/\s+/);
       var items = outline();
-      if (items.length <= 5) return false;
+      if (!items.length) return false;
       items.forEach(function (item) {
         if (!terms.every(term => item.label.toLowerCase().includes(term))) return;
         var link = document.createElement("a");
@@ -256,7 +287,6 @@
     filters.hidden = true;
     els.modal.querySelector(".search-modal__header").after(filters);
     function groupSuggestions() {
-      if (scopes) return;
       var links = searchModalResultLinks(els.results);
       var groups = new Map();
       links.forEach(function (link) {
@@ -265,7 +295,8 @@
         // Keep badges machine-readable for filtering. Disambiguate similar
         // titles with the parent section, never the domain or export prefix.
         var path = new URL(link.href, location.href).pathname.split("/").filter(Boolean);
-        var index = path.findIndex(part => part.toLowerCase() === label?.toLowerCase());
+        var section = label?.split(" · ")[0].toLowerCase();
+        var index = path.findIndex(part => part.replace(/[-_]/g, " ").toLowerCase() === section);
         var trail = path.slice(index + 1, -1);
         var badge = link.querySelector(".search-modal__result-badge");
         if (badge && index >= 0 && trail.length && !link.querySelector(".fura-verb, .fura-suggestion-path")) {
@@ -275,7 +306,7 @@
           badge.before(parent);
         }
       });
-      if (groups.size < 2) return;
+      if (scopes || groups.size < 2) return;
       filters.hidden = false;
       [[null, links.length], ...groups].forEach(function ([label, count]) {
         var button = document.createElement("button");
@@ -357,7 +388,7 @@
       sizeForKeyboard();
       var query = els.input.value.trim();
       var request = ++searchRequest;
-      window.clearTimeout(searchModalSuggestTimer);
+      cancelSuggestions();
       els.results.replaceChildren();
       filters.replaceChildren();
       filters.hidden = true;
@@ -385,15 +416,18 @@
         pageShortcuts();
         return;
       }
-      if (!scopes && /^#\s/.test(els.input.value) && findHeading(query)) return;
-      searchModalSuggestTimer = window.setTimeout(async function () {
+      if (/^#\s/.test(els.input.value) && findHeading(query)) return;
+      var job = pending = {controller:new AbortController(), openFirst:false, run:load};
+      job.timer = window.setTimeout(load, window.FURA_STATIC ? 50 : 110);
+      async function load() {
+        job.timer = null;
         try {
           var content;
           if (window.FURA_STATIC) {
             content = await window.FuraStaticSearch.suggest(query);
           } else {
             var response = await fetch("/search/suggest?q=" + encodeURIComponent(query), {
-              headers: { "HX-Request": "true" },
+              headers: { "HX-Request": "true" }, signal: job.controller.signal,
             });
             if (!response.ok) throw new Error("Search unavailable");
             content = await response.text();
@@ -420,12 +454,17 @@
           if (!hasMatches) els.results.replaceChildren();
           if (status) status.textContent = hasMatches ? "" : status.dataset.empty || "No matches. Try a different keyword.";
           setSearchModalActiveIndex(0);
+          if (job.openFirst && document.activeElement === els.input) {
+            searchModalResultLinks(els.results)[0]?.click();
+          }
         } catch (error) {
           if (request === searchRequest && status) {
             status.textContent = status.dataset.error || "Couldn’t load results. Check your connection and try again.";
           }
+        } finally {
+          if (pending === job) pending = null;
         }
-      }, 180);
+      }
     });
   }
 
@@ -433,7 +472,8 @@
     document.body.dataset.furaSearchUiBound = "1";
 
     document.addEventListener("keydown", function (event) {
-      if (!event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey &&
+      if (event.defaultPrevented || event.isComposing) return;
+      if (!event.altKey && !event.ctrlKey && !event.metaKey &&
           (event.key === "ArrowUp" || event.key === "ArrowDown")) {
         var pageInput = document.getElementById("search-page-input");
         var pageLinks = Array.from(document.querySelectorAll(".search-page__result-link, .search-product-card__title a"));
@@ -454,7 +494,8 @@
         closeSearchModal();
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        if (!modalOpen && isTypingTarget(event.target) && event.target.id !== "search-page-input") return;
         event.preventDefault();
         if (modalOpen) {
           var input = searchModalElements().input;
@@ -486,7 +527,7 @@
       var trigger = event.target.closest("[data-fura-search], .nav-search-trigger");
       if (!trigger || !searchModalElements().modal) return;
       event.preventDefault();
-      openSearchUi();
+      openSearchUi(trigger);
     });
   }
 
