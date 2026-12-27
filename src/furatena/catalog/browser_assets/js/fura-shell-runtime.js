@@ -1,4 +1,67 @@
 (function () {
+  // Let htmx own the short-lived response and hand it to the click. Only
+  // explicit shell links may speculate, including links in a hydrated rail.
+  function setupNavigationIntent() {
+    if (document.documentElement.dataset.furaIntentBound) return;
+    document.documentElement.dataset.furaIntentBound = "1";
+    // Opt out of implicit mousedown/touchstart fetches on inherited boost links
+    // such as Studio and source actions. Normal click handling is unchanged.
+    if (window.htmx?.config) {
+      htmx.config.preload ??= {};
+      htmx.config.preload.autoBoost = false;
+    }
+    const selector = 'a[hx-preload="fura-intent"][hx-boost="true"][href]';
+    const reducedData = window.matchMedia("(prefers-reduced-data: reduce)");
+    let candidate;
+    let timer;
+
+    function cancel() {
+      clearTimeout(timer);
+      candidate = null;
+    }
+    function warm(link) {
+      cancel();
+      const connection = navigator.connection;
+      if (document.hidden || navigator.onLine === false || reducedData.matches ||
+          connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType)) return;
+      // Directory-style pages only. Never warm actions, assets, a different
+      // origin, or navigation away from the current editing session.
+      if (!(link instanceof HTMLAnchorElement) || !link.isConnected || !link.matches(selector) ||
+          link.origin !== location.origin || link.search || link.pathname === location.pathname ||
+          !link.pathname.endsWith("/") || link.pathname.includes("/_") ||
+          link.closest("form, [contenteditable], [download], [target], [hx-disable]") ||
+          document.getElementById("author-studio-workspace")) return;
+      link.dispatchEvent(new Event("fura-intent"));
+    }
+    function modified(event) {
+      return event.ctrlKey || event.altKey || event.shiftKey || event.metaKey;
+    }
+    function consider(event) {
+      if (event.pointerType === "touch" || event.buttons || modified(event)) return;
+      const link = event.target.closest?.(selector);
+      if (!link || link === candidate ||
+          (event.type === "focusin" && !link.matches(":focus-visible"))) return;
+      cancel();
+      candidate = link;
+      timer = setTimeout(() => warm(link), 90);
+    }
+    function leave(event) {
+      if (candidate?.contains(event.target) && !candidate.contains(event.relatedTarget)) cancel();
+    }
+    document.addEventListener("pointerover", consider);
+    document.addEventListener("focusin", consider);
+    document.addEventListener("pointerout", leave);
+    document.addEventListener("focusout", leave);
+    document.addEventListener("pointerdown", event => {
+      cancel();
+      const link = event.target.closest?.(selector);
+      if (link && event.button === 0 && !modified(event)) warm(link);
+    }, {passive: true});
+    document.addEventListener("click", cancel, true);
+    document.addEventListener("htmx:before:request", cancel);
+    window.addEventListener("pagehide", cancel);
+  }
+
   function setupDocsMobileSidebar() {
     // HTMX restores body attributes, but the document click handler survives.
     if (document.documentElement.dataset.furaDocsSidebarOutsideBound) return;
@@ -335,5 +398,6 @@
 
   document.body.addEventListener("htmx:after:settle", syncDocsChrome);
   document.addEventListener("htmx:before:history:restore", syncDocsChrome);
+  setupNavigationIntent();
   syncDocsChrome();
 })();

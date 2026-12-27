@@ -13949,7 +13949,7 @@
           "annotations": {
             "return": "dict[str, object]"
           },
-          "description": "Default htmx attrs for in-app doc navigation and hover preloading.",
+          "description": "Default htmx attrs for in-app doc navigation and intent preloading.",
           "kind": "function",
           "qualified_name": "furatena.catalog.links.shell_boost_attrs",
           "signature": "def shell_boost_attrs() -> dict[str, object]",

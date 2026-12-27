@@ -790,10 +790,10 @@
 
 @media screen {
   .fura-root #search-modal .search-suggestion-filters:not([hidden]) {
-    display: flex; overflow: auto; gap: .4rem; padding: .6rem .8rem; border-bottom: 1px solid var(--vanilla-line);
+    display: flex; overflow: auto; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--vanilla-line);
     & button {
-      white-space: nowrap; padding: .55rem .8rem; border-radius: .55rem; cursor: pointer;
-      font: 550 .83rem/1.45 var(--interface); text-transform: capitalize;
+      white-space: nowrap; padding: 3px 8px; min-height: var(--reader-target); border-radius: var(--reader-radius); cursor: pointer;
+      font: 550 12px/1.45 var(--interface); text-transform: capitalize;
       color: var(--vanilla-muted); background: transparent; border: 1px solid var(--vanilla-line);
       &:is(:hover,[aria-pressed=true]) { background: var(--selection); color: var(--accent); border-color: var(--accent); }
     }

@@ -974,8 +974,18 @@ def build_search_workspace_context(
         query=query,
         tag=tag,
         channel=channel,
-        global_search=global_search,
+        global_search=False,
     )
+    # Count only returned matches. A limited or scoped query cannot prove
+    # there are no matches in the other sections.
+    if query:
+        matches = {group.label: len(group.hits) for group in hit_groups}
+        for item in scope_rail:
+            key = str(item["value"])
+            if key:
+                item["count"] = matches.get(key, "")
+            else:
+                item["count"] = len(hits) if not section or global_search else ""
     mount_rail = search_mount_rail_items(
         catalog,
         scope=scope,
@@ -985,7 +995,7 @@ def build_search_workspace_context(
         section=section,
         tag=tag,
         channel=channel,
-        global_search=global_search,
+        global_search=False,
     )
     spotlight = search_spotlight_stats(
         catalog,
