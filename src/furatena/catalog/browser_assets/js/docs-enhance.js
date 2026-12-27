@@ -32,15 +32,25 @@
   }
 
   function enhance(root) {
+    const guide = root.querySelector('[data-reader-guide]');
+    const restoredTop = guide && !readyGuides.has(guide) && !location.hash && window.scrollY;
     for (var i = 0; i < modules.length; i += 1) {
       if (modules[i].enhance) {
         modules[i].enhance(root);
       }
     }
+    // Browser scroll anchoring can otherwise shift a restored history entry
+    // when code controls and the page toolbar finish laying out.
+    if (restoredTop) requestAnimationFrame(() => {
+      if (guide.isConnected && !location.hash && window.scrollY !== restoredTop) {
+        window.scrollTo({top: restoredTop, behavior: 'instant'});
+      }
+    });
   }
 
   function refresh(root) {
     root = root || document.getElementById('page-root') || document;
+    restoreReaderLayout(root);
     cleanup(root);
     window.requestAnimationFrame(function () {
       window.requestAnimationFrame(function () {
@@ -3764,6 +3774,23 @@
     });
   }
 
+  // Restore geometry before history positions the article. The other reader
+  // enhancements wait two frames for styles and layout measurements.
+  function restoreReaderLayout(root) {
+    const guide = root.querySelector('[data-reader-guide]');
+    if (!guide || readyGuides.has(guide)) return;
+    // Retain the original fragment target when Markdown repeats the masthead.
+    var title = document.querySelector('[data-reader-title], .chirp-theme-docs-layout__hero h1');
+    var first = document.querySelector(':is([data-reader-article], .docs-content) > h1:first-child');
+    if (first && title) {
+      first.toggleAttribute('data-reader-repeat', first.textContent.trim() === title.textContent.trim());
+    }
+    const focus = root.querySelector('[data-reader-focus]');
+    if (focus) {
+      try { focus.setAttribute('aria-pressed', String(sessionStorage.getItem('fura-reader-focus') === '1')); } catch {}
+    }
+  }
+
   function enhanceReader() {
     restoreReaderLink();
     var guide = document.querySelector('[data-reader-guide]');
@@ -3773,12 +3800,6 @@
     readerTools(guide);
     guide.dataset.ready = 'true';
     syncOutline();
-    // Retain the original fragment target when Markdown repeats the masthead.
-    var title = document.querySelector('[data-reader-title], .chirp-theme-docs-layout__hero h1');
-    var first = document.querySelector(':is([data-reader-article], .docs-content) > h1:first-child');
-    if (first && title) {
-      first.toggleAttribute('data-reader-repeat', first.textContent.trim() === title.textContent.trim());
-    }
     var words = article.textContent.trim().split(/\s+/).length;
     var time = document.querySelector('[data-reader-time]');
     if (time) time.textContent = (time.dataset.readerTimeLabel || '{count} min read').replace('{count}', String(Math.ceil(words / 220)));
@@ -3786,17 +3807,37 @@
     var reader = guide.closest('.chirp-theme-docs-layout') || guide;
     var focus = reader.querySelector('[data-reader-focus]');
     readerHints(reader);
-    var focusLabel = focus?.querySelector('span')?.textContent;
-    var focusMode = focus?.getAttribute('aria-label');
-    var restore = focus?.dataset.restoreLabel || 'Show navigation';
-    focus?.addEventListener('click', function () {
-      var active = focus.getAttribute('aria-pressed') !== 'true';
-      focus.setAttribute('aria-pressed', String(active));
-      focus.setAttribute('aria-label', active ? restore : focusMode);
-      var label = focus.querySelector('span');
-      if (label) label.textContent = active ? restore : focusLabel;
-    });
-    if (focus) focus.hidden = false;
+    if (focus) {
+      // History may contain the active label. Preserve both original translated
+      // strings in the markup so returning to a snapshot still toggles correctly.
+      const label = focus.querySelector('span');
+      focus.dataset.focusMode ??= focus.getAttribute('aria-label');
+      focus.dataset.focusLabel ??= label?.textContent || '';
+      const restore = focus.dataset.restoreLabel || 'Show navigation';
+      function setFocusMode(active) {
+        focus.setAttribute('aria-pressed', String(active));
+        focus.setAttribute('aria-label', active ? restore : focus.dataset.focusMode);
+        if (label) label.textContent = active ? restore : focus.dataset.focusLabel;
+      }
+      setFocusMode(focus.getAttribute('aria-pressed') === 'true');
+      focus.hidden = false;
+      focus.addEventListener('click', function () {
+        const active = focus.getAttribute('aria-pressed') !== 'true';
+        // Keep the visible passage in place as the reading column reflows.
+        const box = article.getBoundingClientRect();
+        const passage = box.top < 0 && Array.from(article.querySelectorAll('h2,h3,p,pre,li,table'))
+          .find(node => node.getBoundingClientRect().bottom > 96);
+        const top = passage ? passage.getBoundingClientRect().top : null;
+        setFocusMode(active);
+        if (top !== null) requestAnimationFrame(() => {
+          if (passage.isConnected) window.scrollBy({top: passage.getBoundingClientRect().top - top, behavior: 'instant'});
+        });
+        try {
+          if (active) sessionStorage.setItem('fura-reader-focus', '1');
+          else sessionStorage.removeItem('fura-reader-focus');
+        } catch {}
+      });
+    }
     if (!guide.closest('[data-reference-layout]')) {
       const examples = article.querySelectorAll('.code-block-wrapper pre code');
       const byline = reader.querySelector('.docs-byline');

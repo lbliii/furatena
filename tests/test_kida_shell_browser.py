@@ -1375,6 +1375,64 @@ async def test_section_card_and_mobile_journey_labels() -> None:
 
 
 @pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_reader_keeps_branch_and_passage_across_history_and_focus() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 1366, "height": 770}, reduced_motion="reduce"
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            rail = page.locator("#docs-sidebar .chirp-theme-docs-nav")
+            branch = rail.get_by_role("button", name="Toggle About section")
+            guide = page.locator("[data-reader-guide]")
+            focus = page.locator("[data-reader-focus]")
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(branch).to_have_attribute("aria-expanded", "false")
+            await branch.click()
+            await page.evaluate("document.fonts.ready")
+            await page.evaluate("scrollTo({top:560,behavior:'instant'})")
+            await rail.get_by_role("link", name="Installation", exact=True).click()
+            await expect(page).to_have_url(ORIGIN + "/docs/get-started/installation/")
+            await expect(branch).to_have_attribute("aria-expanded", "true")
+            await expect(rail.locator("a[aria-current=page]")).to_have_text("Installation")
+            await page.go_back()
+            await expect(page.locator("#start-the-server")).to_be_visible()
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(branch).to_have_attribute("aria-expanded", "true")
+            await page.wait_for_function("() => Math.abs(scrollY - 560) < 2")
+            # Keyboard commands can change reading mode well below the title.
+            await focus.evaluate("button => button.click()")
+            await expect(focus).to_have_accessible_name("Show navigation")
+            await expect(rail).to_be_hidden()
+            await page.reload()
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(focus).to_have_attribute("aria-pressed", "true")
+            await expect(focus).to_have_accessible_name("Show navigation")
+            await expect(page.locator("#start-the-server")).to_be_in_viewport()
+            await focus.click()
+            await expect(focus).to_have_accessible_name("Focus mode")
+            await expect(branch).to_have_attribute("aria-expanded", "true")
+            await branch.click()
+            await page.reload()
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(branch).to_have_attribute("aria-expanded", "false")
+            await expect(focus).to_have_attribute("aria-pressed", "false")
+            assert "get-started" not in await page.evaluate("sessionStorage.getItem('fura-rail')")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_full
 async def test_docs_tablet_navigation_leaves_room_for_the_article() -> None:
     docs = DocsApp.from_paths(
