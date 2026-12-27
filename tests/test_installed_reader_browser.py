@@ -265,6 +265,11 @@ def test_docs_reader_survives_skin_changes(page: Page) -> None:
     for width in (390, 1024, 1280):
         page.set_viewport_size({"width": width, "height": 780})
         assert card.is_visible()
+        page.wait_for_function(
+            """() => [...document.querySelectorAll(".nav-search-trigger")]
+                .filter(button => button.getClientRects().length).length === 1""",
+            timeout=3000,
+        )
         assert not page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary").is_visible()
         assert page.locator("#docs-sidebar .chirp-theme-docs-nav").is_visible()
         assert page.locator("[data-reader-bar] a[href='/']").first.is_visible()
@@ -289,11 +294,15 @@ def test_docs_reader_survives_skin_changes(page: Page) -> None:
 def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
     hint = page.locator("[data-reader-tooltip]")
     guide = page.locator("[data-reader-guide]")
-    guide.locator("[data-reader-focus]").wait_for(state="visible", timeout=5000)
-    tools = guide.locator("[data-reader-tools] :is(a,button):visible")
+    page.locator("[data-reader-focus]").wait_for(state="visible", timeout=5000)
+    tools = page.locator("[data-reader-tools] :is(a,button):visible, [data-reader-focus]:visible")
     for width, height in ((1440, 900), (1280, 430), (1024, 780), (640, 844)):
         page.set_viewport_size({"width": width, "height": height})
-        assert tools.count() == 6
+        page.wait_for_function(
+            "compact => document.querySelector('[data-reader-guide]').hasAttribute('data-compact') === compact",
+            arg=width < 1280,
+        )
+        assert tools.count() == (1 if width < 1280 else 5)
         for tool in tools.all():
             tool.scroll_into_view_if_needed()
             metrics = "g => [g.clientWidth,g.scrollWidth,g.clientHeight,g.scrollHeight]"
@@ -309,7 +318,7 @@ def test_all_tool_labels_stay_outside_the_scrolling_outline(page: Page) -> None:
             page.keyboard.press("Escape")
             assert not hint.count()
             page.mouse.move(0, 0)
-    focus = guide.locator("[data-reader-focus]")
+    focus = page.locator("[data-reader-focus]")
     focus.click()
     page.mouse.move(0, 0)
     focus.hover()
@@ -338,6 +347,7 @@ def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) ->
     page.wait_for_selector(".code-copy-button.copy-failed")
     assert button.evaluate("el => el === document.activeElement")
     assert button.inner_text() == "Retry"
+    assert button.get_attribute("title") == "Retry copying code"
     assert "Copy failed" in block.get_by_role("status").inner_text()
     assert block.evaluate(geometry) == initial
     page.evaluate("navigator.clipboard.writeText = async text => { window.copied = text }")
@@ -345,11 +355,13 @@ def test_copy_reports_denial_and_recovery_without_moving_the_code(page: Page) ->
     page.wait_for_selector(".code-copy-button.copied")
     assert button.evaluate("el => el === document.activeElement")
     assert button.inner_text() == "Copied"
+    assert button.get_attribute("title") == "Code copied!"
     assert block.get_by_role("status").inner_text() == "Code copied"
     assert block.evaluate(geometry) == initial
     assert page.evaluate("window.copied") == block.locator("pre code").text_content()
     page.wait_for_function("() => !document.querySelector('.code-copy-button.copied')")
     assert button.inner_text() == "Copy"
+    assert button.get_attribute("title") == "Copy code"
     assert block.evaluate(geometry) == initial
 
 
@@ -377,7 +389,11 @@ def test_starter_journey_uses_local_navigation_and_downloads(page: Page, width: 
         page.wait_for_function(
             "document.querySelector('#docs-sidebar').contains(document.activeElement)"
         )
-    page.locator('#docs-sidebar .docs-sibling-sections a[href="/docs/reference/"]').click()
+    assert not page.locator(
+        '#docs-sidebar .chirp-theme-docs-nav a[href="/docs/reference/"]'
+    ).count()
+    page.locator("#docs-sidebar .docs-section-card button").click()
+    page.locator('#reader-sections > a[href="/docs/reference/"]').click()
     page.locator('h1:text-is("Reference")').wait_for()
     assert not any("/_nav/" in url for url in requests)
     assert page.locator("#docs-sidebar .docs-section-card").count() == 1
@@ -387,6 +403,10 @@ def test_starter_journey_uses_local_navigation_and_downloads(page: Page, width: 
             configurable: true, value: {writeText: async text => window.writes.push(text)}
         });
     }""")
+    copy = page.get_by_role("button", name="Copy URL")
+    copy.click()
+    page.wait_for_function("window.writes.length === 1")
+    assert copy.get_attribute("data-copy-state") == "copied"
     page.get_by_role("button", name="Open page actions").click()
     menu = page.get_by_role("dialog", name="Page actions")
     url = "https://manual.test/docs/reference/"
@@ -396,7 +416,7 @@ def test_starter_journey_uses_local_navigation_and_downloads(page: Page, width: 
     )
     share = menu.get_by_role("link", name="ChatGPT").evaluate("el => el.href")
     assert url + "index.txt" in unquote(share)
-    menu.get_by_role("button", name="Copy URL").click()
+    assert not menu.get_by_role("button", name="Copy URL").count()
     menu.get_by_role("button", name="Copy LLM text").click()
     page.wait_for_function("window.writes.length >= 2")
     copied_url, copied_text = page.evaluate("window.writes")
@@ -452,13 +472,19 @@ def test_large_static_search_keeps_all_matches_reachable_by_keyboard(page: Page)
 
 def test_phone_tools_keep_labeled_actions_with_keyboard_recovery(page: Page) -> None:
     page.set_viewport_size({"width": 320, "height": 780})
-    more = page.get_by_role("button", name="Tools", exact=True)
-    more.wait_for(timeout=4000)
-    assert page.get_by_text("Sections", exact=True).first.is_visible()
+    more = page.get_by_role("button", name="Open page actions", exact=True)
+    page.locator("[data-reader-guide][data-compact]").wait_for(state="attached", timeout=4000)
+    assert not page.locator("[data-reader-toggle]").is_visible()
+    assert not page.locator(".docs-tools").is_visible()
+    assert not page.locator("[data-reader-studio]").count()
+    assert not page.locator("[data-fura-author-open-workflow-link]").count()
+    assert page.locator("[data-action='copy-url']").is_visible()
     formats = page.get_by_role("button", name="Page formats")
     assert not formats.is_visible()
     more.press("Enter")
     assert formats.is_visible()
+    assert page.get_by_role("link", name="Your spaces").is_visible()
+    assert not page.get_by_role("button", name="All sections").count()
     assert not page.locator("[data-reader-tooltip]").count()
     for name in ("Page formats", "Backlinks", "Agent view"):
         button = page.get_by_role("button", name=name, exact=True)
@@ -466,8 +492,9 @@ def test_phone_tools_keep_labeled_actions_with_keyboard_recovery(page: Page) -> 
         button.click()
         assert page.locator("[data-reader-sheet]:popover-open").count() == 1
         page.keyboard.press("Escape")
+        assert button.evaluate("el => el === document.activeElement")
     page.keyboard.press("Escape")
-    assert not formats.is_visible()
+    formats.wait_for(state="hidden", timeout=2000)
     assert more.evaluate("el => el === document.activeElement")
     page.get_by_role("button", name="Focus mode").click()
     assert not more.is_visible()

@@ -314,7 +314,7 @@ def _navigation_fingerprint(routes: list[str], pages: dict[str, DocNode]) -> str
     entries = [
         (
             url,
-            node.title,
+            (node.title, node.nav_title),
             node.weight,
             node.section,
             node.section_root,

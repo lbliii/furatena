@@ -485,21 +485,22 @@ def test_reader_palette_and_sibling_navigation(
     assert overview.inner_text().strip() == "Overview"
     sibling = '#reader-sections a[href="/manual/docs/stack/"]'
     assert not page.locator(sibling).is_visible()
-    sections = page.get_by_role("button", name="All sections", exact=True)
-    assert sections.locator("span").is_hidden()
-    assert sections.get_attribute("title") is None
+    assert not page.get_by_role("button", name="All sections", exact=True).count()
+    focus = page.get_by_role("button", name="Focus mode", exact=True)
+    assert focus.locator("span").is_hidden()
+    assert focus.get_attribute("title") is None
     hint = page.locator("[data-reader-tooltip]")
     assert not hint.count()
-    sections.hover()
-    assert hint.inner_text() == "All sections"
+    focus.hover()
+    assert hint.inner_text() == "Focus mode"
     page.keyboard.press("Escape")
     assert not hint.count()
     page.mouse.move(0, 0)
-    sections.focus()
+    focus.focus()
     page.keyboard.press("Tab")
     page.keyboard.press("Shift+Tab")
-    assert hint.inner_text() == "All sections"
-    page.keyboard.press("Enter")
+    assert hint.inner_text() == "Focus mode"
+    card.press("Enter")
     assert page.locator("#reader-sections").is_visible()
     assert not hint.count()
     page.keyboard.press("Escape")
@@ -531,6 +532,10 @@ def test_compact_static_sidebar_works_without_javascript(browser: Browser, manua
         card = sidebar.get_by_role("button", name="Switch section, Guides", exact=True)
         expect(card).to_have_count(1)
         expect(card).to_be_visible()
+        expect(tree.locator('.chirp-theme-docs-nav a[href="/manual/docs/stack/"]')).to_have_count(0)
+        card.click()
+        expect(tab.locator('#reader-sections a[href="/manual/docs/stack/"]')).to_be_visible()
+        tab.keyboard.press("Escape")
         tree.get_by_role("link", name="Second guide", exact=True).click()
         expect(tab).to_have_url(f"{_ORIGIN}/manual/docs/guides/two/")
         expect(tree.get_by_role("link", name="Second guide", exact=True)).to_have_attribute(
@@ -1342,7 +1347,8 @@ def test_section_shortcuts_and_fallback_keep_export_prefix(page: Page) -> None:
     shortcut.press("Enter")
     expect(page).to_have_url(_ORIGIN + "/manual/docs/reference/")
     expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
-    page.get_by_role("button", name="All sections", exact=True).click()
+    page.locator(".docs-sidebar-toggle").click()
+    page.locator('#docs-sidebar button[popovertarget="reader-sections"]').click()
     field = page.locator("#reader-sections input")
     field.fill("zircon & silver")
     expect(page.locator("#reader-sections a:visible")).to_have_attribute(
@@ -1383,6 +1389,25 @@ def test_expand_code_and_filter_quick_search_with_keyboard(page: Page) -> None:
     assert page.locator("#search-option-0").count() == 1
     search.clear()
     expect(filters).to_be_hidden()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+def test_quick_search_opens_first_static_match_and_short_outline(page: Page) -> None:
+    _visit(page, "docs/get-started/")
+    page.keyboard.press("Control+k")
+    search = page.locator("#search-modal-input")
+    search.fill("First guide")
+    # A fast reader presses Enter before the first index lookup returns.
+    search.press("Enter")
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/guides/one/")
+    _visit(page, "docs/tutorials/")
+    page.keyboard.press("/")
+    search.fill("# setup")
+    expect(page.locator("#search-modal [role=option]")).to_have_text("Setup")
+    search.press("Enter")
+    expect(page).to_have_url(_ORIGIN + "/manual/docs/tutorials/#setup")
 
 
 @pytest.mark.browser
@@ -1896,6 +1921,7 @@ def test_large_catalog_navigation(browser: Browser, tmp_path: Path) -> None:
         _visit(tab, "docs/guides/item27/")
         sidebar = tab.get_by_placeholder("Filter this section")
         expect(sidebar).to_be_visible()
+        expect(tab.locator(".nav-search-trigger:visible")).to_have_count(1)
         expect(
             tab.locator('#docs-sidebar .chirp-theme-docs-nav a[aria-current="page"]')
         ).to_be_visible()

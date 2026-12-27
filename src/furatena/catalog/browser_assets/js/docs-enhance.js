@@ -203,6 +203,8 @@
       const header = block.querySelector('.code-header-inline');
       const code = block.querySelector('pre code');
       if (!header || !code || block.closest('.fura-request') || header.querySelector('[data-expand-code]')?.onclick) return;
+      const copy = header.querySelector('[data-fura-copy-code]');
+      if (copy && !copy.title) copy.title = 'Copy code';
       // Overlay toolbars reserve only the copy button's width in the code gutter.
       if (getComputedStyle(header).position !== 'absolute') codeViewer(block, code, header);
     });
@@ -223,10 +225,12 @@
     button.classList.toggle('copy-failed', !success);
     button.innerHTML = success ? COPIED_ICON : COPY_ICON;
     if (!success) button.querySelector('span').textContent = 'Retry';
-    button.setAttribute('aria-label', success ? 'Code copied!' : 'Retry copying code');
+    button.title = success ? 'Code copied!' : 'Retry copying code';
+    button.setAttribute('aria-label', button.title);
     status.textContent = success ? 'Code copied' : 'Copy failed. Retry or select the code manually.';
     resetCopy.set(button, window.setTimeout(function () {
       button.classList.remove('copied', 'copy-failed');
+      button.title = 'Copy code';
       button.setAttribute('aria-label', 'Copy');
       button.innerHTML = COPY_ICON;
       status.textContent = '';
@@ -3616,7 +3620,7 @@
   window.addEventListener('resize', hideReaderHint);
 
   function readerHints(guide) {
-    guide.querySelectorAll('[data-reader-tools] [aria-label]').forEach(function (tool) {
+    guide.querySelectorAll('[data-reader-tools] [aria-label], [data-reader-focus]').forEach(function (tool) {
       if (!tool.hasAttribute('aria-label')) return;
       tool.removeAttribute('title');
       function show(event) {
@@ -3669,6 +3673,12 @@
       link.textContent = (item.querySelector('.chirp-theme-doc-toc__label') || item).textContent.trim();
       nav.append(link);
     });
+    outline.addEventListener('toggle', () => {
+      const current = nav.querySelector('[aria-current]');
+      if (outline.open && current) {
+        nav.scrollTop = Math.max(0, current.offsetTop - nav.clientHeight / 2);
+      }
+    });
     nav.addEventListener('click', function () { outline.open = false; });
     outline.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') {
@@ -3687,6 +3697,41 @@
 
   var readyGuides = new WeakSet();
   var readyTools = new WeakSet();
+
+  // The guide holds native popovers. Keep them in place, moving only their
+  // invokers so live, exported and restored pages always have a single set.
+  const compactTools = window.matchMedia('(width < 80rem)');
+  function arrangePageTools() {
+    const layout = document.querySelector('.chirp-theme-docs-layout:not([data-reference-layout])');
+    const guide = layout?.querySelector('.docs-guide[data-reader-guide]');
+    const actions = layout?.querySelector('.fura-hero__actions [data-chirp-page-actions]');
+    const menu = actions?.querySelector('[data-fura-part="page-actions-menu"]');
+    if (!guide || !menu || !menu.showPopover) return;
+    const bar = guide.querySelector('[data-reader-tools]:not([data-reader-explore])');
+    const explore = layout.querySelector('[data-reader-explore]');
+    const focus = layout.querySelector('[data-reader-focus]');
+    const copy = actions.querySelector('[data-action="copy-url"]');
+    const sections = layout.querySelector('[data-reader-tools] [popovertarget="reader-sections"]');
+    const spaces = layout.querySelector('[data-reader-tools] .docs-spaces');
+    if (!bar || !explore || !focus || !copy || !sections || !spaces) return;
+    if (menu.contains(copy)) actions.prepend(copy);
+    const compact = compactTools.matches;
+    if (guide.hasAttribute('data-compact') === compact) return;
+    if (menu.matches(':popover-open')) menu.hidePopover();
+    guide.toggleAttribute('data-compact', compact);
+    if (compact) {
+      actions.prepend(focus);
+      menu.prepend(explore);
+      // Some small catalogs have no section switcher in the drawer.
+      if (!layout.querySelector('#docs-sidebar [popovertarget="reader-sections"]')) explore.append(sections);
+      explore.append(spaces);
+    } else {
+      bar.prepend(sections, spaces);
+      bar.append(focus);
+      guide.querySelector('#reader-formats').before(explore);
+    }
+  }
+  compactTools.addEventListener('change', arrangePageTools);
 
   function readerTools(guide) {
     var toggle = guide.querySelector('[data-reader-toggle]');
@@ -3725,8 +3770,11 @@
     var words = article.textContent.trim().split(/\s+/).length;
     var time = document.querySelector('[data-reader-time]');
     if (time) time.textContent = (time.dataset.readerTimeLabel || '{count} min read').replace('{count}', String(Math.ceil(words / 220)));
-    var focus = guide.querySelector('[data-reader-focus]');
-    readerHints(guide);
+    // History snapshots may already have the compact controls in the hero.
+    var reader = guide.closest('.chirp-theme-docs-layout') || guide;
+    var focus = reader.querySelector('[data-reader-focus]');
+    readerHints(reader);
+    arrangePageTools();
     var focusLabel = focus?.querySelector('span')?.textContent;
     var focusMode = focus?.getAttribute('aria-label');
     var restore = focus?.dataset.restoreLabel || 'Show navigation';
@@ -3746,6 +3794,7 @@
         browse.type = 'button';
         browse.dataset.examples = '';
         browse.textContent = examples.length + ' examples';
+        browse.title = 'Browse code examples';
         browse.addEventListener('click', () => examples[0].closest('.code-block-wrapper')
           .querySelector('[data-expand-code]')?.click());
         byline.append(browse);

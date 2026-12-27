@@ -17,6 +17,16 @@ This file records Furatena's visual, navigation, and interaction standards for h
 - **Backlinks ("Linked from"):** Same-locale only; show top 5 by relatedness plus "+N more" (inline `<details>` expansion up to 50, lazy-loaded full list above 50).
 - **Landing page default state:** On `/docs/`, top-level nav groups start collapsed consistently on desktop.
 
+## Public reader controls
+
+Use the article title and introduction as the main landmark. Keep the current branch in the rail. Put other sections in the section switcher so their links appear only once. Keep section artwork away from the navigation tree.
+
+- Use the same short `nav_title` on live, frozen and exported navigation. Keep the full document title on the page. Wrap longer labels when no short title is available.
+- Use `--reader-target` for compact controls and single-line rows. The default is 28 px for a fine pointer and 40 px for touch. Allow rows to grow with text. Use `--reader-radius` for the active row and control states.
+- In the Furatena docs header, keep Search available when the rail is hidden. With the rail open on desktop, use its search entry. Keep the keyboard shortcut available in either layout.
+- Keep short, recognizable actions near their content. Use accessible names and hover hints on icon buttons. Keep navigation destinations readable as text and preserve visible keyboard focus.
+- Measure the starting position of the introduction, visible destinations, horizontal overflow and task completion on Quickstart. Check desktop, phone, zoom, keyboard and no-script navigation. Test switching pages in a long rail, pressing Enter immediately after typing a search, and opening and closing the outline.
+
 ## Interaction and accessibility
 
 - **Works without JS where feasible:** Progressive enhancement for small-section sidebars, skip links, and semantic landmarks.

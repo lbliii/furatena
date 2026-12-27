@@ -87,6 +87,46 @@
     }
   }
 
+  // Remember one scroll offset per tab. The scrolling element is the
+  // catalog on desktop, its secondary column in the drawer, or the tree
+  // itself in a custom theme. Never scroll the article to reveal a link.
+  function railScroller(tree) {
+    for (let node = tree; node && node.id !== 'docs-sidebar'; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+    }
+    return null;
+  }
+
+  function keepPlace(tree) {
+    const key = tree.closest('#docs-sidebar')?.dataset.furaNavSrc ||
+      tree.querySelector('a[href]')?.getAttribute('href');
+    if (!key) return;
+    // Capture before the drawer closes, including keyboard activation.
+    tree.addEventListener('click', event => {
+      if (!event.target.closest('a[href]') || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const top = railScroller(tree)?.scrollTop || 0;
+      try { sessionStorage.setItem('fura-rail', JSON.stringify([key, top])); } catch {}
+    }, true);
+    const active = tree.querySelector('a[aria-current=page]');
+    if (!active) return;
+    // A closed drawer has no geometry. Wait for the first visible layout.
+    const observer = new ResizeObserver(() => {
+      if (!active.getClientRects().length) return;
+      observer.disconnect();
+      const scroller = railScroller(tree);
+      if (!scroller) return;
+      try {
+        const [section, top] = JSON.parse(sessionStorage.getItem('fura-rail') || '[]');
+        if (section === key && Number.isFinite(top)) scroller.scrollTop = top;
+      } catch {}
+      const offset = active.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      if (offset < 0 || offset + active.offsetHeight > scroller.clientHeight) {
+        scroller.scrollTop += offset - scroller.clientHeight / 3;
+      }
+    });
+    observer.observe(tree);
+  }
+
   // Search only the links shipped in this authorized section. Preserve the
   // disclosure tree so clearing the filter restores the original reading state.
   var preparedTrees = new WeakSet();
@@ -99,24 +139,20 @@
       tree.hidden = false;
       tree.removeAttribute('data-filtered');
     }
-    // A collection that links to several section roots has no current
-    // branch. Show its children instead of the first section's fallback.
+    // A cross-section collection has no current branch. The article and
+    // section switcher already link to its children. Skip the fallback tree.
     const page = root.closest('.chirp-theme-docs-layout');
-    const children = page?.querySelectorAll('.docs-section-children a[href]') || [];
-    const sections = new Map(Array.from(page?.querySelectorAll('#reader-sections > a[href]') || [],
-      item => [item.href, item]));
-    const roots = Array.from(children).filter(child => sections.has(child.href));
-    if (roots.length > 1 && !tree.querySelector('[aria-current=page]')) {
-      const directory = document.createElement('div');
-      directory.className = 'docs-sibling-sections';
-      for (const child of roots) {
-        const link = sections.get(child.href).cloneNode(true);
-        link.hidden = false;
-        directory.append(link);
+    if (!tree.querySelector('[aria-current=page]') && root.querySelector('.docs-section-card button')) {
+      const children = page?.querySelectorAll('.docs-section-children a[href]') || [];
+      if (children.length > 1) {
+        const sections = new Set(Array.from(page.querySelectorAll('#reader-sections > a[href]'), item => item.href));
+        if (Array.from(children).filter(child => sections.has(child.href)).length > 1) {
+          tree.remove();
+          return;
+        }
       }
-      tree.replaceChildren(directory);
-      return;
     }
+    keepPlace(tree);
     const links = Array.from(tree.querySelectorAll('a[href]'));
     // The symbol index already has a finder. Open the single package
     // root so the rail displays its namespaces rather than a second input.
@@ -135,12 +171,6 @@
       const count = header.nextElementSibling?.querySelectorAll('a[href]').length;
       if (count) header.dataset.pages = count;
     }
-    const active = tree.querySelector('a[aria-current=page]');
-    if (active) requestAnimationFrame(() => {
-      if (!active.isConnected || !tree.clientHeight || tree.scrollTop) return;
-      const offset = active.getBoundingClientRect().top - tree.getBoundingClientRect().top;
-      if (offset + active.offsetHeight > tree.clientHeight) tree.scrollTop = offset - tree.clientHeight / 3;
-    });
     const field = document.createElement('input');
     field.type = 'search';
     field.dataset.treeFilter = '';
@@ -234,7 +264,25 @@
     results.addEventListener('keydown', navigate);
   }
 
+  // A theme can hide the whole rail or just its search field. Follow the
+  // rendered control, including when a deferred sidebar replaces its shell.
+  let searchObserver;
+  function syncSearchEntry() {
+    const header = document.querySelector('.docs-bar');
+    const search = document.querySelector('#docs-sidebar .docs-field-guide .nav-search-trigger');
+    header?.toggleAttribute('data-rail-search', !!search?.getClientRects().length);
+  }
+
   function enhanceCatalogRoot(root) {
+    if (root.closest('#docs-sidebar')) {
+      const search = root.querySelector('.docs-field-guide .nav-search-trigger');
+      searchObserver?.disconnect();
+      if (search) {
+        searchObserver ??= new ResizeObserver(syncSearchEntry);
+        searchObserver.observe(search);
+      }
+      syncSearchEntry();
+    }
     labelSidebarLandmark(root);
     initToggles(root);
     openActiveTrail(root);

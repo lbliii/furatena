@@ -212,7 +212,10 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 await expect(page.locator("html")).to_have_attribute("data-theme", "light")
                 rail = page.locator("#docs-sidebar .fura-filter-rail").first
                 assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
-                await page.locator(".docs-search").click()
+                # The desktop rail is the only search entry while it is visible.
+                trigger = page.locator(".nav-search-trigger:visible")
+                await expect(trigger).to_have_count(1)
+                await trigger.click()
                 await expect(page.locator("#search-modal")).to_be_visible()
                 # Move focus before the browser delivers its queued dialog close event.
                 await page.evaluate("""() => {
@@ -849,7 +852,7 @@ async def test_docs_breadcrumbs_and_search_entry() -> None:
                         getComputedStyle(el).textShadow === 'none')""")
                 # Read layout on the opening frame. Waiting for the dialog to settle
                 # would miss an animation that translates the panel to the left.
-                centers = await page.locator(".docs-search").evaluate("""async trigger => {
+                centers = await page.locator(".nav-search-trigger:visible").evaluate("""async trigger => {
                     trigger.click();
                     const panel = document.querySelector('#search-modal .search-modal__container');
                     const center = () => {
@@ -947,13 +950,20 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
             quick = page.get_by_role("switch", name="Dark mode")
             await expect(quick).to_be_checked()
             panel = page.locator("#reader-sections")
-            trigger = page.get_by_role("button", name="All sections", exact=True)
+            trigger = page.locator('#docs-sidebar button[popovertarget="reader-sections"]')
+            drawer = page.get_by_role("button", name="Toggle navigation sidebar")
             field = panel.get_by_role("searchbox")
 
             async def check_sections(background: str) -> None:
                 await expect(page.locator("#page-root")).to_have_attribute(
                     "data-fura-surface", "catalog"
                 )
+                await expect(page.locator("[data-reader-guide]")).to_have_attribute(
+                    "data-ready", "true"
+                )
+                await drawer.tap()
+                await expect(page.locator(".nav-search-trigger:visible")).to_have_count(1)
+                await expect(trigger).to_be_visible()
                 await trigger.tap()
                 await expect(panel).to_be_visible()
                 await expect(panel).to_have_css("background-color", background)
@@ -963,6 +973,8 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
                 await expect(panel.get_by_text("Operate", exact=True)).to_be_hidden()
                 await panel.get_by_role("button", name="Close").tap()
                 await expect(panel).to_be_hidden()
+                await page.keyboard.press("Escape")
+                await expect(trigger).to_be_hidden()
 
             await check_sections("rgb(12, 36, 36)")
             # Click the incoming header before deferred enhancements can update its ARIA state.
@@ -1089,10 +1101,12 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
                     elif await page.locator(".story-hero").count():
                         await _assert_full_width_hero(page, ".story-hero")
                     if path == "/docs/operations/check-and-lint/":
-                        hero = page.locator(".docs-field-guide > div")
-                        layers = await hero.evaluate("el => getComputedStyle(el).backgroundImage")
-                        scene = "night" if theme == "dark" else "day"
-                        assert f"engraved-{scene}.svg" in layers
+                        switcher = page.locator(".docs-field-guide > .docs-section-card")
+                        await expect(switcher).to_have_css("background-image", "none")
+                        if width == 1440:
+                            assert await switcher.evaluate(
+                                "el => 24 <= el.offsetHeight && el.offsetHeight <= 34"
+                            )
                     assert await page.evaluate("""() => {
                         const root = document.querySelector('.fura-root');
                         return Boolean(getComputedStyle(root).getPropertyValue('--paper'))
@@ -1206,6 +1220,34 @@ async def test_section_card_and_mobile_journey_labels() -> None:
                 assert await page.evaluate("document.documentElement.scrollWidth") <= width
 
             card = page.locator(".docs-section-card button")
+            await page.set_viewport_size({"width": 1280, "height": 720})
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await page.evaluate("document.fonts.ready")
+            await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
+            rail = page.locator("#docs-sidebar .chirp-theme-docs-nav")
+            active = rail.locator("a[aria-current=page]")
+            await expect(active).to_have_text("Quickstart")
+            await expect(rail.get_by_role("link", name="Choose a stack")).to_be_in_viewport(ratio=1)
+            await expect(rail.get_by_role("link", name="Publish", exact=True)).to_have_count(0)
+            await card.click()
+            await expect(
+                page.locator("#reader-sections").get_by_role("link", name="Publish", exact=True)
+            ).to_be_visible()
+            await page.keyboard.press("Escape")
+            assert await card.evaluate("el => 24 <= el.offsetHeight && el.offsetHeight <= 32")
+            assert await active.evaluate("el => 24 <= el.offsetHeight && el.offsetHeight <= 32")
+            # On a short screen the catalog scrolls independently of the article.
+            await page.set_viewport_size({"width": 1280, "height": 300})
+            catalog = page.locator("#docs-sidebar .chirp-theme-doc-catalog")
+            await catalog.evaluate("el => el.scrollTop = 96")
+            await rail.get_by_role("link", name="Installation", exact=True).click()
+            await expect(active).to_have_text("Installation")
+            await expect(active).to_be_in_viewport(ratio=1)
+            await page.wait_for_function(
+                """() => Math.abs(document.querySelector(
+                    '#docs-sidebar .chirp-theme-doc-catalog').scrollTop - 96) < 2""",
+                timeout=4000,
+            )
             sheet = page.locator("#reader-sections")
             drawer = page.get_by_role("button", name="Toggle navigation sidebar")
             for width in (1024, 400):
@@ -1213,6 +1255,7 @@ async def test_section_card_and_mobile_journey_labels() -> None:
                 await page.goto(ORIGIN + "/docs/get-started/")
                 if width == 400:
                     await drawer.click()
+                    assert await card.evaluate("el => el.offsetHeight >= 40")
                 await expect(card).to_have_accessible_name("Switch section, Adopt")
                 await expect(
                     page.locator("#docs-sidebar .chirp-theme-doc-catalog__primary")
@@ -1330,7 +1373,8 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
                     )
             current = page.locator('#docs-sidebar .chirp-theme-docs-nav [aria-current="page"]')
             await expect(current).to_have_text("Glossary")
-            await page.get_by_role("button", name="All sections").click()
+            await expect(page.get_by_role("button", name="All sections")).to_have_count(0)
+            await page.locator('#docs-sidebar button[popovertarget="reader-sections"]').click()
             await page.get_by_role("searchbox", name="Filter sections and current tree").fill(
                 "Catalog graph"
             )
@@ -1341,10 +1385,10 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
             await expect(page.locator("#toc-panel")).to_be_hidden()
             await page.get_by_role("button", name="Show navigation").click()
             await expect(current).to_be_visible()
-            sections = page.get_by_role("button", name="All sections")
-            muted = await sections.evaluate("el => getComputedStyle(el).color")
-            await sections.hover()
-            accent = await sections.evaluate("""async el => {
+            spaces = page.get_by_role("link", name="Your spaces", exact=True)
+            muted = await spaces.evaluate("el => getComputedStyle(el).color")
+            await spaces.hover()
+            accent = await spaces.evaluate("""async el => {
                 await Promise.all(el.getAnimations().map(animation => animation.finished));
                 return getComputedStyle(el).color;
             }""")
@@ -1435,6 +1479,102 @@ async def test_docs_code_copy_without_skin(static: bool) -> None:
             await controls.first.click()
             await expect(controls.first).to_have_accessible_name("Code copied!")
             assert await page.evaluate("window.copied") == "fura check && echo ok"
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_quick_search_keeps_focus_and_only_opens_the_latest_query() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            trigger = page.locator(".docs-search:visible")
+            await trigger.tap()
+            dialog = page.locator("#search-modal")
+            field = dialog.get_by_role("combobox")
+            await expect(field).to_be_focused()
+            top = await field.evaluate("el => el.getBoundingClientRect().top")
+            await field.fill("guide")
+            options = dialog.get_by_role("option")
+            await expect(options.nth(1)).to_be_visible()
+            await expect(options.first.locator(".search-modal__result-badge")).to_be_visible()
+            assert await field.evaluate("el => el.getBoundingClientRect().top") == top
+            await field.press("ArrowDown")
+            await expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+            await field.press("ArrowUp")
+            await expect(options.first).to_have_attribute("aria-selected", "true")
+            await field.press("Escape")
+            await expect(trigger).to_be_focused()
+
+            await page.evaluate("""() => {
+                const editor = document.createElement("div");
+                editor.id = "writing";
+                editor.contentEditable = "plaintext-only";
+                document.body.prepend(editor);
+                editor.focus({preventScroll:true});
+            }""")
+            await page.keyboard.press("Control+k")
+            await page.keyboard.press("/")
+            await expect(page.locator("#writing")).to_have_text("/")
+            await expect(dialog).to_be_hidden()
+            await page.evaluate("""() => {
+                document.querySelector("#writing").remove();
+                window.scrollTo({top: 300, behavior: "instant"});
+            }""")
+            before = await page.evaluate("window.scrollY")
+            assert before > 0
+            await page.keyboard.press("/")
+            await field.fill("# serve modes")
+            await expect(options).to_have_count(1)
+            await field.press("Escape")
+            await expect(dialog).to_be_hidden()
+            assert await page.evaluate("window.scrollY") == before
+
+            # The old response has already arrived on the wire when the reader
+            # edits the query, so cancelling fetch alone cannot prevent this race.
+            await page.evaluate("""() => {
+                const fetch = window.fetch;
+                window.fetch = async (url, init) => {
+                    const response = await fetch(url, init);
+                    if (String(url).endsWith("/search/suggest?q=guide")) {
+                        const html = await response.text();
+                        await new Promise(resolve => {
+                            window.releaseOld = resolve;
+                            document.body.dataset.responseReady = "";
+                        });
+                        return new Response(html);
+                    }
+                    return response;
+                };
+            }""")
+            await page.keyboard.press("Control+k")
+            await field.fill("guide")
+            await field.press("Enter")
+            await expect(page.locator("body")).to_have_attribute("data-response-ready", "")
+            await field.fill("zzzzzunknown9812")
+            await expect(dialog.get_by_role("status")).to_contain_text("No matches")
+            await page.evaluate("window.releaseOld()")
+            await expect(options).to_have_count(0)
+            await expect(field).to_be_focused()
+            await field.fill("# serve modes")
+            await field.press("Enter")
+            await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/#serve-modes")
+            await expect(dialog).to_be_hidden()
+            await page.keyboard.press("Control+k")
+            await field.fill("Installation")
+            await field.press("Enter")
+            await expect(page).to_have_url(re.compile(r"/docs/get-started/installation/?(#.*)?$"))
         finally:
             await browser.close()
 
@@ -1531,6 +1671,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
             assert "/catalog.json" not in requests
             backlinks = page.get_by_role("button", name="Backlinks", exact=True)
+            await page.get_by_role("button", name="Open page actions").click()
             await backlinks.click()
             await page.locator("#reader-links [data-catalog-explorer]").click()
             explorer = page.get_by_role("dialog", name="Catalog explorer")
@@ -1551,7 +1692,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(explorer.locator("pre")).to_contain_text("fura serve")
             await expect(explorer.locator('a[href$="semantic.json"]')).to_be_visible()
             await page.keyboard.press("Escape")
-            await expect(backlinks).to_be_focused()
+            await expect(page.get_by_role("button", name="Open page actions")).to_be_focused()
             await page.goto(ORIGIN + "/portal/")
             await page.locator('[data-catalog-explorer="map"]').click()
             await expect(title).to_have_text("Catalog map")

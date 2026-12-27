@@ -139,7 +139,12 @@ async def _prepare(page: Page, name: str) -> None:
         await page.locator("#search-modal-input").fill("widgets")
         await page.locator("#search-modal .search-modal__result-link").first.wait_for()
     elif name == "sections":
-        await page.get_by_role("button", name="All sections", exact=True).click()
+        drawer = page.get_by_role("button", name="Toggle navigation sidebar")
+        if await drawer.is_visible():
+            await drawer.click()
+        await page.locator(
+            'button[popovertarget="reader-sections"]:visible:not([popovertargetaction])'
+        ).click()
         await page.locator("#reader-sections").wait_for()
     else:
         selector = {

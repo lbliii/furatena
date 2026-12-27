@@ -488,12 +488,6 @@
     }
     & > :is(p,ul,ol) code { border-radius: .3rem; }
   }
-  #page-root #docs-sidebar .docs-sibling-sections a:not([hidden]) {
-    min-height: 2.5rem;
-    color: var(--vanilla-muted);
-    border-radius: .5rem;
-    &:is(:hover,:focus-visible) { background: var(--selection); color: var(--ink); }
-  }
   #page-root #docs-sidebar .chirp-theme-docs-nav a[aria-current=page] {
     color: var(--accent);
     background: var(--selection);
