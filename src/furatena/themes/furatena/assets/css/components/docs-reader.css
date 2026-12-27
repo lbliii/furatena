@@ -1912,8 +1912,10 @@
         overflow-x: visible;
       }
       & [data-reader-guide]:has(#toc-panel [data-bookmark]) {
-        margin-inline-end: calc(-1 * var(--reader-target));
+        overflow: visible;
+        & #toc-panel .toc-scroll-container { width: calc(100% + var(--reader-target)); max-width: none; }
       }
+      & #toc-panel .toc-group-header { transition-property: color, background-color; }
       & #toc-panel:has([data-bookmark]) .toc-group-header {
         position: relative;
         padding-inline-end: var(--reader-target);

@@ -49,6 +49,7 @@ reviewed files in `changelog.d/`.
 
 ### Fixed
 
+- Desktop outlines stay aligned with the header when bookmarks appear, including on wide screens.
 - Scoped remote search results now include a publication fingerprint that HTTP and MCP clients can pass back to retrieve the cited edition or get a missing result if it has changed or become unavailable. ([#361](https://github.com/lbliii/furatena/issues/361))
 - Content checks now recognize links to generated Python packages and modules while still reporting nonexistent, private and excluded targets. ([#786](https://github.com/lbliii/furatena/issues/786))
 - Capped the "Linked from" list to five same-locale pages with a "+N more" disclosure (inline and grouped up to 50 pages, loaded on demand above that), showed the current page in breadcrumbs with a localized Home link, kept table identifiers from breaking mid-word, moved desktop top-nav links that do not fit into the Documentation menu instead of truncating or hiding them, shortened Python module labels in the sidebar without JavaScript, and translated the remaining reader labels. ([#867](https://github.com/lbliii/furatena/issues/867))
