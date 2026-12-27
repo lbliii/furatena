@@ -4,7 +4,8 @@ An anonymous reader browses a static Furatena export across desktop, mobile, lig
 
 ## Sub-features
 
-- `reader-matrix` renders all 16 page types (home, product, use-cases, enterprise, themes, 404, directives, operations, api-module, api-index, quickstart, docs-index, section-index, releases, search, large-section) across 5 modes (desktop-light, desktop-dark, mobile, desktop-nojs, mobile-nojs).
+- `reader-matrix` renders every page across the modes in `scripts/verify/visual_matrix.json` and exercises the responsive layouts on either side of each reader breakpoint.
+- Interaction screenshots include touch and keyboard navigation, search, page actions, copy feedback, expanded code, editing and API controls.
 - `reader-section-toggles` expands and collapses sidebar sections on `/docs/`.
 - `reader-sidebar-nav` navigates from Quickstart to Installation via the sidebar.
 - `reader-mobile-drawer` opens the mobile navigation drawer on narrow viewports.
@@ -23,7 +24,7 @@ Preconditions:
 - Clean git state or committed changes on the branch under test; `origin/main` fetched.
 - `uv sync --group dev` and Playwright Chromium installed.
 
-- **Run full matrix and interactions.** Run `PYTHON_GIL=0 make verify-visual BASE=origin/main HEAD=HEAD VERIFY_OUT=.verify-artifacts/visual-diff/run`. The harness builds both refs in temp worktrees, serves them on threaded HTTP servers, captures all 85 cells, pixel-diffs each pair, writes `REPORT.md` and `pairs/*.png`, and exits `0` on zero unexpected diffs and zero console errors.
+- **Run full matrix and interactions.** Run `PYTHON_GIL=0 make verify-visual BASE=origin/main HEAD=HEAD VERIFY_OUT=.verify-artifacts/visual-diff/run`. The harness builds both refs in temp worktrees, serves them on threaded HTTP servers, captures every configured case, pixel-diffs each pair, writes `REPORT.md` and `pairs/*.png`, and exits `0` on zero unexpected diffs and zero console errors.
 - **Run targeted subset while iterating.** Run `PYTHON_GIL=0 .venv/bin/python scripts/verify/visual_diff.py --base origin/main --head HEAD --filter api-module --output .verify-artifacts/visual-diff/api`. Only matching cells execute.
 - **Proof.** Inspect `.verify-artifacts/visual-diff/run/REPORT.md` and every PNG under `pairs/`. Confirm `Failed: 0` (or classify every diff as BLOCKER vs COSMETIC).
 

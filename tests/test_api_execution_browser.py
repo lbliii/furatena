@@ -242,13 +242,15 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                 )
                 await expect(tabs.locator(".code-language:visible")).to_have_count(0)
                 await expect(tabs.get_by_role("button", name="Run")).to_be_visible()
-                assert await tabs.evaluate("""group => {
+                geometry = await tabs.evaluate("""group => {
                     const list = group.querySelector('[role=tablist]');
                     const run = group.querySelector('[role=tabpanel]:not([hidden]) [data-try-code]');
                     const a = list.getBoundingClientRect(), b = run.getBoundingClientRect();
-                    return list.scrollWidth <= list.clientWidth && a.right <= b.left
-                        && a.top <= b.top && a.bottom >= b.bottom;
+                    return {required: list.scrollWidth, available: list.clientWidth,
+                        gap: b.left - a.right, above: b.top - a.top, below: a.bottom - b.bottom};
                 }""")
+                assert geometry["required"] <= geometry["available"], geometry
+                assert min(geometry[key] for key in ("gap", "above", "below")) >= 0, geometry
                 await tabs.locator("[data-inline-edit]:visible").tap()
                 inline = tabs.get_by_label("Edit inline example")
                 await inline.fill("x" * 65537)

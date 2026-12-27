@@ -177,10 +177,15 @@ def _reader(page: Page) -> None:
     guide = page.locator("[data-reader-guide]")
     expect(guide).to_have_attribute("data-ready", "true")
     focus = page.locator("[data-reader-focus]")
-    expect(focus).to_be_visible()
-    for state in ("true", "false"):
-        focus.press("Enter")
-        expect(focus).to_have_attribute("aria-pressed", state)
+    if page.evaluate("""() => matchMedia(document.querySelector('.vanilla-page')
+            ? '(min-width: 48rem)' : '(min-width: 64rem)').matches"""):
+        expect(focus).to_be_visible()
+        for state in ("true", "false"):
+            focus.press("Enter")
+            expect(focus).to_have_attribute("aria-pressed", state)
+    else:
+        expect(focus).to_be_hidden()
+        expect(focus).to_have_attribute("aria-pressed", "false")
     toggle = guide.locator("[data-reader-toggle]")
     more = page.locator('[data-fura-part="page-actions-trigger"]')
     for name in ("sections", "formats", "links", "agent"):

@@ -2531,6 +2531,19 @@ async def test_studio_section_and_recovery(
         await page.goto(base + "/docs/page/#setup")
         await expect(page.locator(".fura-edit-section")).to_have_count(3)
         link = page.locator("#setup .fura-edit-section")
+        await page.set_viewport_size({"width": 320, "height": 844})
+        assert await link.evaluate("""link => {
+            const heading = link.parentElement.getBoundingClientRect();
+            const icon = link.getBoundingClientRect();
+            return icon.width === 40 && icon.height === 40 &&
+                Math.abs(icon.right - heading.right) < 1 &&
+                Math.abs(icon.top + icon.height / 2 - heading.top - heading.height / 2) < 1;
+        }""")
+        await page.get_by_role("button", name="Open page actions").click()
+        menu = page.locator(".chirp-theme-page-actions__menu")
+        await expect(menu.get_by_role("link", name="Studio", exact=True)).to_have_count(1)
+        await page.keyboard.press("Escape")
+        await page.set_viewport_size({"width": 1280, "height": 720})
         target = await link.get_attribute("href")
         assert target
         await page.get_by_text("Choose a name.", exact=True).evaluate(

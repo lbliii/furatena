@@ -587,6 +587,14 @@ assertions scoped to full-width regions so reading columns can stay narrow.
 
 ### Reader visual regression
 
+Use `make verify-visual BASE=origin/main` for the official site. The interaction
+cases in `scripts/verify/visual_matrix.json` include touch and keyboard use,
+code copy and editing, search, navigation, API examples and layouts immediately
+around both reader breakpoints. A viewport with `"touch": true` uses a coarse
+pointer and taps for clicks. Follow an interaction with a `visible` step for
+the resulting state so an unopened overlay cannot pass as a matching image.
+Review changed pairs and any interaction errors in the generated report.
+
 Run `PYTHON_GIL=0 uv run pytest tests/test_reader_visuals_browser.py` with
 the locked Chromium installed. The smoke and full browser lanes render an
 offline Atlas export. Every built-in view kind has a baseline. Extra states

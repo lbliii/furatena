@@ -497,15 +497,19 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     letter-spacing: 0;
   }
   .code:has(button) {
-    padding-right: 48px;
+    padding-inline-end: calc(var(--reader-touch) + .75rem);
   }
   .code button {
     color: #add4c9;
     position: absolute;
     right: 6px;
     top: 6px;
-    width: 36px;
-    height: 36px;
+    width: var(--reader-touch);
+    height: var(--reader-touch);
+    display: grid; place-items: center; padding: 0;
+    border-radius: var(--reader-radius);
+    &:is(:hover,:focus-visible) { background: color-mix(in srgb, currentColor 12%, transparent); }
+    &:focus-visible { outline: 2px solid currentColor; }
   }
   .source {
     margin-top: 20px;

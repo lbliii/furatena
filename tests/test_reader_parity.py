@@ -628,6 +628,42 @@ def test_theme_audit_operates_reader_tools_by_keyboard(page: Page, width: int) -
     assert not formats.is_visible()
 
 
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+def test_focus_mode_pauses_in_drawer_layout(page: Page) -> None:
+    page.set_viewport_size({"width": 1024, "height": 844})
+    _visit(page, "docs/guides/ink/")
+    focus = page.locator("[data-reader-focus]")
+    more = page.get_by_role("button", name="Open page actions")
+    focus.click()
+    expect(more).to_be_hidden()
+    page.set_viewport_size({"width": 1023, "height": 844})
+    expect(focus).to_be_hidden()
+    expect(more).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.reload()
+    expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
+    expect(focus).to_be_hidden()
+    expect(focus).to_have_attribute("aria-pressed", "false")
+    expect(page.locator('[data-action="copy-url"]')).to_be_visible()
+    expect(more).to_be_visible()
+    page.locator(".docs-sidebar-toggle").click()
+    expect(page.locator("#docs-sidebar")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
+    page.locator("#search-modal-input").fill("> focus")
+    expect(page.locator("#search-modal [role=option]")).to_have_count(0)
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 1024, "height": 844})
+    expect(focus).to_be_visible()
+    expect(focus).to_have_accessible_name("Show navigation")
+    expect(more).to_be_hidden()
+    focus.click()
+    expect(page.locator("#docs-sidebar")).to_be_visible()
+    expect(more).to_be_visible()
+
+
 # One small real fence for every lexer in the pinned Rosettes distribution.
 # Plain text deliberately produces no spans.
 _FENCES = {
@@ -2053,6 +2089,65 @@ def test_deployed_and_candidate_titles_are_not_interchangeable(
     measure("0.8.6")
     with pytest.raises(AssertionError, match="expected 29px title, got 32px"):
         measure(None)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+@pytest.mark.parametrize(("width", "mode"), [(320, "light"), (390, "dark"), (1280, "light")])
+def test_code_viewer_follows_reader_controls(page: Page, width: int, mode: str) -> None:
+    page.set_viewport_size({"width": width, "height": 844})
+    page.emulate_media(color_scheme="dark" if mode == "light" else "light")
+    _visit(page, "docs/guides/play/")
+    page.locator("html").evaluate("(el, theme) => el.dataset.theme = theme", mode)
+    block = page.locator(".code-block-wrapper").first
+    expand = block.get_by_role("button", name="Expand code")
+    expand.click()
+    viewer = page.get_by_role("dialog", name="Code example")
+    page.evaluate("document.fonts.ready")
+    page.wait_for_function(_COLORS_SETTLED)
+    paper = block.evaluate("el => getComputedStyle(el).backgroundColor")
+    expect(viewer).to_have_css("background-color", paper)
+    expect(viewer.locator("pre")).to_have_text(block.locator("pre").text_content() or "")
+    token = block.locator("code span").first
+    expect(viewer.locator("code span").first).to_have_css(
+        "color", token.evaluate("el => getComputedStyle(el).color")
+    )
+    for bar, size in (
+        (block.locator(".code-header-inline"), 24),
+        (viewer.locator(".fura-code-toolbar"), 30),
+    ):
+        assert bar.evaluate(
+            """(bar, size) => {
+                const center = el => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+                const mid = bar.getBoundingClientRect().top + bar.clientHeight / 2;
+                const buttons = [...bar.querySelectorAll('button')].filter(el => el.offsetWidth);
+                return buttons.length === 4 && buttons.every(el =>
+                    el.offsetHeight === size && el.offsetWidth === size &&
+                    Math.abs(center(el) - mid) < 1 &&
+                    Math.abs(center(el.querySelector('svg')) - mid) < 1);
+            }""",
+            40 if width < 1024 else size,
+        )
+    select = viewer.get_by_label("Code examples")
+    assert select.evaluate("el => el.offsetWidth === el.closest('dialog').clientWidth")
+    viewer.get_by_role("button", name="Edit").click()
+    editor = viewer.get_by_label("Edit example")
+    expect(editor).to_be_focused()
+    expect(editor).to_have_css("background-color", paper)
+    assert editor.evaluate("el => el.offsetWidth === el.closest('dialog').clientWidth")
+    editor.fill("<b>my draft</b>")
+    select.select_option(index=1)
+    select.select_option(index=0)
+    expect(viewer.locator("pre")).to_have_text("<b>my draft</b>")
+    page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: {writeText: async text => {window.copied = text}}
+    })""")
+    viewer.get_by_role("button", name="Copy code").click()
+    expect(viewer.get_by_role("status")).to_have_text("Copied")
+    assert page.evaluate("window.copied") == "<b>my draft</b>"
+    viewer.get_by_role("button", name="Close").click()
+    expect(expand).to_be_focused()
 
 
 @pytest.mark.browser

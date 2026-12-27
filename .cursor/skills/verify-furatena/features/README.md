@@ -33,7 +33,7 @@ Each persona feature file starts with an H1 title and one-paragraph summary, fol
 
 ## Personas
 
-- [Reader (anonymous static export)](./reader.md) — 16 page types x 5 modes + 5 interactive flows via `scripts/verify/visual_diff.py`.
+- [Reader (anonymous static export)](./reader.md) — responsive page and interaction comparisons via `scripts/verify/visual_diff.py`.
 - [Writer / author (local preview & authoring)](./writer.md) — `fura serve` latency, `/docs/_author/*` UI, directives, Hugo import, and `fura check` diagnostics.
 - [Admin / operator (config, auth, deploy)](./admin.md) — `docs.yaml`, `/docs/_author/settings`, sessions/RBAC, health endpoints, Railway template, and private image.
 - [Agent consumer (machine surfaces)](./agent.md) — `/llms.txt`, `/llms-full.txt`, `/*.md`, `/routes.json`, `/catalog.json`, `/tools.json`, MCP, and retrieval evals.
