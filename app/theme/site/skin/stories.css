@@ -714,8 +714,8 @@ html:has(.gilded) {
       .docs-spaces span { display: none; }
       .docs-spaces svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill: none; }
       .menu svg { width: 17px; height: 17px; }
-      @media (width < 365px) { button:is(.lens, .switch, .menu) { width: 34px; min-width: 34px; } }
     }
+    &:not(:has(.gilded-links[data-ready])) .tools .menu { display: none; }
     /* Only collapse the primary links once the menu has a working trigger. */
     &:has(.gilded-links[data-ready]) .tools .mini { display: none; }
     .gilded-links[data-ready] {

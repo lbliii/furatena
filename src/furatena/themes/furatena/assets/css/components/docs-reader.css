@@ -644,9 +644,14 @@
       cursor:pointer;text-decoration:none;font:600 13px/1.4 var(--interface);
     }
     [data-reader-tools] [data-reader-studio] {font-size:12px}
-    @media (width >= 80rem) {
-      .chirp-theme-docs-layout:not([data-reference-layout]):has(#docs-sidebar .docs-section-card button) .docs-tools [popovertarget="reader-sections"] {
-        display:none;
+    /* Use the catalog switcher unless a specialist browser replaces the rail. */
+    .chirp-theme-docs-layout:has(#docs-sidebar [popovertarget="reader-sections"]) {
+      .chirp-theme-page-actions__menu [data-reader-explore] [popovertarget="reader-sections"] {display:none}
+      @media (width >= 80rem) {
+        .docs-tools [popovertarget="reader-sections"] {display:none}
+        &[data-reference-layout]:has(.fura-py-browser, .fura-cli) {
+          :is(.docs-tools, [data-reader-explore]) [popovertarget="reader-sections"] {display:flex}
+        }
       }
     }
     [data-reader-guide] svg {height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}

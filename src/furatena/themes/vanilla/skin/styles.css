@@ -1052,6 +1052,7 @@
       &:has(.fura-py-browser, .fura-cli) {
         grid-template-columns: minmax(0,1fr);
         & #docs-sidebar { display: none; }
+        & .chirp-theme-page-actions__menu [data-reader-explore] [popovertarget="reader-sections"] { display: flex; }
         & #page-content { grid-area: 2 / 1; }
         & [data-reader-guide] { grid-area: 1 / 1; }
       }

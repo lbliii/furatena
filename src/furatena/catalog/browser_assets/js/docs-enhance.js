@@ -3421,11 +3421,22 @@
       links[(index + (event.key === 'ArrowUp' ? -1 : 1) + links.length) % links.length].focus();
     });
     field.autofocus = true;
+    let invoker;
     sheet.addEventListener('beforetoggle', function (event) {
       if (event.newState === 'open') {
+        invoker = event.source || document.activeElement;
         field.value = '';
         filter();
       }
+    });
+    // Escape in a nested sheet returns to its menu item. A nonempty search
+    // still gets the browser's normal first Escape to clear the query.
+    sheet.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || event.isComposing || (event.target === field && field.value)) return;
+      if (!invoker?.closest('[data-fura-part="page-actions-menu"]:popover-open')) return;
+      event.preventDefault();
+      sheet.hidePopover();
+      invoker.focus({preventScroll: true});
     });
   }
 
@@ -3722,20 +3733,15 @@
     if (menu.contains(copy)) actions.prepend(copy);
     if (!actions.contains(focus)) actions.prepend(focus);
     if (!menu.contains(explore)) menu.prepend(explore);
-    // Leave the section switcher in the catalog when present.
-    const switcher = layout.querySelector('#docs-sidebar [popovertarget="reader-sections"]');
-    // A wide reference browser replaces the entire catalog with its own navigator.
-    const specialist = layout.querySelector('.fura-py-browser, .fura-cli');
-    if (!switcher || (specialist && !compactTools.matches)) explore.append(sections);
-    else bar.prepend(sections);
+    // CSS follows the live catalog and deferred reference browser. Either may
+    // mount after this menu, including on a restored history entry.
+    if (!explore.contains(sections)) explore.append(sections);
     if (siteMenu && !compactTools.matches) siteMenu.before(spaces);
     else explore.append(spaces);
     const studio = bar.querySelector('[data-reader-studio]');
     if (studio) explore.append(studio);
     const info = layout.querySelector('.fura-hero__metadata > [data-reader-byline]');
-    if (info) {
-      menu.append(info);
-    }
+    if (info) menu.append(info);
   }
   compactTools.addEventListener('change', arrangePageTools);
 

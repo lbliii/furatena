@@ -1256,7 +1256,16 @@ async def test_section_card_and_mobile_journey_labels() -> None:
             # On a short screen the catalog scrolls independently of the article.
             await page.set_viewport_size({"width": 1280, "height": 300})
             catalog = page.locator("#docs-sidebar .chirp-theme-doc-catalog")
+            # Viewport resize can resolve before the catalog's height updates.
+            await page.wait_for_function(
+                """() => {
+                    const rail = document.querySelector('#docs-sidebar .chirp-theme-doc-catalog');
+                    return rail.scrollHeight - rail.clientHeight >= 96;
+                }""",
+                timeout=4000,
+            )
             await catalog.evaluate("el => el.scrollTop = 96")
+            assert await catalog.evaluate("el => el.scrollTop") == 96
             await rail.get_by_role("link", name="Installation", exact=True).click()
             await expect(active).to_have_text("Installation")
             await expect(active).to_be_in_viewport(ratio=1)
