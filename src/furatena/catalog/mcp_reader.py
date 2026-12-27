@@ -72,7 +72,7 @@ def public_answer(app: DocsApp, question: str, edition: str) -> dict[str, str]:
 
 def reader_transport(app: DocsApp) -> MCPASGIApp:
     if app._is_author_mode() or app.preview_environment is not None:
-        raise ValueError("Reader tools require a public reader.")
+        raise ValueError("Enable reader tools only on a public documentation site.")
     cli = CLI(name="documentation", description="Read public documentation and check citations.")
 
     @cli.command(
