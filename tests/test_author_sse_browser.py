@@ -2837,3 +2837,69 @@ async def test_studio_publication(browser: Browser, author_server: tuple[str, Pa
         assert not errors
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_studio_fits_its_pane(browser: Browser, author_server: tuple[str, Path]) -> None:
+    """A pane can shrink or grow without the browser window changing."""
+    base, path = author_server
+    context = await browser.new_context(viewport={"width": 1152, "height": 740})
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    try:
+        await page.goto(base + "/docs/_author/dashboard")
+        host = page.locator("#page-content")
+        await host.evaluate("el => el.style.maxWidth = '340px'")
+        rows = page.locator(".fura-library li")
+        await expect(rows.first).to_be_visible()
+        assert await rows.evaluate_all(
+            """rows => rows.every(row => {
+                const title = row.querySelector('strong').getBoundingClientRect();
+                const path = row.querySelector('small').getBoundingClientRect();
+                return path.y >= title.bottom && path.x === title.x &&
+                  row.scrollWidth <= row.clientWidth && row.offsetHeight <= 54;
+            })"""
+        )
+        await page.goto(base + "/docs/_author/studio?slug=docs/page")
+        workspace = page.locator("#author-studio-workspace")
+        await expect(workspace).to_have_attribute("data-view", "split")
+        preview = page.get_by_label("Rendered preview")
+        assert await preview.evaluate(
+            """panel => {
+                const label = panel.querySelector('[data-preview-state]');
+                const body = panel.querySelector('.docs-content');
+                return Math.abs(label.getBoundingClientRect().x - body.getBoundingClientRect().x) < 1;
+            }"""
+        )
+        source = page.get_by_label("Markdown source")
+        draft = path.read_text() + "\nKeep this while resizing.\n"
+        await source.fill(draft)
+        await host.evaluate("el => el.style.maxWidth = '340px'")
+        await expect(workspace).to_have_attribute("data-view", "write")
+        await expect(preview).to_be_hidden()
+        await host.evaluate("el => el.style.removeProperty('max-width')")
+        await expect(workspace).to_have_attribute("data-view", "split")
+        await expect(source).to_have_value(draft)
+        await page.set_viewport_size({"width": 568, "height": 320})
+        await expect(workspace).to_have_attribute("data-view", "write")
+        assert await source.evaluate(
+            """el => el.clientHeight > 100 && el.getBoundingClientRect().bottom <= innerHeight &&
+              document.documentElement.scrollHeight <= innerHeight"""
+        )
+        bar = page.locator(".fura-writing-bar")
+        await bar.locator(".fura-review summary").click()
+        await expect(bar.locator('[data-effect="Updated"]').first).to_be_visible()
+        await bar.locator('[aria-controls="impact-Website"]').click()
+        assert await bar.locator(".fura-review .fura-popover").evaluate(
+            """el => {
+                const menu = el.getBoundingClientRect();
+                const bar = el.closest('.fura-writing-bar').getBoundingClientRect();
+                return menu.top > bar.bottom && menu.bottom <= innerHeight &&
+                  menu.left >= bar.left && menu.right <= bar.right && el.scrollWidth <= el.clientWidth;
+            }"""
+        )
+    finally:
+        await context.close()

@@ -1,8 +1,16 @@
 /* Progressive editing controls. The complete Markdown file remains the only submitted value. */
 (function () {
   "use strict";
-  const narrow = window.matchMedia("(max-width: 760px)");
-  const compact = window.matchMedia("(max-width: 355px)");
+  // Observe the available pane, not the measure-limited writing column.
+  // Using the latter would trap a collapsed split view in single-column mode.
+  const layout = new ResizeObserver(() => {
+    if (!editor?.isConnected || !mode) return;
+    fitToolbar();
+    if (studio.querySelector('[data-studio-view="split"]').hidden !== narrow()) setView(mode);
+  });
+  function narrow() {
+    return studio.parentElement.clientWidth <= 760;
+  }
   let studio;
   let editor;
   let sourceField;
@@ -230,11 +238,10 @@
   function fitToolbar() {
     const preview = studio?.querySelector('[data-studio-view="preview"]');
     if (!preview) return;
-    const anchor = studio.querySelector(section && compact.matches
+    const anchor = studio.querySelector(section && studio.parentElement.clientWidth < 356
       ? '[data-studio-view="split"]' : '[data-studio-view="write"]');
     if (preview.nextElementSibling !== anchor) anchor.before(preview);
   }
-  compact.addEventListener("change", fitToolbar);
 
   function setArea(body, rich = false) {
     projecting?.abort();
@@ -274,12 +281,12 @@
 
   function setView(view) {
     mode = view;
-    const active = view === "split" && narrow.matches ? "write" : view;
+    const active = view === "split" && narrow() ? "write" : view;
     studio.dataset.view = active;
     studio.querySelectorAll("[data-studio-view]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.studioView === active));
     });
-    studio.querySelector('[data-studio-view="split"]').hidden = narrow.matches;
+    studio.querySelector('[data-studio-view="split"]').hidden = narrow();
     if (active !== "write") schedulePreview();
   }
 
@@ -430,11 +437,13 @@
       composer?.destroy();
       composer = null;
     }
+    layout.disconnect();
     studio = next;
     editor = null;
     sourceField = studio?.querySelector("#author-studio-source");
     savedBody = null;
     if (!sourceField?.form || !studio.querySelector("[data-live-preview]")) return;
+    layout.observe(studio.parentElement);
     studio.querySelector('label[for="author-studio-source"]').hidden = true;
     if (!retained) suffix = "";
     if (!samePage) {
@@ -622,6 +631,5 @@
       ? "Save failed · check your access and retry"
       : "Save failed · check your connection and retry";
   });
-  narrow.addEventListener("change", () => { if (editor?.isConnected && mode) setView(mode); });
   window.FuraStudio = {bind};
 })();
