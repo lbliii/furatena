@@ -1547,13 +1547,17 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
                         const bar = box('.docs-bar .bar');
                         const left = box('#docs-sidebar');
                         const right = box('.docs-guide');
+                        // The outline aligns with the header. Bookmarks occupy
+                        // a separate action gutter immediately beyond it.
+                        const bookmark = document.querySelector('#toc-panel [data-bookmark]');
+                        const gutter = bookmark?.offsetWidth ?? 0;
                         const hero = box('.chirp-theme-docs-layout__hero');
                         const body = box('article .docs-content');
                         const root = document.documentElement;
                         return root.scrollWidth <= innerWidth && bar.width <= 1600
                             && Math.abs(bar.left + bar.right - document.body.clientWidth) < 2
                             && Math.abs(left.left - bar.left) < 2
-                            && Math.abs(right.right - bar.right) < 2
+                            && Math.abs(right.right - gutter - bar.right) < 2
                             && hero.left > left.right && hero.right < right.left
                             && body.width > 480 && body.width < 850
                             && Math.abs(hero.left + hero.right - body.left - body.right) < 3;
@@ -2836,6 +2840,7 @@ async def test_reading_shortcuts_resolve_only_in_the_current_outline() -> None:
             await expect(toggle).to_have_attribute("aria-pressed", "true")
             await toggle.press("Enter")
             await expect(toggle).to_have_attribute("aria-pressed", "false")
+            await expect(page.locator("#serve-modes")).to_be_in_viewport()
             await page.goto(other)
             await page.keyboard.press("Control+k")
             await expect(saved).to_have_count(0)

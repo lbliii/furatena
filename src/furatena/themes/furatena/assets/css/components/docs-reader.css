@@ -1973,8 +1973,12 @@
       &:is(:hover,:focus-visible,:active) { color: var(--jade); background: var(--selection); }
       &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
     }
-    /* Put the action in the outer gutter. Revealing it must not reflow the outline. */
+    /* Put the action in the outer gutter. Change the reserved space in the
+       same frame as the button, even under global transition resets. */
     @media (min-width:80rem) {
+      & [data-reader-guide], & #toc-panel .toc-group-header {
+        transition-property: color, background-color;
+      }
       & .chirp-theme-docs-layout:has(#toc-panel [data-bookmark]) {
         max-width: calc(100% - 2 * var(--reader-target));
         overflow-x: visible;
