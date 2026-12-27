@@ -79,10 +79,11 @@
 {% set expand_url = search_global_expand_url | default('') %}
 {% set discovery_sections = search_discovery_sections | default([]) %}
 
+{% include "partials/search_answer.html" %}
 {% if page_cards | length > 0 %}
 <div class="search-product-grid">
   {% for card in page_cards %}
-  {{ search_product_card(card) }}
+  {% if not (search_answer ?? none) or card.node.url != search_answer.page %}{{ search_product_card(card) }}{% end %}
   {% end %}
 </div>
 {% elif hit_groups | length > 0 %}

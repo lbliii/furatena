@@ -396,3 +396,36 @@ def test_live_search_uses_page_url_for_headingless_body(tmp_path: Path) -> None:
     body = next(c for c in chunks if c.chunk_id.endswith("#body"))
     hit = HybridHit(page, 1.0, "Just text.", 0.0, 1.0, body.chunk_id)
     assert search_hit_url(hit, EmbeddingIndex(chunks)) == page.url
+
+
+@pytest.mark.parametrize("path", ["/search", "/search/suggest"])
+def test_reader_answers_cite_a_single_passage_or_abstain(
+    docs_client: TestClient, path: str
+) -> None:
+    async def run() -> None:
+        async def lookup(query: str) -> str:
+            response = await docs_client.get(
+                path + "?q=" + query,
+                headers={"HX-Request": "true", "HX-Target": "search-results-panel"},
+            )
+            assert response.status == 200
+            return response.text
+
+        question = "How+do+I+start+the+server%3F"
+        result = await lookup(question)
+        assert result.count('class="search-answer__passage"') == 1
+        citation = result.split('class="search-answer ', 1)[1].split("</a>", 1)[0]
+        assert "uv run fura serve" in citation
+        assert 'href="/docs/get-started/quickstart/#start-the-server"' in citation
+        assert "<small>latest</small>" in citation
+        for query in (
+            "How+do+I+install+an+underwater+banjo%3F",
+            question + "&edition=unknown",
+            question + "&section=unknown",
+        ):
+            gap = await lookup(query)
+            assert 'class="search-answer-gap"' in gap
+            assert 'class="search-answer__passage"' not in gap
+        assert 'class="search-answer' not in await lookup("start+the+server")
+
+    asyncio.run(run())

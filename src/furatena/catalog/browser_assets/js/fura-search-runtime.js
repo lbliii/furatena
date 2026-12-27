@@ -318,7 +318,7 @@
       const row = link.closest("li, .search-product-card");
       // Only reader routes emitted by search. Skip downloads, actions,
       // other sites and service endpoints, even in a custom result template.
-      if (!row || row.querySelector("[data-search-preview]") || link.origin !== location.origin ||
+      if (link.matches(".search-answer") || !row || row.querySelector("[data-search-preview]") || link.origin !== location.origin ||
           link.search || link.hasAttribute("download") || /\/(?:_|%5f)|%2f|%5c/i.test(link.pathname) ||
           !/\/$|\.html?$/.test(link.pathname) && !(link.hash && /\/[^/.]+$/.test(link.pathname))) continue;
       const button = template.content.firstElementChild.cloneNode(true);
@@ -602,6 +602,7 @@
         if (label) groups.set(label, (groups.get(label) || 0) + 1);
         // Keep badges machine-readable for filtering. Disambiguate similar
         // titles with the parent section, never the domain or export prefix.
+        if (link.matches(".search-answer")) return;
         var path = new URL(link.href, location.href).pathname.split("/").filter(Boolean);
         var section = label?.split(" · ")[0].toLowerCase();
         var index = path.findIndex(part => part.replace(/[-_]/g, " ").toLowerCase() === section);
@@ -696,6 +697,7 @@
       if (els.modal.open) window.visualViewport?.addEventListener("resize", sizeForKeyboard);
       sizeForKeyboard();
       var query = els.input.value.trim();
+      els.modal.querySelector(".search-answer-gap")?.remove();
       closePreview();
       var request = ++searchRequest;
       cancelSuggestions();
@@ -712,8 +714,11 @@
       els.modal.toggleAttribute("data-local-search", commandMode || headingMode);
       if (commandMode) return showCommands(query);
       if (headingMode) return;
+      const params = new URLSearchParams(location.search);
+      const edition = params.get("edition") || params.get("channel") || els.modal.dataset.searchEdition;
+      const suffix = edition && edition !== "latest" ? "&channel=" + encodeURIComponent(edition) : "";
       if (full) {
-        full.href = searchPath + (query ? "?q=" + encodeURIComponent(query) : "");
+        full.href = searchPath + (query ? "?q=" + encodeURIComponent(query) + suffix : "");
         full.textContent = query ? full.dataset.resultsLabel || "View all results" : fullLabel;
       }
       if (status) status.textContent = query ? status.dataset.loading || "Searching…" : "";
@@ -747,9 +752,9 @@
         try {
           var content;
           if (window.FURA_STATIC) {
-            content = await window.FuraStaticSearch.suggest(query);
+            content = await window.FuraStaticSearch.suggest(query, edition);
           } else {
-            var response = await fetch("/search/suggest?q=" + encodeURIComponent(query), {
+            var response = await fetch("/search/suggest?q=" + encodeURIComponent(query) + suffix, {
               headers: { "HX-Request": "true" }, signal: job.controller.signal,
             });
             if (!response.ok) throw new Error("Search unavailable");
@@ -758,6 +763,13 @@
           if (request !== searchRequest || !els.modal.open) return;
           if (typeof content === "string") els.results.innerHTML = content;
           else els.results.replaceChildren(content);
+          // The gap action is not a listbox option. Keep it out of arrow navigation.
+          const gap = els.results.querySelector(".search-answer-gap");
+          if (gap) {
+            const row = gap.closest("li");
+            els.results.before(gap);
+            row?.remove();
+          }
           if (scopes) {
             var stories = storyLinks(query);
             var urls = new Set(Array.from(document.querySelectorAll("[data-search-groups] details a"), function (a) {return a.pathname;}));
@@ -776,7 +788,7 @@
           // A listbox contains options only. Announce an empty response once.
           var hasMatches = searchModalResultLinks(els.results).length > 0;
           if (!hasMatches) els.results.replaceChildren();
-          if (status) status.textContent = hasMatches ? "" : status.dataset.empty || "No matches. Try a different keyword.";
+          if (status) status.textContent = hasMatches || gap ? "" : status.dataset.empty || "No matches. Try a different keyword.";
           setSearchModalActiveIndex(0);
           if (job.openFirst && document.activeElement === els.input) {
             searchModalResultLinks(els.results)[0]?.click();
@@ -901,7 +913,7 @@
     // Keep the next keystroke inside the selected source, topic and edition.
     if (input?.form) {
       var form = input.form;
-      ["mount", "tag", "channel", "scope", "lang"].forEach(function (name) {
+      ["mount", "tag", "channel", "edition", "scope", "lang"].forEach(function (name) {
         var value = params.get(name);
         var field = form.querySelector('input[type="hidden"][name="' + name + '"]');
         if (!value) {

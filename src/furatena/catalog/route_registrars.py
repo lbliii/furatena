@@ -114,6 +114,7 @@ from furatena.catalog.query import (
 from furatena.catalog.railway_preview import runtime_railway_preview_manifest
 from furatena.catalog.runtime import ServeMode
 from furatena.catalog.safe_html import sanitize_rendered_html
+from furatena.catalog.search_experience import search_answer_for
 from furatena.catalog.semantic import (
     _search_response,
     retrieve_node,
@@ -1430,7 +1431,9 @@ def register_search_routes(docs: Any, app: App) -> None:
         section = (request.query.get("section") or "").strip() or None
         mount = (request.query.get("mount") or "").strip() or None
         tag = (request.query.get("tag") or "").strip() or None
-        channel = (request.query.get("channel") or "").strip() or None
+        channel = (
+            request.query.get("edition") or request.query.get("channel") or ""
+        ).strip() or None
         lang = (request.query.get("lang") or "").strip() or None
         global_search = (request.query.get("global") or "").strip() in {"1", "true", "yes"}
         target = (request.htmx_target_id or "").strip() if request.headers.get("HX-Request") else ""
@@ -1508,6 +1511,10 @@ def register_search_routes(docs: Any, app: App) -> None:
         self._ensure_catalog()
         query = (request.query.get("q") or "").strip()
         section = (request.query.get("section") or "").strip() or None
+        channel = (
+            request.query.get("edition") or request.query.get("channel") or ""
+        ).strip() or self.catalog.active_channel
+        subject = self._output_access_subject(request)
         scoped = _request_scope(self, request, query, limit=6)
         if isinstance(scoped, Response):
             return scoped
@@ -1519,8 +1526,8 @@ def register_search_routes(docs: Any, app: App) -> None:
                     query,
                     limit=6,
                     section=section,
-                    subject=self._output_access_subject(request),
-                    include_private=self._include_private_output(request),
+                    channel=channel,
+                    subject=subject,
                 )
                 if query
                 else []
@@ -1533,6 +1540,15 @@ def register_search_routes(docs: Any, app: App) -> None:
             and not self._include_private_output(request),
             search_scope=scoped.scope if scoped else "",
             search_query=query,
+            search_answer=search_answer_for(
+                self.catalog,
+                hits,
+                query,
+                channel="" if scoped else channel,
+                subject=subject,
+                scoped=scoped,
+                compact=True,
+            ),
             hits=hits,
         )
 

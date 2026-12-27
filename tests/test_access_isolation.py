@@ -375,3 +375,26 @@ async def test_author_navigation_keeps_team_titles_out_of_other_sessions(
             assert missing.status == 404
             assert "Team Alpha runbook" not in missing.text
             assert "/docs/team-alpha/" not in missing.text
+
+
+@pytest.mark.parametrize("path", ["/search", "/search/suggest"])
+async def test_question_passages_obey_the_browser_subject(isolated_app: Path, path: str) -> None:
+    for subject, allowed in (
+        (_subject("reader", team="alpha"), True),
+        (_subject("reader", team="beta"), False),
+        (_subject("admin"), True),
+    ):
+        client = TestClient(_docs(isolated_app, subject).create_app())
+        question = path + "?q=What+is+the+alpha+orchid+runbook%3F"
+        public = await client.get(question)
+        assert _TEAM_CANARY not in public.text
+        result = await client.get(question + "&include_private=1&roles=admin&teams=alpha")
+        assert result.status == 200
+        if allowed:
+            passage = result.text.split('class="search-answer__passage">', 1)[1].split(
+                "</span>", 1
+            )[0]
+            assert _TEAM_CANARY in passage
+        else:
+            assert _TEAM_CANARY not in result.text
+            assert 'class="search-answer-gap"' in result.text

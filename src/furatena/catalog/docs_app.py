@@ -2144,8 +2144,8 @@ class DocsApp:
             global_search=global_search,
             limit=limit,
             include_shell_extras=not partial,
+            # include_private requests the signed subject, never a catalog-wide bypass.
             subject=self._output_access_subject(request),
-            include_private=self._include_private_output(request),
         )
         if query:
             hits = workspace.get("hits")

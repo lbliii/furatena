@@ -1813,3 +1813,28 @@
   &:disabled {cursor:wait; opacity:.6}
   @media (scripting:none) {display:none}
 }
+@media screen {
+  .fura-root :is(#search-modal, #search-results-panel) {
+    & a.search-answer {
+      display: grid; gap: 5px; min-width: 0; padding: 9px 10px;
+      border-radius: var(--reader-radius); text-decoration: none; overflow-wrap: anywhere;
+      &:is(:hover, :focus-visible) {background: var(--selection)}
+      &:focus-visible {outline: 2px solid var(--accent);outline-offset: -2px}
+      &::before, &::after {display: none}
+    }
+    & .search-answer__passage {
+      color: var(--ink); font: 400 14px/1.45 var(--interface,system-ui); white-space: pre-line;
+    }
+    & .search-answer__source, & .search-answer-gap {
+      display: flex; align-items: center; gap: 8px; justify-content: space-between;
+      color: var(--accent); font: 550 12px/1.45 var(--interface,system-ui);
+    }
+    & .search-answer__source small {flex: none; max-width: 35%; font: inherit; color: var(--quiet)}
+    & .search-answer-gap {color: var(--quiet); padding: 6px 10px; min-height: var(--reader-row)}
+  }
+  .fura-root #search-results-panel a.search-answer {
+    border-inline-start: 2px solid var(--accent); margin-block: 8px;
+    background: var(--selection);
+    &:is(:hover, :focus-visible) .search-answer__source span {text-decoration: underline}
+  }
+}
