@@ -340,8 +340,8 @@ async def _studio_command(page: Page, name: str) -> None:
 
 async def _expect_private_backup(page: Page) -> None:
     await page.locator(".fura-page-options summary").click()
-    await expect(page.get_by_text("Recovery copy saved")).to_be_visible()
-    await expect(page.locator(".fura-save-state")).to_have_text("Unsaved")
+    await expect(page.get_by_text("Private draft saved · kept for 7 days")).to_be_visible()
+    await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
     await expect(page.locator(".fura-save-state")).to_be_visible()
     await page.keyboard.press("Escape")
     await expect(page.locator(".fura-page-options summary")).to_be_focused()
@@ -356,12 +356,19 @@ def _is_studio_save(response: Response) -> bool:
     )
 
 
-async def _submit_studio(page: Page, *, button_name: str) -> None:
+async def _apply_studio(page: Page) -> None:
+    menu = page.locator(".fura-review")
+    if await menu.get_attribute("open") is None:
+        await menu.locator("summary").click()
+    await menu.locator('[data-draft-actions] [form="author-studio-form"]').click()
+
+
+async def _submit_studio(page: Page) -> None:
     async with page.expect_response(
         _is_studio_save,
         timeout=20_000,
     ) as response_info:
-        await page.get_by_role("button", name=button_name).click()
+        await _apply_studio(page)
     response = await response_info.value
     assert response.ok, f"studio POST returned {response.status}: {await response.text()}"
     await page.locator('[data-author-studio-saved="true"]').wait_for(timeout=20_000)
@@ -535,7 +542,7 @@ async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
         assert await revision.input_value() == original_revision
         assert len(streams) == len(reloads) == 1
         async with page.expect_response(_is_studio_save) as stale_save:
-            await page.get_by_role("button", name="Save source").click()
+            await _apply_studio(page)
         assert (await stale_save.value).status == 409
         await page.locator('[data-author-studio-ok="false"]').wait_for()
         assert await revision.input_value() == original_revision
@@ -1120,12 +1127,12 @@ async def test_studio_profile_outline_and_saved_guidance(
         assert "Add content under Syntax" in await panel.inner_text()
         assert await page.evaluate("document.documentElement.scrollWidth") <= 390
         await source.fill(outline.replace("## Syntax", "## Syntax\n\nUse the command."))
-        await _submit_studio(page, button_name="Create draft")
+        await _submit_studio(page)
         assert "Outline complete" in await panel.inner_text()
         assert "profile: reference" in target.read_text()
         assert "visibility: draft" in target.read_text()
         await source.fill(outline.replace("## Syntax", "## Other"))
-        await _submit_studio(page, button_name="Save source")
+        await _submit_studio(page)
         await panel.get_by_text("Add a Syntax section").wait_for()
     finally:
         await context.close()
@@ -1162,7 +1169,7 @@ async def test_author_studio_save_and_create_refresh_preview(
 
         edited = "---\ntitle: Page\n---\n# Page\n\nSaved through the browser studio.\n"
         await page.locator("#author-studio-source").fill(edited)
-        await _submit_studio(page, button_name="Save source")
+        await _submit_studio(page)
         await (
             page.get_by_label("Rendered preview")
             .get_by_text("Saved through the browser studio.")
@@ -1183,7 +1190,7 @@ async def test_author_studio_save_and_create_refresh_preview(
         await page.locator("#author-studio-source").fill(
             "# Studio Draft\n\nCreated as a private draft.\n"
         )
-        await _submit_studio(page, button_name="Create draft")
+        await _submit_studio(page)
         await (
             page.get_by_label("Rendered preview")
             .get_by_text("Created as a private draft.")
@@ -1478,37 +1485,10 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         actions = page.locator(".fura-writing-bar")
         await actions.locator(".fura-page-options summary").click()
         page_link = actions.get_by_role("link", name="View page", exact=True)
-        save = actions.locator('button[form="author-studio-form"]')
-        await save.wait_for()
+        await expect(actions.locator(':scope > button[form="author-studio-form"]')).to_have_count(0)
         page_classes = await page_link.get_attribute("class") or ""
-        save_classes = await save.get_attribute("class") or ""
         assert "chirpui-btn" not in page_classes
-        assert "chirpui-btn" not in save_classes
         assert "chirp-theme-author-studio__button--secondary" in page_classes
-        assert "chirp-theme-author-studio__button--primary" in save_classes
-        painted = await save.evaluate(
-            """el => {
-              const style = getComputedStyle(el);
-              const probe = document.createElement("span");
-              document.body.appendChild(probe);
-              probe.style.color = "var(--fura-accent)";
-              const accent = getComputedStyle(probe).color;
-              probe.style.color = "var(--fura-on-accent)";
-              const onAccent = getComputedStyle(probe).color;
-              probe.remove();
-              return {
-                borderTopWidth: style.borderTopWidth,
-                backgroundColor: style.backgroundColor,
-                color: style.color,
-                accent,
-                onAccent,
-              };
-            }"""
-        )
-        assert painted["borderTopWidth"] == "1px"
-        assert painted["backgroundColor"] == painted["accent"]
-        assert painted["color"] == painted["onAccent"]
-        assert painted["backgroundColor"] not in {"rgba(0, 0, 0, 0)", "transparent"}
         link_paint = await page_link.evaluate(
             """el => {
               const style = getComputedStyle(el);
@@ -1544,7 +1524,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert await revision.input_value() == initial_revision
         assert len(streams) == len(reloads) == 1
         async with page.expect_response(_is_studio_save) as stale_save:
-            await page.get_by_role("button", name="Save source").click()
+            await _apply_studio(page)
         rejected = await stale_save.value
         assert rejected.status == 409
         assert rejected.request.headers["x-csrf-token"]
@@ -1552,7 +1532,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert await source.input_value() == draft
         assert await revision.input_value() == initial_revision
         async with page.expect_response(_is_studio_save) as retry:
-            await page.get_by_role("button", name="Save source").click()
+            await _apply_studio(page)
         assert (await retry.value).status == 409
         assert "Concurrent source change." in page_path.read_text()
         await page.reload(wait_until="domcontentloaded")
@@ -1566,7 +1546,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert await page.evaluate("window.__furaAuthorReloadCount || 0") == 0
         await source.fill("")
         async with page.expect_response(_is_studio_save) as invalid:
-            await page.get_by_role("button", name="Save source").click()
+            await _apply_studio(page)
         validation = await invalid.value
         assert validation.request.headers["hx-request-type"] == "partial"
         assert parse_qs(validation.request.post_data or "", keep_blank_values=True)["source"] == [
@@ -1581,7 +1561,7 @@ async def test_htmx4_stable_studio_draft_save_and_teardown(
         assert "Concurrent source change." in page_path.read_text()
         await source.fill(draft)
         async with page.expect_response(_is_studio_save) as saving:
-            await page.get_by_role("button", name="Save source").click()
+            await _apply_studio(page)
         saved = await saving.value
         assert saved.status == 200
         assert saved.request.headers["hx-request-type"] == "partial"
@@ -1649,7 +1629,7 @@ async def test_studio_review_keeps_unsaved_edits(
         draft = original + "\nAn unsaved paragraph.\n"
         await source.fill(draft)
         await expect(review).to_be_disabled()
-        await expect(hint).to_contain_text("Save changes")
+        await expect(hint).to_contain_text("Apply changes")
         assert await page.evaluate("document.documentElement.scrollWidth") <= 320
         assert await page.locator("#author-studio-review").evaluate(
             """form => {
@@ -1664,7 +1644,7 @@ async def test_studio_review_keeps_unsaved_edits(
         await source.fill(original)
         await expect(review).to_be_enabled()
         await source.fill(draft)
-        await page.get_by_role("button", name="Save source").click()
+        await _apply_studio(page)
         await expect(review).to_be_enabled()
         assert path.read_text() == draft
         await expect(hint).to_contain_text("saved revision")
@@ -1757,6 +1737,7 @@ async def test_studio_review_without_script_preserves_editor(
         source = page.locator("#author-studio-source")
         await source.fill("Unsaved changes")
         await page.locator(".fura-review summary").click()
+        await expect(page.get_by_role("button", name="Update file")).to_be_visible()
         async with context.expect_page(timeout=5000) as receipt:
             await page.get_by_role("button", name="Submit for review").click()
         await (await receipt.value).locator('[data-review-ok="true"]').wait_for(timeout=5000)
@@ -2206,7 +2187,6 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
             "el => getComputedStyle(el).fontFamily"
         )
         edit_action = page.get_by_role("link", name="Edit page", exact=True)
-        action_color = await edit_action.evaluate("el => getComputedStyle(el).backgroundColor")
         await edit_action.click()
         await expect(page.get_by_role("textbox", name="Visual editor")).to_be_visible()
         await _studio_command(page, "Body")
@@ -2218,14 +2198,12 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
         await expect(page.get_by_role("button", name="Write", exact=True)).to_be_hidden()
         await expect(page.get_by_label("Rendered preview")).to_be_hidden()
         await expect(body).to_have_css("font-family", reader_font)
-        await expect(page.get_by_role("button", name="Save source")).to_have_css(
-            "background-color", action_color
-        )
+        await expect(page.get_by_role("button", name="Save source")).to_have_count(0)
         await body.fill("## Installation\n\nQuick start")
         await body.evaluate("el => el.setSelectionRange(17, 22)")
         await _studio_command(page, "Bold")
         await expect(body).to_have_value("## Installation\n\n**Quick** start")
-        await expect(page.get_by_role("status").filter(has_text="Unsaved")).to_be_visible()
+        await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
         await _studio_command(page, "Split")
         await page.get_by_label("Live preview").check()
         preview = page.get_by_label("Rendered preview")
@@ -2242,6 +2220,9 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
         await expect(source).to_have_value(expected)
         await _studio_command(page, "Body")
         await body.press("Control+s")
+        await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
+        assert path.read_text() == original
+        await _apply_studio(page)
         await expect(page.locator('[data-author-studio-saved="true"]')).to_be_visible()
         assert path.read_text() == expected
         await expect(body).to_be_visible()
@@ -2315,7 +2296,7 @@ async def test_pages_finds_and_creates_a_draft(
         await _studio_command(page, "Body")
         await expect(page.get_by_label("Page body")).to_have_value(re.compile("Getting started"))
         assert not draft.exists()
-        await _submit_studio(page, button_name="Create draft")
+        await _submit_studio(page)
         assert "visibility: draft" in draft.read_text()
         await page.locator(".fura-studio-crumb a").click()
         await page.locator(".fura-library select").select_option("draft")
@@ -2342,10 +2323,9 @@ async def test_studio_failed_save_keeps_body_editable_for_retry(
         await page.goto(base_url + "/docs/_author/studio?slug=docs/page&view=body")
         body = page.get_by_label("Page body", exact=True)
         await body.fill("A draft that must survive.")
-        save = page.get_by_role("button", name="Save source")
         status = page.locator(".fura-save-state")
         await page.route("**/studio/save", lambda route: route.abort(), times=1)
-        await save.click()
+        await _apply_studio(page)
         await expect(status).to_contain_text("connection")
         await expect(body).to_be_editable()
         await page.route(
@@ -2353,13 +2333,13 @@ async def test_studio_failed_save_keeps_body_editable_for_retry(
             lambda route: route.fulfill(status=403, json={"error": "Session expired"}),
             times=1,
         )
-        await save.click()
+        await _apply_studio(page)
         await expect(status).to_contain_text("access")
         await expect(body).to_be_editable()
         await expect(body).to_have_value("A draft that must survive.")
         assert path.read_text() == original
-        await save.click()
-        await expect(status).to_have_text("Saved")
+        await _apply_studio(page)
+        await expect(status).to_have_text("Applied")
         await expect(body).to_be_editable()
         assert path.read_text().endswith("A draft that must survive.")
     finally:
@@ -2399,7 +2379,7 @@ async def test_studio_section_and_recovery(
             == "Choose"
         )
         await editor.fill(section.replace("Choose", "Pick"))
-        await page.get_by_role("button", name="Save source").click()
+        await _apply_studio(page)
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         assert path.read_text() == original.replace("Choose", "Pick")
         await page.keyboard.press("Escape")
@@ -2422,6 +2402,13 @@ async def test_studio_section_and_recovery(
         await other.close()
         page = await context.new_page()
         await page.goto(url)
+        await expect(page.get_by_label("Visual editor")).to_contain_text("Enter a name.")
+        await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
+        await expect(page.locator("[data-open-recovery]")).to_be_hidden()
+        await page.goto("about:blank")
+        await page.goto(url + "#drafts")
+        await expect(page.locator("[data-recovery-panel]")).to_be_visible()
+        await page.keyboard.press("Escape")
         trigger = page.get_by_role("button", name="Recover drafts")
         await expect(trigger).to_be_visible()
         await expect(page.locator("[data-recovery-panel]")).to_be_hidden()
@@ -2460,7 +2447,7 @@ async def test_studio_section_and_recovery(
         await expect(page.get_by_label("Markdown source")).to_have_value(
             original.replace("Choose", "Enter")
         )
-        await page.get_by_role("button", name="Save source").click()
+        await _apply_studio(page)
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         assert path.read_text() == original.replace("Choose", "Enter")
         await page.goto(base + "/docs/page/")
@@ -2478,7 +2465,7 @@ async def test_studio_section_and_recovery(
         body = await full.input_value()
         assert "Type a name." in body and "## Next" in body
         assert await full.evaluate("e => e.value.slice(e.selectionStart, e.selectionEnd)") == "Type"
-        await page.get_by_role("button", name="Save source").click()
+        await _apply_studio(page)
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         assert path.read_text() == original.replace("Choose", "Type")
         await page.goto(base + "/docs/page/")
@@ -2547,6 +2534,9 @@ async def test_studio_recovery_new_page(browser: Browser, author_server: tuple[s
         await page.goto(base + "/docs/_author/studio?new=1&slug=docs/intro&title=Intro&view=body")
         await page.get_by_label("Page body").fill("New page in progress")
         await _expect_private_backup(page)
+        await page.reload()
+        await expect(page.get_by_label("Page body")).to_have_value("New page in progress")
+        await expect(page.locator(".fura-save-state")).to_have_text("Draft saved")
         await page.close(run_before_unload=False)
         assert not (path.parent / "intro.md").exists()
         page = await context.new_page()
@@ -2558,7 +2548,7 @@ async def test_studio_recovery_new_page(browser: Browser, author_server: tuple[s
         await expect(page.get_by_label("Markdown source")).to_have_value(
             re.compile("New page in progress")
         )
-        await _submit_studio(page, button_name="Create draft")
+        await _submit_studio(page)
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         assert "New page in progress" in (path.parent / "intro.md").read_text()
     finally:
@@ -2624,7 +2614,7 @@ async def test_studio_visual_components(browser: Browser, author_server: tuple[s
         assert "[[docs/target|target]]" in draft
         assert path.read_text() == original
         await _expect_private_backup(page)
-        await page.get_by_role("button", name="Save source").click()
+        await _apply_studio(page)
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         await visual.get_by_role("button", name="Python").click()
         await expect(visual.get_by_text("print(1)")).to_be_visible()
@@ -2796,7 +2786,7 @@ async def test_studio_publication(browser: Browser, author_server: tuple[str, Pa
         body = page.get_by_label("Page body")
         await body.fill((await body.input_value()).replace("browser SSE", "a new revision"))
         await menu.click()
-        await expect(panel).to_contain_text("Saved → Edits")
+        await expect(panel).to_contain_text("Draft changes")
         await expect(panel.locator('[data-effect="Updated"]')).to_have_count(3)
         await expect(panel.locator("[data-impact-plan]")).to_be_hidden()
         for name in ("Website", "Search", "AI"):
@@ -2812,10 +2802,10 @@ async def test_studio_publication(browser: Browser, author_server: tuple[str, Pa
         assert path.read_text() == original
         await page.keyboard.press("Escape")
         await expect(menu).to_be_focused()
-        await page.get_by_role("button", name="Save source").click()
+        await _apply_studio(page)
         await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
         await menu.click()
-        await expect(panel).to_contain_text("Opened → Saved")
+        await expect(panel).to_contain_text("Opened → File")
         await expect(panel.locator('[data-effect="Updated"]')).to_have_count(3)
         await panel.get_by_title("Review unpublishing").click()
         await expect(panel.locator('[data-effect="Removed"]')).to_have_count(3)
@@ -2902,4 +2892,109 @@ async def test_studio_fits_its_pane(browser: Browser, author_server: tuple[str, 
             }"""
         )
     finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_autosave_retries_and_discards_without_applying(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    context = await browser.new_context(viewport={"width": 320, "height": 700}, has_touch=True)
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    posts: list[str] = []
+    page.on("request", lambda req: posts.append(req.url) if req.method == "POST" else None)
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=body")
+        await page.locator("[data-recovery-panel] header").wait_for(state="attached")
+        body = page.get_by_label("Page body")
+        initial = await body.input_value()
+        status = page.locator(".fura-save-state")
+        await page.route("**/studio/save?recovery=1", lambda route: route.abort(), times=1)
+        await body.fill("Private work")
+        await body.press("Control+s")
+        await expect(page.locator("[data-recovery-state]")).to_have_text("Draft not saved")
+        guard = """() => !window.dispatchEvent(new Event("beforeunload", {cancelable:true}))"""
+        assert await page.evaluate(guard)
+        await page.get_by_role("button", name="Retry autosave").click()
+        await expect(status).to_have_text("Draft saved")
+        assert not await page.evaluate(guard)
+        await page.reload()
+        await expect(body).to_have_value("Private work")
+        await expect(status).to_have_text("Draft saved")
+        await expect(
+            page.locator('.fura-writing-bar > button[form="author-studio-form"]')
+        ).to_have_count(0)
+        assert posts and all(url.endswith("/studio/save?recovery=1") for url in posts)
+        page.once("dialog", lambda dialog: dialog.accept())
+        await page.locator(".fura-review summary").click()
+        await page.get_by_title("Discard private draft").click()
+        await expect(body).to_have_value(initial)
+        await expect(status).to_have_text("")
+        await page.reload()
+        await page.locator("[data-recovery-panel] header").wait_for(state="attached")
+        await expect(body).to_have_value(initial)
+        await expect(page.locator("[data-open-recovery]")).to_be_hidden()
+        assert path.read_text() == original
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_autosave_keeps_later_edits_and_parallel_drafts(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    context = await browser.new_context()
+    page = await context.new_page()
+    url = base + "/docs/_author/studio?slug=docs/page"
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def hold_first_write(route: Any) -> None:
+        response = await route.fetch()
+        started.set()
+        await release.wait()
+        await route.fulfill(response=response)
+
+    try:
+        await page.goto(url)
+        await page.locator("[data-recovery-panel] header").wait_for(state="attached")
+        await page.route("**/studio/save?recovery=1", hold_first_write, times=1)
+        source = page.locator("#author-studio-source")
+        await source.fill("First")
+        await asyncio.wait_for(started.wait(), timeout=5)
+        await source.fill("Second")
+        await source.press("Meta+s")
+        status = page.locator(".fura-save-state")
+        await expect(status).to_have_text("Saving…")
+        release.set()
+        await expect(status).to_have_text("Draft saved")
+        other = await context.new_page()
+        await other.goto(url)
+        await expect(other.locator("#author-studio-source")).to_have_value("Second")
+        await source.fill("Local tab")
+        await expect(status).to_have_text("Draft saved")
+        await other.locator("#author-studio-source").fill("Other tab")
+        await expect(other.locator(".fura-save-state")).to_have_text("Draft saved")
+        await page.reload()
+        await page.get_by_role("button", name="Recover drafts").click(timeout=5000)
+        rows = page.locator("[data-recovery-panel] [data-copy]")
+        await expect(rows).to_have_count(2)
+        await expect(source).to_have_value(original)
+        for row in await rows.all():
+            await row.get_by_title("Compare").click()
+        await expect(page.get_by_label("Recovery copy")).to_have_count(2)
+        await expect(rows.first.get_by_label("Recovery copy")).to_have_value("Other tab")
+        await expect(rows.last.get_by_label("Recovery copy")).to_have_value("Local tab")
+        assert path.read_text() == original
+    finally:
+        release.set()
         await context.close()

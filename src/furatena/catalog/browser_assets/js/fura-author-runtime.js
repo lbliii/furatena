@@ -25,7 +25,7 @@
     var saved = workspace.querySelector("[data-author-studio-saved]");
     if (saved && !saved.matches(".fura-save-state")) saved.hidden = dirty;
     button.disabled = dirty;
-    var message = dirty ? "Save changes before submitting for review." : "Review uses the saved revision.";
+    var message = dirty ? "Apply changes before submitting for review." : "Review uses the saved revision.";
     if (stale) {
       message = "The page changed. Copy your edits before reloading.";
       const review = form.closest("details");
@@ -57,7 +57,8 @@
   // A development server or the browser can navigate outside the author refresh path.
   window.addEventListener("beforeunload", function (event) {
     var editor = document.getElementById("author-studio-source");
-    if (!(editor instanceof HTMLTextAreaElement) || !studioHasDraft(editor)) return;
+    if (!(editor instanceof HTMLTextAreaElement) || !studioHasDraft(editor) ||
+        window.FuraRecovery?.isSaved(editor)) return;
     event.preventDefault();
     event.returnValue = true;
   });

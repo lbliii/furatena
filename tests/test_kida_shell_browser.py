@@ -1682,7 +1682,7 @@ async def test_studio_browser_remote_review_and_status(tmp_path, monkeypatch):
             await page.locator(".fura-review summary").click()
             submit = page.get_by_role("button", name="Submit for review")
             await expect(submit).to_be_disabled()
-            await page.get_by_role("button", name="Save source").click()
+            await page.get_by_role("button", name="Update file").click()
             await expect(page.locator("[data-author-studio-saved]")).to_be_visible()
             await page.locator(".fura-review summary").click()
             await expect(submit).to_be_enabled()

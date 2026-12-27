@@ -353,10 +353,13 @@
   function update() {
     const dirty = window.FuraAuthor.studioHasDraft(sourceField);
     const status = studio.querySelector(".fura-save-state");
-    status.textContent = dirty ? "Unsaved" : status.hasAttribute("data-author-studio-saved") ? "Saved" : "";
-    delete status.dataset.error;
     status.dataset.unsaved = String(dirty);
     if (dirty) status.removeAttribute("data-author-studio-saved");
+    const review = studio.querySelector(".fura-review");
+    const actions = review.querySelector("[data-draft-actions]");
+    actions.hidden = !dirty && studio.dataset.authorStudioMode !== "create";
+    review.hidden = actions.hidden && !review.querySelector("[data-impact], #author-studio-review");
+    actions.querySelector("[data-discard-draft]").hidden = !dirty || studio.dataset.authorStudioOk === "false";
     const source = sourceField.value;
     const content = bodyOnly ? editor.value : source.slice(frontmatter(source).length);
     const title = studio.querySelector(":scope > header h1");
@@ -461,8 +464,6 @@
     const toggle = studio.querySelector("[data-live-preview]");
     toggle.parentElement.hidden = false;
     toggle.checked = live;
-    const save = studio.querySelector('[form="author-studio-form"]');
-    save.title = save.getAttribute("aria-label") + (/Mac|iPhone|iPad/.test(navigator.platform) ? " (⌘ S)" : " (Ctrl S)");
     studio.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (button?.dataset.editArea && !editor.readOnly && !editor.disabled) {
@@ -544,7 +545,9 @@
     if (rich) setArea(true, true);
     window.FuraRecovery?.bind(studio, source => {
       sourceField.value = source;
-      wholePage(false);
+      if (section && (!source.startsWith(section.before) || !source.endsWith(suffix) ||
+          source.length < section.before.length + suffix.length)) wholePage(false);
+      else setArea(bodyOnly, visual);
       setView("write");
       sourceField.dispatchEvent(new Event("input", {bubbles: true}));
     });
@@ -569,7 +572,8 @@
       return;
     }
     if (event.key === "Escape" && section && editor?.isConnected &&
-        !window.FuraAuthor.studioHasDraft(sourceField) && !event.defaultPrevented &&
+        (!window.FuraAuthor.studioHasDraft(sourceField) || window.FuraRecovery?.isSaved(sourceField)) &&
+        !event.defaultPrevented &&
         !document.querySelector("dialog[open]")) {
       studio.querySelector("[data-return-page]")?.click();
       return;
@@ -578,7 +582,7 @@
     const key = event.key.toLowerCase();
     if (key === "s") {
       event.preventDefault();
-      if (!editor.readOnly && !editor.disabled) editor.form.requestSubmit();
+      if (!editor.readOnly && !editor.disabled) window.FuraRecovery?.flushNow();
     } else if (event.target === editor && ["b", "i", "k"].includes(key)) {
       event.preventDefault();
       format({b: "bold", i: "italic", k: "link"}[key]);
@@ -589,7 +593,7 @@
     const ctx = event.detail.ctx;
     if (ctx.sourceElement !== editor.form) {
       if (ctx.target?.contains(studio) && ctx.target !== studio &&
-          window.FuraAuthor.studioHasDraft(sourceField) &&
+          window.FuraAuthor.studioHasDraft(sourceField) && !window.FuraRecovery?.isSaved(sourceField) &&
           !window.confirm("Leave this page and discard unsaved changes?")) {
         event.preventDefault();
       }
@@ -605,7 +609,7 @@
     const status = studio.querySelector(".fura-save-state");
     delete status.dataset.error;
     delete status.dataset.unsaved;
-    status.textContent = "Saving…";
+    status.textContent = "Applying…";
   });
   document.addEventListener("htmx:before:swap", event => {
     const ctx = event.detail.ctx;
@@ -628,8 +632,8 @@
     const status = studio.querySelector(".fura-save-state");
     status.dataset.error = "";
     status.textContent = denied
-      ? "Save failed · check your access and retry"
-      : "Save failed · check your connection and retry";
+      ? "Apply failed · check your access and retry"
+      : "Apply failed · check your connection and retry";
   });
   window.FuraStudio = {bind};
 })();

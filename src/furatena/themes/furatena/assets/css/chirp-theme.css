@@ -8510,7 +8510,30 @@ main#author-studio-workspace[data-view] .chirp-theme-author-studio__split {
   color: var(--kit-label, var(--fura-on-accent));
   padding-inline: .625rem;
 }
-.fura-review [data-impact] + form {
+.fura-review [data-draft-actions]:not([hidden]) {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: var(--studio-unit);
+  min-width: 0;
+  padding: var(--studio-unit);
+}
+.fura-review [data-draft-actions] small:first-child {
+  flex: 1;
+  /* Clip the directory first and preserve the filename on narrow screens. */
+  direction: rtl;
+  text-align: left;
+  color: var(--fura-text-muted);
+  font-size: var(--studio-caption);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fura-review [data-draft-actions] [form="author-studio-form"] {
+  padding-inline: var(--fura-spacing-sm);
+  gap: var(--studio-unit);
+}
+.fura-review [data-impact] ~ #author-studio-review {
   padding: .375rem .5rem 0;
   border-top: var(--studio-rule);
   font-size: var(--studio-caption);

@@ -148,7 +148,7 @@
       const source = field.value;
       const baseline = action === "edit" && !dirty() && opening !== field.defaultValue ? opening : "";
       find("comparison").textContent = action !== "edit" ? "Visibility change" :
-        dirty() ? "Saved → Edits" : baseline ? "Opened → Saved" : "Public output";
+        dirty() ? "Draft changes" : baseline ? "Opened → File" : "Public output";
       if (stale() || (action !== "edit" && dirty())) {
         message.textContent = "Page changed. Reopen review.";
         return;
@@ -184,11 +184,11 @@
         if (confirming) find("comparison").textContent = isPublic ? "Public → Draft" : "Draft → Public";
         message.textContent = "";
         draw(list, data.surfaces, !confirming && !dirty() && !baseline);
-        change.hidden = dirty() && !!studio.querySelector("#author-studio-review");
+        change.hidden = dirty();
         back.hidden = apply.hidden = !confirming;
         plan.hidden = confirming || dirty() || !["public", "draft"].includes(data.visibility);
         find("visibility-note").textContent = confirming ? "Deploy separately" :
-          dirty() ? "Save before changing visibility" : "Saved · " + data.visibility;
+          "File · " + data.visibility;
         window.FuraAuthor.tool(plan, isPublic ? "unpublish" : "rocket",
           isPublic ? "Review unpublishing" : "Review publishing");
         apply.textContent = isPublic ? "Make draft" : "Make public";
