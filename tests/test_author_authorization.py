@@ -599,3 +599,78 @@ def test_organizer_paths_and_concurrent_changes(
         response = asyncio.run(client.get(f"/docs/{path}/?a=1"))
         assert response.status == 307
         assert dict(response.headers)["location"] == "/docs/second/?a=1"
+
+
+def test_studio_feedback_is_revision_scoped_and_requires_independent_approval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog._studio_feedback import feedback
+    from furatena.catalog.gateway_identity import map_gateway_claims
+
+    root = tmp_path / "site"
+    main(["init", str(root), "--name", "Feedback"])
+    docs = DocsApp.from_paths(
+        root / "docs.yaml",
+        repo_root=root,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+    )
+    docs._ensure_catalog()
+    session = {}
+
+    def sign_in(actor: str, role: str = "contributor") -> None:
+        session.clear()
+        session["fura_author_subject"] = map_gateway_claims(
+            {**docs.config.identity.to_meta(), "sub": actor, "roles": [role]},
+            trusted_transport=True,
+        ).to_session()
+
+    monkeypatch.setattr("furatena.catalog.docs_app.get_session", lambda: session)
+    monkeypatch.setattr("furatena.catalog._studio_recovery.get_session", lambda: session)
+    page = root / "content/docs/get-started.md"
+    original = _source_revision(page)
+    fields = {"slug": "docs/get-started", "source_revision": original}
+    source = "Work in progress."
+
+    def run(action: str, **extra: str):
+        return feedback(docs, {**fields, "action": action, **extra})
+
+    sign_in("writer", "publisher")
+    assert run("mine")[0] == {"thread": ""}
+    share, status = run("share", source=source)
+    assert status == 200
+    fields.update(thread=share["thread"], version="1")
+    assert run("approve")[1] == 403
+    sign_in("viewer", "reader")
+    assert run("read")[1] == 403
+    sign_in("reviewer")
+    assert run("mine")[0] == {"thread": ""}
+    assert run("read")[0]["source"] == source
+    assert run("approve")[1] == 403
+    assert run("revoke")[1] == 403
+    sign_in("reviewer", "publisher")
+    assert run("approve")[0]["approved"] == "reviewer"
+    assert run("post", text="stale")[1] == 409
+    fields["version"] = "2"
+    assert run("post", quote="missing", replacement="fix")[1] == 422
+    updated, status = run("post", text="Try this", quote="Work", replacement="Draft")
+    assert status == 200 and not updated["approved"]
+    note = updated["notes"][0]["id"]
+    fields["version"] = "3"
+    assert run("approve")[1] == 409
+    assert run("accept", note=note, source=source)[1] == 403
+    sign_in("writer")
+    assert run("accept", note=note, source="other text")[1] == 409
+    accepted, status = run("accept", note=note, source=source)
+    assert status == 200 and accepted["proposed"] == "Draft in progress."
+    assert _source_revision(page) == original
+    fields["version"] = "4"
+    next_share, status = run("share", source=accepted["proposed"])
+    assert status == 200 and next_share["thread"] != share["thread"]
+    assert run("read")[1] == 404
+    fields.update(thread=next_share["thread"], version="1")
+    assert run("read")[0]["notes"] == []
+    page.write_text("Changed outside Studio.")
+    assert run("read")[1] == 409
+    assert run("post", text="outdated")[1] == 409
+    assert run("read", source_revision=_source_revision(page))[1] == 404

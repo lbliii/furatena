@@ -31,6 +31,7 @@ from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
 from furatena.catalog import _reader_questions
+from furatena.catalog._studio_feedback import feedback
 from furatena.catalog._studio_impact import studio_impact
 from furatena.catalog._studio_pages import organize
 from furatena.catalog._studio_publication import verify_publication
@@ -819,6 +820,36 @@ def register_author_routes(docs: Any, app: App) -> None:
         form = await request.form()
         source_text = str(form.get("source") or "")
         mode = str(form.get("mode") or "").strip()
+        if mode == "feedback" or "feedback" in request.query:
+            self._ensure_catalog()
+            denied = self._browser_author_denial("submit_review")
+            if denied is not None:
+                return denied.with_header("Cache-Control", "private, no-store")
+            try:
+                payload, status = await asyncio.to_thread(
+                    feedback,
+                    self,
+                    {
+                        k: str(form.get(k) or "")
+                        for k in (
+                            "action",
+                            "slug",
+                            "source_revision",
+                            "source",
+                            "thread",
+                            "version",
+                            "text",
+                            "quote",
+                            "replacement",
+                            "note",
+                        )
+                    },
+                )
+            except sqlite3.Error, OSError:
+                payload, status = {"ok": False}, 503
+            return _json_response(payload, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
         if mode == "recovery" or "recovery" in form or "recovery" in request.query:
             self._ensure_catalog()
             denied = self._browser_author_denial("read")

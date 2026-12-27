@@ -3551,3 +3551,94 @@ async def test_icon_hints_follow_author_controls_without_shifting_focus(
         await expect(insert).to_be_focused()
     finally:
         await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_shared_feedback(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    original = path.read_text()
+    writer = await browser.new_page()
+    reviewer = await browser.new_page(viewport={"width": 320, "height": 740})
+    try:
+        for page in (writer, reviewer):
+            page.set_default_timeout(5000)
+        await writer.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+            value: {writeText: async text => {window.reviewLink = text;}}
+        })""")
+        await writer.goto(base + "/docs/_author/studio?slug=docs/page&view=visual")
+        editor = writer.locator(".ProseMirror")
+        await editor.locator("p").first.click()
+        await editor.locator("p").first.evaluate(
+            "p => getSelection().setBaseAndExtent(p.firstChild,0,p.firstChild,5)"
+        )
+        await writer.locator(".fura-popover[popover]").get_by_title("Comments").click()
+        panel = writer.get_by_role("dialog", name="Comments")
+        await expect(panel.locator("q").first).to_have_text("Hello")
+        await panel.get_by_label("Comment", exact=True).fill("Keep it concise.")
+        await panel.get_by_title("Post comment").click()
+        await expect(panel.locator("[data-notes]")).to_contain_text("Keep it concise.")
+        await panel.get_by_title("Copy review link").click()
+        await expect(panel.get_by_role("status")).to_contain_text("Link copied")
+        link = await writer.evaluate("window.reviewLink")
+        assert link.startswith(base + "/docs/_author/studio?slug=docs%2Fpage&view=visual#feedback-")
+        await reviewer.goto(link)
+        shared = reviewer.get_by_role("dialog", name="Comments")
+        await expect(shared.locator("[data-notes]")).to_contain_text("Keep it concise.")
+        await expect(shared.get_by_title("Approve snapshot")).to_be_hidden()
+        await expect(shared.get_by_title("Resolve comment")).to_have_count(0)
+        paragraph = shared.locator("[data-excerpt] p").first
+        await paragraph.evaluate(
+            """p => {getSelection().setBaseAndExtent(p.firstChild,0,p.firstChild,5);
+            p.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));}"""
+        )
+        await shared.get_by_title("Suggest replacement").click()
+        await shared.get_by_label("Replacement", exact=True).fill("Hi")
+        await shared.get_by_title("Post comment").click()
+        await expect(shared.locator("ins")).to_have_text("Hi")
+        assert await shared.evaluate(
+            "el=>el.scrollWidth <= el.clientWidth && el.offsetWidth <= innerWidth"
+        )
+        await paragraph.evaluate(
+            """p => {getSelection().setBaseAndExtent(p.firstChild,6,p.firstChild,10);
+            p.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));}"""
+        )
+        await shared.get_by_title("Suggest replacement").click()
+        await shared.get_by_label("Replacement", exact=True).fill("via")
+        await shared.get_by_title("Post comment").click()
+        await expect(shared.locator("ins")).to_have_count(2)
+        await panel.get_by_title("Refresh comments").click()
+        await panel.get_by_title("Resolve comment").click()
+        await expect(panel.locator("[data-notes]")).to_contain_text("Resolved")
+        await panel.get_by_title("Accept suggestion").last.click()
+        await expect(panel).to_be_hidden()
+        await expect(editor).to_contain_text("Hi from browser SSE.")
+        await editor.locator("p").first.click()
+        await writer.keyboard.press("End")
+        await writer.keyboard.type(" More.")
+        await expect(editor).to_contain_text("More.")
+        await expect(writer.locator(".fura-save-state")).to_have_text("Draft saved")
+        assert path.read_text() == original
+        await writer.locator(".fura-review summary").click()
+        await writer.locator(".fura-review").get_by_title("Comments").click()
+        await expect(panel.get_by_role("status")).to_contain_text("Earlier snapshot")
+        await expect(panel.locator("[data-notes]")).to_contain_text("Accepted")
+        await panel.get_by_title("Compare with draft").click()
+        compare = panel.get_by_label("Current draft")
+        assert await compare.evaluate("e=>e.value.slice(e.selectionStart,e.selectionEnd)") == "from"
+        await panel.get_by_title("Replace selected text").click()
+        await expect(editor).to_contain_text("Hi via browser SSE. More.")
+        await expect(writer.locator(".fura-save-state")).to_have_text("Draft saved")
+        assert path.read_text() == original
+        await writer.locator(".fura-review summary").click()
+        await writer.locator(".fura-review").get_by_title("Comments").click()
+        writer.once("dialog", lambda dialog: dialog.accept())
+        await panel.get_by_title("Revoke link and delete comments").click()
+        await expect(panel).to_be_hidden()
+        await shared.get_by_title("Refresh comments").click()
+        await expect(shared.get_by_role("status")).to_have_text("This review link expired.")
+        await expect(shared.locator("[data-excerpt]")).to_be_empty()
+    finally:
+        await writer.close()
+        await reviewer.close()

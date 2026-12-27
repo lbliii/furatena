@@ -2,6 +2,14 @@
 
 A trusted Studio writer can send **one saved Markdown page** to a draft GitHub pull request. The reviewer gets the commit and a protected preview of the saved page. A release operator can verify the merged file before selecting a deployment. Submitting, merging and deploying are separate actions.
 
+## Get feedback before applying a file
+
+Select a phrase in Studio and choose **Comments**, or open **Review → Comments**. On existing pages, **Copy review link** shares a fixed snapshot of the whole draft, including its Markdown metadata and changes outside the current section. Add a comment first to include a question in the snapshot. Only editors who already have access to the page can open the link. The snapshot stays separate from private autosaves. Sharing, commenting and approving leave the source, GitHub and published site untouched.
+
+Select a unique phrase in the preview to suggest a replacement. Use **Refresh comments** to see new feedback. The owner can resolve a comment, dismiss a suggestion, or accept it into the private draft. When the draft has changed, use **Compare with draft**, select the intended text and confirm the replacement. A different publisher identity can approve the exact snapshot once comments are resolved. New comments clear that decision. Accepted suggestions need a new snapshot. A local server sharing a single author identity cannot provide independent approval.
+
+The author server stores one review per owner and page in private state for seven days. Verified gateway identities can reopen their own reviews across sessions. Local ownership is browser-session specific. **Share new snapshot** replaces the link and comments after confirmation. The owner can revoke access sooner. Access is checked again on every request, and a changed source file invalidates the old review. Studio approval is advisory and cannot satisfy a GitHub approval or authorize deployment.
+
 ## Choose the review transport
 
 Unset the review settings to hide the controls. For an in-process rehearsal set `FURA_STUDIO_REVIEW_REPOSITORY` and `FURA_STUDIO_REVIEW_BASE` only. Studio allocates local review numbers, keeps submissions in memory and never contacts GitHub. Its test approval gate rejects the writer and stale approvals. Local reviews disappear on restart.

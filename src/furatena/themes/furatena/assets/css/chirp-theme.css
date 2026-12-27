@@ -9921,3 +9921,81 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   @media (scripting:none) {& button {display:none}}
 }
 #author-dashboard [data-question-feedback]:empty {display:none}
+/* Fixed snapshot and the conversation share one temporary reading surface. */
+#author-studio-workspace {
+  & .fura-impact-bar [data-comments] { margin-inline-start:auto; }
+  & dialog[data-feedback] {
+    position:fixed; inset:0; margin:auto; padding:0;
+    width:min(95vw,46rem); max-height:88dvh;
+    border:var(--studio-rule); border-radius:var(--fura-radius-lg);
+    background:var(--fura-surface); color:var(--fura-text);
+    font:500 var(--studio-small)/1.45 var(--fura-ui-font-family);
+    overflow-wrap:anywhere;
+    &[open] { display:flex; flex-direction:column; }
+    &::backdrop { background:color-mix(in srgb, var(--fura-text) 30%,transparent); }
+    & :is(header,[data-compose] > div,[data-notes] section > div):not([hidden]) {
+      display:flex; align-items:center; gap:var(--studio-unit);
+    }
+    & strong, & q { margin-inline-end:auto; min-width:0; }
+    & header { padding:var(--studio-unit) var(--fura-spacing-sm); }
+    & header strong { margin-inline-start:var(--studio-unit); }
+    & button {
+      border:0; background:transparent; color:var(--fura-text); flex-shrink:0;
+      &:is(:hover,:focus-visible,[aria-pressed=true]) { background:var(--studio-tint); color:var(--fura-accent); }
+      &[disabled] { opacity:.5; cursor:default; }
+    }
+    & [data-approve], & [data-post] { color:var(--fura-accent); }
+    &[aria-busy] button:not([data-dismiss]) { opacity:.5; cursor:progress; }
+    & [data-notice] { padding:0 var(--fura-spacing) var(--fura-spacing-sm); }
+    & small { color:var(--fura-text-muted); font-size:var(--studio-caption); }
+    & [data-reading] {
+      min-height:3rem; overflow:auto; overscroll-behavior:contain; border-block:var(--studio-rule);
+      display:grid; grid-template-columns:minmax(0,1fr); align-items:start;
+    }
+    & [data-excerpt] { padding:var(--fura-spacing); font:400 var(--studio-body, 1rem)/1.6 var(--fura-ui-font-family); overflow:auto; }
+    & [data-excerpt] > :first-child { margin-top:0; }
+    & [data-excerpt] :is(h1,h2,h3) { font-size:1.2em; line-height:1.3; }
+    & [data-notes] {
+      grid-row:1; overflow:auto;
+      &:empty { display:none; }
+    }
+    & [data-notes] section { padding:var(--fura-spacing-sm) var(--fura-spacing); border-bottom:var(--studio-rule); }
+    & [data-notes] p { margin:var(--studio-unit) 0 0; white-space:pre-wrap; }
+    & q, & ins {
+      display:block; font-size:var(--studio-caption); color:var(--fura-text-muted);
+      max-height:5lh; overflow:auto; white-space:pre-wrap;
+    }
+    & ins { color:var(--fura-accent); text-decoration:none; }
+    & [data-compose] { padding:var(--fura-spacing-sm); }
+    & :is(input,textarea) {
+      margin:0; padding:var(--studio-unit) var(--fura-spacing-sm); box-sizing:border-box;
+      min-width:0; width:100%; min-height:var(--studio-tool); max-height:20dvh;
+      resize:vertical; background:var(--fura-surface); color:inherit;
+      border:var(--studio-rule); border-radius:var(--fura-radius); font:inherit;
+    }
+    & [data-proposal] { margin-bottom:var(--studio-unit); }
+    @media (min-width: 44rem) {
+      & [data-reading]:has([data-notes]:not(:empty)) {
+        grid-template-columns:minmax(0,3fr) minmax(0,2fr);
+        & [data-notes] { grid-column:2; border-inline-start:var(--studio-rule); }
+      }
+    }
+    @media (max-width: 44rem) {
+      & :is(input,textarea) { font-size:1rem; }
+    }
+  }
+}
+#author-studio-workspace dialog[data-feedback] [data-retarget] {
+  flex-wrap:wrap;
+  & small { margin-inline-end:auto; }
+  & textarea { font-family:var(--fura-mono-font-family); }
+}
+#author-studio-workspace dialog[data-feedback] {
+  & button[data-passage] {
+    display:block; text-align:start; padding:0; max-width:100%; font:inherit;
+    & q { color:var(--fura-accent); }
+  }
+  & [data-excerpt]::highlight(studio-phrase) {
+    color:var(--fura-text); background:color-mix(in srgb, var(--fura-accent) 24%,transparent);
+  }
+}
