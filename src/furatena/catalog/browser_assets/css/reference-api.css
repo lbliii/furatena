@@ -827,8 +827,9 @@
         & .fura-client-route { position: sticky; top: 0; z-index: 4; padding: .55rem; gap: .35rem; }
         & .fura-client-route code { font-size: var(--size-sample,.8125rem); max-height: 3em; }
         @media (max-width: 30rem) {
-          & .fura-client-route code { order: 1; flex-basis: 100%; }
-          & .fura-client-route .fura-verb { margin-inline-end: auto; }
+          & .fura-client-route { flex-wrap: nowrap; gap: .2rem; padding: .35rem; }
+          & .fura-client-route code { min-width: 0; }
+          & .fura-client-route :is(.fura-verb, button) { flex: none; }
         }
         & .fura-client-dock, & .fura-client-search { position: static; }
         & .fura-client-tools { gap: .24rem; & :is(button,select) { padding: .36rem; font-size: .81rem; } }
