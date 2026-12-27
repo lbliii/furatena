@@ -219,7 +219,6 @@
   #page-root:has(.docs-modes) .prose :is(h1,h2,h3,h4) {
     font-family: var(--interface);
     letter-spacing: -.03em;
-    scroll-margin-top: 70px;
   }
   #page-root:has(.docs-modes) .prose h2 { font-size: 20px; }
   #page-root:has(.docs-modes) .prose :is(th,td) { font: 14px/1.55 var(--interface); }
