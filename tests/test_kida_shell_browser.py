@@ -947,13 +947,19 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
             quick = page.get_by_role("switch", name="Dark mode")
             await expect(quick).to_be_checked()
             panel = page.locator("#reader-sections")
-            trigger = page.get_by_role("button", name="All sections", exact=True)
+            trigger = page.locator('#docs-sidebar button[popovertarget="reader-sections"]')
+            drawer = page.get_by_role("button", name="Toggle navigation sidebar")
             field = panel.get_by_role("searchbox")
 
             async def check_sections(background: str) -> None:
                 await expect(page.locator("#page-root")).to_have_attribute(
                     "data-fura-surface", "catalog"
                 )
+                await expect(page.locator("[data-reader-guide]")).to_have_attribute(
+                    "data-ready", "true"
+                )
+                await drawer.tap()
+                await expect(trigger).to_be_visible()
                 await trigger.tap()
                 await expect(panel).to_be_visible()
                 await expect(panel).to_have_css("background-color", background)
@@ -963,6 +969,8 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
                 await expect(panel.get_by_text("Operate", exact=True)).to_be_hidden()
                 await panel.get_by_role("button", name="Close").tap()
                 await expect(panel).to_be_hidden()
+                await page.keyboard.press("Escape")
+                await expect(trigger).to_be_hidden()
 
             await check_sections("rgb(12, 36, 36)")
             # Click the incoming header before deferred enhancements can update its ARIA state.
@@ -1531,6 +1539,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
             assert "/catalog.json" not in requests
             backlinks = page.get_by_role("button", name="Backlinks", exact=True)
+            await page.get_by_role("button", name="Open page actions").click()
             await backlinks.click()
             await page.locator("#reader-links [data-catalog-explorer]").click()
             explorer = page.get_by_role("dialog", name="Catalog explorer")
@@ -1551,7 +1560,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(explorer.locator("pre")).to_contain_text("fura serve")
             await expect(explorer.locator('a[href$="semantic.json"]')).to_be_visible()
             await page.keyboard.press("Escape")
-            await expect(backlinks).to_be_focused()
+            await expect(page.get_by_role("button", name="Open page actions")).to_be_focused()
             await page.goto(ORIGIN + "/portal/")
             await page.locator('[data-catalog-explorer="map"]').click()
             await expect(title).to_have_text("Catalog map")

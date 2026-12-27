@@ -194,9 +194,17 @@
     headings.forEach((heading, index) => {
       if (index === activeIndex) {
         heading.link.classList.add('active');
+        heading.link.setAttribute('aria-current', 'location');
       } else {
         heading.link.classList.remove('active');
+        heading.link.removeAttribute('aria-current');
       }
+    });
+
+    // The compact outline mirrors these anchors, including repeated titles.
+    document.querySelectorAll('[data-reader-outline] nav a').forEach(link => {
+      if (link.hash === activeLink?.hash) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
     });
 
     // Handle group expand/collapse (using native [open] attribute)
@@ -460,7 +468,7 @@
             expandAncestorDetails(target);
           }
 
-          const offsetTop = target.offsetTop - 100; // Account for fixed header
+          const offsetTop = window.scrollY + target.getBoundingClientRect().top - 100;
           window.scrollTo({
             top: offsetTop,
             behavior: prefersReducedMotion() ? 'auto' : 'smooth'
@@ -473,7 +481,7 @@
           }
 
           // Update URL without jumping
-          history.replaceState(null, '', '#' + id);
+          if (location.hash !== item.hash) history.pushState(history.state, '', item.hash);
         }
       });
     });
