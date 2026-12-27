@@ -102,6 +102,33 @@
         padding: 0;
         list-style: none;
         li[hidden] { display: none; }
+        .fura-package:not([hidden]) {
+          display: flex;
+          grid-column: 1 / -1;
+          align-items: center;
+          gap: var(--reader-control-gap);
+          button {
+            appearance: none;
+            box-sizing: border-box;
+            min-height: var(--reader-row);
+            min-width: 0;
+            border: var(--reader-hit-border, 0);
+            border-radius: var(--reader-hit-radius, var(--reader-radius));
+            padding: 0 var(--reader-control-gap);
+            background: transparent padding-box;
+            color: var(--py-accent);
+            cursor: pointer;
+            font: 650 var(--reader-body)/1.4 var(--py-mono);
+            white-space: normal;
+            overflow-wrap: anywhere;
+            text-align: start;
+            &::before { content: "↳" / ""; margin-inline-end: var(--reader-control-gap); }
+            &:is(:hover, :focus-visible) { background-color: var(--py-fill); }
+            &:focus-visible { outline: var(--reader-focus-ring); }
+            &:active { background-color: var(--reader-pressed); }
+          }
+          small { color: var(--py-quiet); font: var(--reader-caption) var(--py-mono); }
+        }
         a[data-kind]::before { margin-right: .55rem; }
         a small {
           display: block;

@@ -1293,15 +1293,7 @@
           & .fura-py-namespace { color: var(--quiet); font-weight: 400; }
         }
       }
-      & .fura-package:not([hidden]) {
-        grid-column: 1/-1; align-items: center; gap: .6rem; margin-top: 1rem;
-        & button {
-          background: none; border: 0; cursor: pointer; font: 650 .95rem/1.4 var(--mono);
-          color: var(--accent); padding: .35rem 0; white-space: normal; overflow-wrap: anywhere;
-          &::before { content: "↳" / ""; margin-inline-end: .6rem; }
-        }
-        & small { color: var(--quiet); font: .8rem var(--mono); }
-      }
+      & .fura-package:not([hidden]) { align-items: center; margin-top: 1rem; }
     }
   }
   @container (min-width: 64rem) {

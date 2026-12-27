@@ -294,7 +294,7 @@
         },
         {
           "action": "click",
-          "selector": ".fura-code-viewer [aria-label=\"Edit\"]"
+          "selector": ".fura-code-viewer >> role=button[name=\"Edit\"]"
         },
         {
           "action": "visible",
