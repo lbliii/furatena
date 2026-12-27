@@ -748,11 +748,21 @@ def test_production_probe_uses_only_anonymous_get_and_rejects_redirects(monkeypa
 def test_studio_release_review_and_verify(tmp_path, monkeypatch):
     """Use actual Git trees, a second reader checkout and the public Studio endpoints."""
     from tests.test_author_review import _csrf
+    from tests.test_reader_mcp import call
 
     repo = Repository(tmp_path / "work")
     repo.env["FURA_STUDIO_REVIEW_LIVE_ORIGIN"] = "https://docs.example.com"
     monkeypatch.setenv("FURA_RUNTIME_STATE_ROOT", str(tmp_path / "state"))
     monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
+    state = tmp_path / "deployment"
+    deploy = ContentDeploymentStore(_config(state, max_bytes=8_000_000, max_files=300))
+    monkeypatch.setattr(deploy, "_checkout", repo.checkout)
+    monkeypatch.setenv("FURA_OUTPUT_ROOT", str(tmp_path / "public"))
+    monkeypatch.setenv("FURA_BASE_URL", "https://docs.example.com")
+    monkeypatch.setenv("FURA_IMAGE_DIGEST", "sha256:" + "c" * 64)
+    monkeypatch.setenv("FURA_BUILD_GIT_SHA", "d" * 40)
+    deploy.refresh()
+    original = deploy.active.resolve()
     start = repo.path / PAGE
     start.write_text(
         PUBLIC.replace("title:", "redirect_from: [/docs/old/]\ntitle:") + "[Next](/docs/next/)\n"
@@ -810,7 +820,10 @@ def test_studio_release_review_and_verify(tmp_path, monkeypatch):
 
     result = preview(first)
     assert result.status == 200 and "Second page." in result.text and "/docs/next/" in result.text
-    second.write_text(second.read_text() + "\nNew edit.\n")
+    second.write_text(
+        second.read_text()
+        + "\nNew edit.\n\n## Start the server\n\nRun the server with the cobalt command.\n"
+    )
     post("submit", 409, pages=pages, confirmed="1")
     pages = prepare()
     latest = post("submit", pages=pages, confirmed="1")["review"]
@@ -841,33 +854,32 @@ def test_studio_release_review_and_verify(tmp_path, monkeypatch):
         state="closed", merged=True, merged_at="2026-10-04T01:00:00Z", merge_commit_sha=merged
     )
     monkeypatch.setenv("FURA_BASE_URL", "https://docs.example.com")
-    checkout = tmp_path / "serve"
-    repo.checkout(checkout)
-    live = DocsApp.from_paths(
-        checkout / "app/docs.yaml",
-        repo_root=checkout,
-        autodoc=False,
-        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
-    )
-    reader = TestClient(live.create_app())
+    deploy.refresh(expected_active_commit=repo.base, requested_commit=merged)
+    monkeypatch.setenv("FURA_CONTENT_STATE_ROOT", str(state))
+
+    def serving():
+        generation = deploy.active.resolve()
+        monkeypatch.setenv("FURA_ACTIVE_CONTENT_GENERATION", generation.name)
+        checkout = generation / "source"
+        live = DocsApp.from_paths(
+            checkout / "app/docs.yaml",
+            repo_root=checkout,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, generation / "frozen", True, False),
+        )
+        return TestClient(live.create_app())
+
+    monkeypatch.setenv("FURA_READER_MCP", "1")
+    reader = serving()
     reads = []
     failures = set()
 
     def read(origin, path, media, deadline):
         assert origin == "https://docs.example.com"
         reads.append((path, media))
-        if path == "/meta.json":
-            return json.dumps(
-                {
-                    "build": {
-                        "railway": {"deployment_commit": merged, "build_commit": merged},
-                        "content": {"status": "embedded", "resolved_ref": merged},
-                    }
-                }
-            )
-        if path == "/readyz":
-            return '{"ok":true}'
-        response = asyncio.run(reader.get(path, headers={"Accept": media}))
+        with monkeypatch.context() as live_env:
+            live_env.setenv("FURA_CONTENT_REPOSITORY", "https://github.com/example/docs.git")
+            response = asyncio.run(reader.get(path, headers={"Accept": media}))
         if path in failures:
             return "stale"
         if media == "redirect":
@@ -888,12 +900,34 @@ def test_studio_release_review_and_verify(tmp_path, monkeypatch):
     verified = post("status", pages=pages)["review"]
     assert verified["deployment_status"] == "verified", (verified["checks"], reads)
     assert len(verified["checks"]) == 2
+    question = "How do I start the server?"
+    answer = asyncio.run(call(reader, "ask_docs", question=question))
+    assert answer["status"] == "answered" and "cobalt" in answer["passage"]
+    search = asyncio.run(reader.get("/search/suggest?q=How+do+I+start+the+server%3F"))
+    assert answer["passage"] in search.text and answer["url"] in search.text
+    pin = {"node_id": answer["node_id"], "revision": answer["revision"]}
+    assert "cobalt" in asyncio.run(call(reader, "read_citation", **pin))["markdown"]
     for target in ("/docs/next.md", "/docs/old/", "/docs/start/", "/search.json"):
         failures.clear()
         failures.add(target)
         result = post("status", pages=pages)["review"]
         assert result["deployment_status"] != "verified"
         assert not any(c.get("live_url") for c in result["checks"])
+    failures.clear()
+    deploy.rollback(actor="release-manager", reason="Check whole-set recovery")
+    assert deploy.active.resolve() == original
+    reader = serving()
+    assert post("status", pages=pages)["review"]["deployment_status"] == "rollback"
+    assert asyncio.run(reader.get("/docs/next/")).status == 404
+    restored = asyncio.run(reader.get("/search/suggest?q=How+do+I+start+the+server%3F"))
+    assert (
+        restored.status == 200
+        and "cobalt" not in restored.text
+        and "/docs/next/" not in restored.text
+    )
+    assert asyncio.run(call(reader, "read_citation", **pin)) == {"status": "unavailable"}
+    assert asyncio.run(call(reader, "ask_docs", question=question)) == {"status": "unanswered"}
+    assert "Original instructions." in asyncio.run(reader.get("/docs/start/")).text
     repo.pull["merge_commit_sha"] = first["head_commit"]
     post("status", 409, pages=pages)
     assert all(method == "GET" for method, _ in repo.calls)

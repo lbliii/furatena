@@ -2835,6 +2835,12 @@ async def test_question_sharing_is_explicit_and_actionable(
             inbox = page.locator("[data-reader-questions]")
             await inbox.locator("summary").click()
             await expect(inbox.locator("li a")).to_have_text(question)
+            await inbox.get_by_role("button", name="Assign to me").click()
+            await expect(inbox.get_by_role("button", name="Unassign me")).to_be_visible()
+            await inbox.get_by_role("button", name="Check answer").click()
+            await expect(inbox.locator("[data-answer-result]")).to_have_text(
+                "No public answer in this edition."
+            )
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             await inbox.locator("[data-answer-question]").click()
             await expect(page.locator('.fura-new-page [name="title"]')).to_have_value(question)

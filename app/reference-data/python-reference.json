@@ -1570,7 +1570,7 @@
       "url": "/api/furatena/catalog/author_benchmarks/"
     },
     {
-      "description": "Opt-in Studio review adapter. Only a single Markdown change can leave the checkout.\n\nGitHub is the durable source of PR identity. An authenticated commit message binds the original\nbase, file, tree and parent, allowing safe retries without retaining drafts or\ncredentials in a second store. A review does not grant publication authority.",
+      "description": "Opt-in Studio review adapter. Only validated Markdown changes can leave the checkout.\n\nGitHub is the durable source of PR identity. An authenticated commit message binds the original\nbase, file, tree and parent, allowing safe retries without retaining drafts or\ncredentials in a second store. A review does not grant publication authority.",
       "name": "furatena.catalog.author_github",
       "source_path": "src/furatena/catalog/author_github.py",
       "symbols": [
@@ -1595,7 +1595,18 @@
           "url": "/api/furatena/catalog/author_github/#furatenacatalogauthor_githubgithubapirequest"
         },
         {
-          "description": "One repository, one pinned checkout and a managed branch per page.",
+          "annotations": {
+            "files": "tuple[tuple[str, str], ...]",
+            "return": "tuple[str, str]"
+          },
+          "description": "Stable branch per path set, new review revision for any byte change.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.author_github.release_manifest",
+          "signature": "def release_manifest(files: tuple[tuple[str, str], ...]) -> tuple[str, str]",
+          "url": "/api/furatena/catalog/author_github/#furatenacatalogauthor_githubrelease_manifest"
+        },
+        {
+          "description": "One repository, one pinned checkout and a managed branch per page or release.",
           "kind": "class",
           "qualified_name": "furatena.catalog.author_github.GitHubReviewTransport",
           "signature": "GitHubReviewTransport(target: AuthorReviewTarget, env: Mapping[str, str])",
@@ -1664,7 +1675,7 @@
       "url": "/api/furatena/catalog/author_github/"
     },
     {
-      "description": "Review-only handoff of one saved Studio page. No merge or publication authority.",
+      "description": "Review-only handoff of Studio pages. No merge or publication authority.",
       "name": "furatena.catalog.author_review",
       "source_path": "src/furatena/catalog/author_review.py",
       "symbols": [
@@ -1719,6 +1730,7 @@
           "annotations": {
             "actor": "str",
             "base_ref": "str",
+            "files": "tuple[tuple[str, str], ...]",
             "public_eligible": "bool",
             "repository": "str",
             "repository_path": "str",
@@ -1730,7 +1742,7 @@
           "description": "",
           "kind": "class",
           "qualified_name": "furatena.catalog.author_review.ReviewSubmission",
-          "signature": "ReviewSubmission(repository, base_ref, source_key, slug, source_revision, source_text, actor, repository_path='', public_eligible=False)",
+          "signature": "ReviewSubmission(repository, base_ref, source_key, slug, source_revision, source_text, actor, repository_path='', public_eligible=False, files=())",
           "url": "/api/furatena/catalog/author_review/#furatenacatalogauthor_reviewreviewsubmission"
         },
         {
@@ -1815,6 +1827,7 @@
         {
           "annotations": {
             "current_revision": "str",
+            "files": "tuple[tuple[str, str], ...]",
             "pull_number": "int | None",
             "requested_revision": "str",
             "source_text": "str",
@@ -1823,8 +1836,18 @@
           "description": "",
           "kind": "class",
           "qualified_name": "furatena.catalog.author_review.PreviewRead",
-          "signature": "PreviewRead(status, pull_number, requested_revision, current_revision, source_text)",
+          "signature": "PreviewRead(status, pull_number, requested_revision, current_revision, source_text, files=())",
           "url": "/api/furatena/catalog/author_review/#furatenacatalogauthor_reviewpreviewread"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.author_review.PreviewRead.render",
+          "signature": "def render(self) -> str",
+          "url": "/api/furatena/catalog/author_review/#furatenacatalogauthor_reviewpreviewreadrender"
         },
         {
           "description": "Stores review-only pull identities. Implementations must not publish.",
@@ -14740,6 +14763,50 @@
         }
       ],
       "url": "/api/furatena/catalog/mcp_apps/"
+    },
+    {
+      "description": "Opt-in public reader tools. Never expose author tools or adopt caller permissions.",
+      "name": "furatena.catalog.mcp_reader",
+      "source_path": "src/furatena/catalog/mcp_reader.py",
+      "symbols": [
+        {
+          "annotations": {
+            "app": "DocsApp",
+            "edition": "str",
+            "question": "str",
+            "return": "dict[str, str]"
+          },
+          "description": "Use the reader's ranked passages and abstain when the edition or evidence is absent.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.mcp_reader.public_answer",
+          "signature": "def public_answer(app: DocsApp, question: str, edition: str) -> dict[str, str]",
+          "url": "/api/furatena/catalog/mcp_reader/#furatenacatalogmcp_readerpublic_answer"
+        },
+        {
+          "annotations": {
+            "app": "DocsApp",
+            "return": "MCPASGIApp"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.mcp_reader.reader_transport",
+          "signature": "def reader_transport(app: DocsApp) -> MCPASGIApp",
+          "url": "/api/furatena/catalog/mcp_reader/#furatenacatalogmcp_readerreader_transport"
+        },
+        {
+          "annotations": {
+            "request": "Request",
+            "return": "Response",
+            "transport": "MCPASGIApp"
+          },
+          "description": "Relay a bounded, stateless Milo response through the existing Chirp stack.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.mcp_reader.respond",
+          "signature": "async def respond(transport: MCPASGIApp, request: Request) -> Response",
+          "url": "/api/furatena/catalog/mcp_reader/#furatenacatalogmcp_readerrespond"
+        }
+      ],
+      "url": "/api/furatena/catalog/mcp_reader/"
     },
     {
       "description": "Stateless, read-only MCP over HTTP for an enterprise author workspace.",

@@ -84,3 +84,94 @@ async def test_hosted_reader_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         source.write_text(change)
         other = TestClient(_docs(root, preview=True).create_app())
         assert (await call(other, "read_citation", **pin)) == {"status": "unavailable"}
+
+
+async def test_reader_keeps_requested_edition_after_default_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Two legitimate answers differ by edition. A repointed default cannot retarget a citation."""
+    import subprocess
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+    from tests.support import copy_app_theme, write_minimal_docs_yaml
+
+    monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
+    monkeypatch.setenv("FURA_READER_MCP", "1")
+    remote = tmp_path / "remote"
+    content = remote / "docs"
+    content.mkdir(parents=True)
+
+    def git(*args: str):
+        subprocess.run(
+            (
+                "git",
+                "-c",
+                "user.name=Tests",
+                "-c",
+                "user.email=tests@example.org",
+                "-c",
+                "commit.gpgsign=false",
+                *args,
+            ),
+            cwd=remote,
+            check=True,
+            capture_output=True,
+        )
+
+    git("init", "-b", "main")
+    for command in ("indigo", "cobalt"):
+        (content / "server.md").write_text(
+            "---\ntitle: Server\n---\n\n## Start the server\n\n"
+            f"Run the server with the {command} command.\n"
+        )
+        git("add", "docs")
+        git("commit", "-m", command)
+        if command == "indigo":
+            git("tag", "v1.0.0")
+
+    def serving(generation: str):
+        root = tmp_path / generation
+        root.mkdir()
+        copy_app_theme(root, Path(__file__).resolve().parents[1] / "app")
+        config = root / "docs.yaml"
+        write_minimal_docs_yaml(config)
+        with config.open("a") as stream:
+            stream.write(
+                "mounts:\n  - id: docs\n    label: Docs\n    default: true\n"
+                f"    source:\n      provider: git\n      repo: {remote}\n      ref: main\n      path: docs\n"
+                "    editions:\n      source: tags\n      count: 1\n"
+            )
+        frozen = root / "frozen"
+        freeze_catalog(FreezeCatalogOptions(config, root, tmp_path, frozen, autodoc=False))
+
+        docs = DocsApp.from_paths(
+            config,
+            repo_root=tmp_path,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.PREVIEW, frozen, True, False),
+        )
+        return TestClient(docs.create_app())
+
+    question = "How do I start the server?"
+    monkeypatch.setenv("FURA_CHANNEL", "latest")
+    reader = serving("before")
+    first = await call(reader, "ask_docs", question=question, edition="1.0.0")
+    assert first["status"] == "answered" and "indigo" in first["passage"]
+    (content / "server.md").write_text(
+        (content / "server.md").read_text().replace("cobalt", "vermilion")
+    )
+    git("add", "docs")
+    git("commit", "-m", "Update the default release")
+    reader = serving("after")
+    latest = await call(reader, "ask_docs", question=question)
+    assert "vermilion" in latest["passage"]
+    assert first == await call(reader, "ask_docs", question=question, edition="1.0.0")
+    pin = {"node_id": first["node_id"], "revision": first["revision"]}
+    assert "indigo" in (await call(reader, "read_citation", **pin))["markdown"]
+    browser = await reader.get("/search/suggest?q=How+do+I+start+the+server%3F&edition=1.0.0")
+    assert "channel=1.0.0" in browser.text
+    assert first["passage"] in browser.text and "vermilion" not in browser.text
+    full = await reader.get("/search?q=How+do+I+start+the+server%3F&channel=1.0.0")
+    assert first["passage"] in full.text and "vermilion" not in full.text

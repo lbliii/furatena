@@ -598,7 +598,7 @@
   window.FuraPages = {bind};
 
   document.addEventListener("click", async event => {
-    const button = event.target.closest("[data-answer-question], [data-resolve-question]");
+    const button = event.target.closest("[data-answer-question], [data-resolve-question], [data-inbox-action]");
     if (!button) return;
     const box = button.closest("[data-reader-questions]");
     const row = button.closest("li");
@@ -618,14 +618,49 @@
       field.select();
       return;
     }
+    const action = button.dataset.inboxAction || "resolve";
+    const resolve = row.querySelector("[data-resolve-question]");
+    const result = row.querySelector("[data-answer-result]");
+    const fields = {[action]:resolve.dataset.resolveQuestion};
+    if (action === "resolve" && row.dataset.revision) fields.revision = row.dataset.revision;
+    if (row.hasAttribute("aria-busy")) return;
+    row.setAttribute("aria-busy","true");
     button.disabled = true;
     try {
       const response = await fetch("/search/questions", {
         method:"POST", mode:"same-origin", redirect:"error",
         headers:{"X-Fura-Question":"1", "X-CSRF-Token":root.querySelector('[name="_csrf_token"]').value},
-        body:new URLSearchParams({resolve:button.dataset.resolveQuestion}),
+        body:new URLSearchParams(fields),
       });
-      if (!response.ok || !(await response.json()).ok) throw new Error();
+      if (response.status === 409) {
+        result.textContent = "The answer changed. Check again before resolving.";
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error();
+      if (action === "claim" || action === "release") {
+        const label = row.querySelector("small");
+        label.textContent = label.textContent.split(" · ").slice(0,2).join(" · ") +
+          (data.owner ? " · " + data.owner : "");
+        button.dataset.inboxAction = data.owner ? "release" : "claim";
+        button.textContent = data.owner ? "Unassign me" : "Assign to me";
+        return;
+      }
+      if (action === "check") {
+        const answer = data.answer;
+        delete row.dataset.revision;
+        result.replaceChildren();
+        if (answer.status !== "answered") {
+          result.textContent = "No public answer in this edition.";
+          return;
+        }
+        row.dataset.revision = answer.revision;
+        result.append(el("small", "Public catalog · " + answer.edition), el("p",answer.passage));
+        const citation = el("a",answer.title);
+        citation.href = answer.url;
+        result.append(citation);
+        return;
+      }
       row.remove();
       const count = box.querySelectorAll("li").length;
       box.querySelector("summary span").textContent = count;
@@ -637,8 +672,10 @@
       status.textContent = "Question resolved";
       setTimeout(() => { if (status.textContent === "Question resolved") status.textContent = ""; }, 2000);
     } catch {
+      status.textContent = "Couldn’t update this question. Refresh and try again.";
+    } finally {
       button.disabled = false;
-      status.textContent = "Couldn’t resolve. Try again.";
+      row.removeAttribute("aria-busy");
     }
   });
 

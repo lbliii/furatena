@@ -46,6 +46,8 @@ def public_answer(app: DocsApp, question: str, edition: str) -> dict[str, str]:
     ):
         return missing
     app._ensure_catalog()
+    if app._search_edition(edition) != edition:
+        return missing
     user = AccessSubject.anonymous()
     with app.catalog.use_edition(edition):
         hits = app._search_hits(question, limit=6, channel=edition, subject=user)
@@ -95,7 +97,10 @@ def reader_transport(app: DocsApp) -> MCPASGIApp:
         ):
             return missing
         app._ensure_catalog()
-        with app.catalog.use_edition(node_id.split(":")[1]):
+        mount, edition, _ = node_id.split(":")
+        if not app.catalog.has_edition(mount, edition):
+            return missing
+        with app.catalog.use_edition(edition):
             node = app.catalog.get_by_node_id(node_id)
             if (
                 not node

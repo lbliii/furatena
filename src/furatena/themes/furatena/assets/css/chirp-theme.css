@@ -10079,6 +10079,11 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   }
 }
 
+#author-dashboard [data-search-summary] {
+  font-size:var(--studio-small); margin-block-end:var(--studio-gap);
+  & summary {padding:var(--studio-gap) var(--studio-gutter); cursor:pointer; font-weight:550}
+  & p, & small {display:block; margin:var(--studio-gap) var(--studio-gutter); overflow-wrap:anywhere}
+}
 #author-dashboard [data-reader-questions] {
   margin-block-end:var(--studio-gap);
   min-width:0;
@@ -10089,7 +10094,12 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   & li {display:flex; padding-inline-start:var(--studio-gutter); gap:var(--studio-gap)}
   & li a {flex:1; min-width:0; padding-block:var(--studio-gap); overflow-wrap:anywhere; text-decoration:none}
   & li a:hover {text-decoration:underline}
-  & li small {max-width:25%; overflow-wrap:anywhere}
+  & .question-copy {min-width:0; flex:1; padding-block:var(--studio-gap); overflow-wrap:anywhere}
+  & .question-copy > small {display:block; margin:0}
+  & [data-inbox-action] {font:inherit; padding:var(--studio-unit) var(--studio-gap) var(--studio-unit) 0;
+    color:var(--fura-accent); min-height:var(--studio-control)}
+  & [data-answer-result]:not(:empty) {padding:var(--studio-gap); background:var(--studio-tint)}
+  & [data-answer-result] a {display:block; text-decoration:underline}
   & button {flex:none; color:var(--fura-text); background:transparent; border:0; cursor:pointer}
   & button:is(:hover, :focus-visible) {background:var(--selection); color:var(--accent)}
   & summary {min-block-size:var(--studio-tool); align-content:center}

@@ -14,6 +14,7 @@ visibility = "str"
 choices = "list[str]"
 pages = "list[EditablePage]"
 questions = "list[ReaderQuestion]?"
+search_summary = "list[str]?"
 inbox_unavailable = "bool?"
 first = "int"
 last = "int"
@@ -22,6 +23,9 @@ previous = "str"
 next = "str"
 
 [types.ReaderQuestion]
+reports = "str"
+owner = "str"
+mine = "str"
 id = "str"
 title = "str"
 href = "str"
@@ -155,6 +159,14 @@ input = true
   </details>
   {% end %}
 
+  {% if library.search_summary ?? false %}
+  <details class="fura-library" data-search-summary>
+    <summary>Public searches · past week</summary>
+    {% for line in library.search_summary %}<p>{{ line }}</p>{% end %}
+    <small>Recorded searches only. Sampling and retention affect these totals.</small>
+  </details>
+  {% end %}
+
   {% if library.inbox_unavailable ?? false %}
   <small role="status">Reader questions unavailable.</small>
   {% elif library.questions ?? false %}
@@ -163,8 +175,16 @@ input = true
     <ul>
       {% for item in library.questions %}
       <li>
-        <a href="{{ item.href }}" hx-boost="false" title="Check search results">{{ item.title }}</a>
-        {% if item.edition != "latest" %}<small>{{ item.edition }}</small>{% end %}
+        <div class="question-copy">
+          <a href="{{ item.href }}" hx-boost="false" title="Check search results">{{ item.title }}</a>
+          <small>{{ item.reports }} shared · {{ item.edition }}{% if item.owner %} · {{ item.owner }}{% end %}</small>
+          <div>
+            {% if item.mine %}<button type="button" data-inbox-action="release">Unassign me</button>
+            {% elif not item.owner %}<button type="button" data-inbox-action="claim">Assign to me</button>{% end %}
+            <button type="button" data-inbox-action="check">Check answer</button>
+          </div>
+          <div data-answer-result role="status"></div>
+        </div>
         <button type="button" class="fura-tool" data-answer-question aria-label="Start a page" title="Start a page">{{ docs_icon('pencil') }}</button>
         <button type="button" class="fura-tool" data-resolve-question="{{ item.id }}" aria-label="Mark resolved" title="Mark resolved">{{ docs_icon('check') }}</button>
       </li>

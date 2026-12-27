@@ -24,11 +24,17 @@ Type an English question such as “How do I start the server?” in quick searc
 
 When a question goes unanswered, choose **Share question with authors** and confirm the text. Typing and searching alone never create an inbox entry. Keep private details out of questions. Private searches and static exports omit sharing.
 
-Open **Pages → Reader questions** to see what readers sent. Choose the question to check the current search results, use the pencil to prefill a new page or check it off to remove it. Review the title and suggested address before starting the draft. To discuss an existing page with another editor, use [Comments in Studio](STUDIO_REVIEW.md#get-feedback-before-applying-a-file).
+Open **Pages → Reader questions**. The most frequently shared questions appear first, with separate counts by edition. Counts reflect submissions, including repeat submissions from the same reader. Choose **Assign to me** to take ownership or **Unassign me** to release it. Studio uses the signed editor identity. Editors sharing a local identity share assignments.
+
+Choose the question to search or use the pencil to start a page. After a correction, **Check answer** replays the question against the current catalog with anonymous access and the original edition. Review the passage and citation before choosing **Mark resolved**. If that answer changes, check again. You can still dismiss an irrelevant question without a citation. A local match does not prove deployment. Use [release verification](STUDIO_REVIEW.md#review-a-release-on-github) to check the live files.
+
+When the configured retrieval feedback collector is enabled and its sink supports reading events, **Public searches** shows up to ten editions with the most zero-result searches in the last seven days. Counts cover recorded public browser searches for this tenant, workspace and site. They exclude private searches, quick suggestions and events missing scope. Sampling and shorter retention reduce the totals. The dashboard never shows raw search event text. Explicitly shared questions appear separately.
+
+To discuss an existing page with another editor, use [Comments in Studio](STUDIO_REVIEW.md#get-feedback-before-applying-a-file).
 
 Author mode stores explicit questions in the private runtime state under `reader-questions`. For a hosted reader, set `FURA_QUESTION_INBOX` on both the reader and the author service to the same service-owned absolute directory outside the site, content and output trees. Use a separate private directory per installation with SQLite locking, and rate-limit `POST /search/questions` at the public gateway. Match the tenant, workspace, site and default mount on both services. A public reader can only submit. The author dashboard and resolution require permission to create pages in the default mount. Pull request previews never collect reader questions.
 
-An inbox holds up to 100 open questions per site. Each record contains the question in plaintext, edition, site scope, random ID and creation time. Repeats within an edition collapse into one entry. Entries expire after 30 days and are removed on the next inbox access. Protect the directory and its backups accordingly.
+An inbox holds up to 100 open questions per site. Each record contains the question in plaintext, edition, site scope, random ID, creation time, report count and assigned editor identity. Repeats within an edition collapse into one entry. Entries expire after 30 days and are removed on the next inbox access. Protect the directory and its backups accordingly.
 
 ### Organize pages
 
