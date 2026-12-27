@@ -10178,7 +10178,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
     &:disabled { opacity:.4; cursor:default; }
   }
   & [role=status] { padding:var(--studio-gap); font-size:var(--studio-small); text-align:center; }
-  & iframe {
+  & iframe:not([hidden]) {
     display:block; border:none; min-height:0; flex:1; width:100%;
     margin-inline:auto; background:var(--fura-bg);
   }

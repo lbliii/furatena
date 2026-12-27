@@ -637,7 +637,10 @@ def test_release_preview_is_a_private_public_projection(tmp_path: Path) -> None:
         "---\ntitle: Second change\nvisibility: public\n---\n\nEdited companion.\n",
     )
     before = _projection_runtime_state(app.catalog)
-    html = preview(app, [planned, edited], planned.url)["html"]
+    result = preview(app, [planned, edited], planned.url)
+    assert "/docs/protected/" not in result["paths"]
+    assert planned.url in result["paths"] and edited.url in result["paths"]
+    html = result["html"]
     assert "First change" in html and "Second change" in html
     assert "Protected launch memorandum" not in html
     assert "CANARY-PROTECTED" not in html and "/docs/_author/" not in html

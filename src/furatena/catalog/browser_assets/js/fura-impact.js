@@ -350,6 +350,7 @@ document.addEventListener("fura:release-preview", ({detail: {pages, button, load
   };
 
   function display(page, destination) {
+    const routes = new Set(page.paths);
     const doc = document.implementation.createHTMLDocument("");
     doc.documentElement.innerHTML = page.html;
     doc.querySelectorAll("script,base,iframe,object,embed,meta[http-equiv],link:not([rel=stylesheet])")
@@ -357,17 +358,20 @@ document.addEventListener("fura:release-preview", ({detail: {pages, button, load
     for (const el of doc.querySelectorAll("img,source,video,audio,link")) {
       el.removeAttribute("srcset");
       const url = el.getAttribute(el.localName === "link" ? "href" : "src");
-      if (url && new URL(url, location.origin).origin !== location.origin) el.remove();
+      if (url && URL.parse(url, location.origin)?.origin !== location.origin) el.remove();
     }
     for (const el of doc.querySelectorAll("input,button,textarea,select")) el.disabled = true;
     const base = new URL(page.url, location.origin);
     for (const link of doc.querySelectorAll("a[href]")) {
-      const url = new URL(link.getAttribute("href"), base);
+      const url = URL.parse(link.getAttribute("href"), base);
       link.removeAttribute("target");
       link.removeAttribute("download");
       link.removeAttribute("ping");
       link.removeAttribute("href");
-      if (url.origin !== location.origin) continue;
+      if (url?.origin !== location.origin || !routes.has(url.pathname)) {
+        link.setAttribute("aria-disabled", "true");
+        continue;
+      }
       link.setAttribute("href", "#");
       link.dataset.previewPath = url.pathname;
       link.dataset.previewHash = url.hash;
@@ -382,8 +386,10 @@ document.addEventListener("fura:release-preview", ({detail: {pages, button, load
       status.hidden = true;
       frame.hidden = false;
       const jump = hash => {
-        if (hash) body.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-        else frame.contentWindow.scrollTo(0, destination.scroll || 0);
+        if (!hash) return frame.contentWindow.scrollTo(0, destination.scroll || 0);
+        let id = hash.slice(1);
+        try { id = decodeURIComponent(id); } catch { /* Keep literal percent signs. */ }
+        body.getElementById(id)?.scrollIntoView();
       };
       body.addEventListener("click", event => {
         const link = event.target.closest("a[data-preview-path]");
@@ -394,7 +400,7 @@ document.addEventListener("fura:release-preview", ({detail: {pages, button, load
         else show({path, hash});
       });
       body.addEventListener("keydown", e => { if (e.key === "Escape") dialog.close(); });
-      jump(destination.hash);
+      jump(destination.scroll == null ? destination.hash : "");
     };
     frame.srcdoc = "<!doctype html>" + doc.documentElement.outerHTML;
   }

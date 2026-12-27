@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 _UNAVAILABLE = "This page is unavailable in the proposed release."
 
 
-def preview(app: DocsApp, pages: list[DocNode], path: str) -> dict[str, str]:
+def preview(app: DocsApp, pages: list[DocNode], path: str) -> dict[str, str | list[str]]:
     """Use only server-reviewed plans. Never dispatch an arbitrary path or publish a file."""
     if not pages or not path.startswith("/") or path.startswith("//") or "?" in path:
         raise ValueError(_UNAVAILABLE)
@@ -38,11 +38,17 @@ def preview(app: DocsApp, pages: list[DocNode], path: str) -> dict[str, str]:
     with tempfile.TemporaryDirectory(prefix="fura-release-") as temp:
         root = Path(temp)
         site = _clone_public_catalog(app.catalog, root / "source", replacements=replacements)
-        target = next((n for n in site.nodes if n.url == path), None)
+        routes = {n.url: n for n in site.nodes}
+        target = routes.get(path)
         if target is None or replacements.keys() - {n.node_id for n in site.nodes}:
             raise ValueError(_UNAVAILABLE)
         runtime = _clone_docs_runtime(app, site, root)
         response = asyncio.run(_ExportClient(runtime.app).get(target.url))
         if response.status != 200:
             raise ValueError(_UNAVAILABLE)
-        return {"html": response.text, "title": target.title, "url": target.url}
+        return {
+            "html": response.text,
+            "title": target.title,
+            "url": target.url,
+            "paths": list(routes),
+        }
