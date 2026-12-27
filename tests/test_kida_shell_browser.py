@@ -142,6 +142,33 @@ async def test_reader_touch_controls_keep_a_compact_face_and_a_live_edge() -> No
                     && el.offsetWidth === el.parentElement.clientWidth;
             }""")
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+            await page.goto(ORIGIN + "/api/")
+            package = page.locator(".fura-package button").first
+            await expect(package).to_be_visible()
+            assert await package.evaluate("""el => {
+                const css = getComputedStyle(el);
+                const count = el.nextElementSibling.getBoundingClientRect();
+                const button = el.getBoundingClientRect();
+                return css.appearance === 'none'
+                    && button.height >= parseFloat(css.getPropertyValue('--reader-touch'))
+                    && count.left - button.right >= parseFloat(css.getPropertyValue('--reader-control-gap'))
+                    && Math.abs((count.top + count.bottom - button.top - button.bottom) / 2) < 1;
+            }""")
+            prefix = await package.inner_text()
+            await package.tap()
+            await expect(page.locator(".fura-jump input")).to_have_value(prefix)
+            await expect(page.locator(".fura-package:visible")).to_have_count(0)
+
+            await page.goto(ORIGIN + "/http/furatena/getcatalog/")
+            await expect(page.locator("#api-operation-summary.fura-request-anchor")).to_have_count(
+                1
+            )
+            for heading in ("#description", "#api-operation-summary"):
+                label = page.locator(heading)
+                await expect(label).to_have_css("clip-path", "inset(50%)")
+                assert await label.evaluate("el => el.offsetWidth === 1 && el.offsetHeight === 1")
+                await expect(label.locator(".copy-link")).to_be_hidden()
         finally:
             await browser.close()
 

@@ -130,6 +130,9 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
     }
     .docs-content .fura-api-reference__source #description {
       position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+      /* Retain the fragment target without a focusable action in the clipped heading. */
+      padding: 0;
+      & > .copy-link { display: none; }
     }
     .fura-api-reference__source p { max-width:86ch; }
   }

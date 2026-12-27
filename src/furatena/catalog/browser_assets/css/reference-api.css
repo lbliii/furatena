@@ -504,6 +504,9 @@
   #page-root #page-content .docs-content .fura-request {
     & .fura-request-anchor {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+      /* Retain the fragment target without a focusable action in the clipped heading. */
+      padding: 0;
+      & > .copy-link { display: none; }
     }
     & .fura-request-empty:not(dialog *) { display: none; }
   }
