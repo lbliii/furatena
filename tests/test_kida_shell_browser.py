@@ -1440,6 +1440,102 @@ async def test_docs_code_copy_without_skin(static: bool) -> None:
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_quick_search_keeps_focus_and_only_opens_the_latest_query() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            trigger = page.locator(".docs-search:visible")
+            await trigger.tap()
+            dialog = page.locator("#search-modal")
+            field = dialog.get_by_role("combobox")
+            await expect(field).to_be_focused()
+            top = await field.evaluate("el => el.getBoundingClientRect().top")
+            await field.fill("guide")
+            options = dialog.get_by_role("option")
+            await expect(options.nth(1)).to_be_visible()
+            await expect(options.first.locator(".search-modal__result-badge")).to_be_visible()
+            assert await field.evaluate("el => el.getBoundingClientRect().top") == top
+            await field.press("ArrowDown")
+            await expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+            await field.press("ArrowUp")
+            await expect(options.first).to_have_attribute("aria-selected", "true")
+            await field.press("Escape")
+            await expect(trigger).to_be_focused()
+
+            await page.evaluate("""() => {
+                const editor = document.createElement("div");
+                editor.id = "writing";
+                editor.contentEditable = "plaintext-only";
+                document.body.prepend(editor);
+                editor.focus({preventScroll:true});
+            }""")
+            await page.keyboard.press("Control+k")
+            await page.keyboard.press("/")
+            await expect(page.locator("#writing")).to_have_text("/")
+            await expect(dialog).to_be_hidden()
+            await page.evaluate("""() => {
+                document.querySelector("#writing").remove();
+                window.scrollTo({top: 300, behavior: "instant"});
+            }""")
+            before = await page.evaluate("window.scrollY")
+            assert before > 0
+            await page.keyboard.press("/")
+            await field.fill("# serve modes")
+            await expect(options).to_have_count(1)
+            await field.press("Escape")
+            await expect(dialog).to_be_hidden()
+            assert await page.evaluate("window.scrollY") == before
+
+            # The old response has already arrived on the wire when the reader
+            # edits the query, so cancelling fetch alone cannot prevent this race.
+            await page.evaluate("""() => {
+                const fetch = window.fetch;
+                window.fetch = async (url, init) => {
+                    const response = await fetch(url, init);
+                    if (String(url).endsWith("/search/suggest?q=guide")) {
+                        const html = await response.text();
+                        await new Promise(resolve => {
+                            window.releaseOld = resolve;
+                            document.body.dataset.responseReady = "";
+                        });
+                        return new Response(html);
+                    }
+                    return response;
+                };
+            }""")
+            await page.keyboard.press("Control+k")
+            await field.fill("guide")
+            await field.press("Enter")
+            await expect(page.locator("body")).to_have_attribute("data-response-ready", "")
+            await field.fill("zzzzzunknown9812")
+            await expect(dialog.get_by_role("status")).to_contain_text("No matches")
+            await page.evaluate("window.releaseOld()")
+            await expect(options).to_have_count(0)
+            await expect(field).to_be_focused()
+            await field.fill("# serve modes")
+            await field.press("Enter")
+            await expect(page).to_have_url(ORIGIN + "/docs/get-started/quickstart/#serve-modes")
+            await expect(dialog).to_be_hidden()
+            await page.keyboard.press("Control+k")
+            await field.fill("Installation")
+            await field.press("Enter")
+            await expect(page).to_have_url(re.compile(r"/docs/get-started/installation/?(#.*)?$"))
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_full
 async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
     tmp_path: Path,
