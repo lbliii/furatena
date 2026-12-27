@@ -1,7 +1,8 @@
 (function () {
   function setupDocsMobileSidebar() {
-    if (document.body.dataset.furaDocsSidebarOutsideBound) return;
-    document.body.dataset.furaDocsSidebarOutsideBound = "1";
+    // HTMX restores body attributes, but the document click handler survives.
+    if (document.documentElement.dataset.furaDocsSidebarOutsideBound) return;
+    document.documentElement.dataset.furaDocsSidebarOutsideBound = "1";
     function closeSidebar(toggle, sidebar, restoreFocus) {
       if (!sidebar || !sidebar.hasAttribute("data-open")) return;
       sidebar.removeAttribute("data-open");
@@ -292,8 +293,8 @@
   }
 
   function setupPageActionCopies() {
-    if (document.body.dataset.furaPageActionCopyBound) return;
-    document.body.dataset.furaPageActionCopyBound = "1";
+    if (document.documentElement.dataset.furaPageActionCopyBound) return;
+    document.documentElement.dataset.furaPageActionCopyBound = "1";
     document.addEventListener("click", function (event) {
       var target = event.target;
       if (!target || typeof target.closest !== "function") return;

@@ -3616,7 +3616,7 @@
   window.addEventListener('resize', hideReaderHint);
 
   function readerHints(guide) {
-    guide.querySelectorAll('[data-reader-tools] [aria-label]').forEach(function (tool) {
+    guide.querySelectorAll('[data-reader-tools] [aria-label], [data-reader-focus]').forEach(function (tool) {
       if (!tool.hasAttribute('aria-label')) return;
       tool.removeAttribute('title');
       function show(event) {
@@ -3766,8 +3766,10 @@
     var words = article.textContent.trim().split(/\s+/).length;
     var time = document.querySelector('[data-reader-time]');
     if (time) time.textContent = (time.dataset.readerTimeLabel || '{count} min read').replace('{count}', String(Math.ceil(words / 220)));
-    var focus = guide.querySelector('[data-reader-focus]');
-    readerHints(guide);
+    // History snapshots may already have the compact controls in the hero.
+    var reader = guide.closest('.chirp-theme-docs-layout') || guide;
+    var focus = reader.querySelector('[data-reader-focus]');
+    readerHints(reader);
     arrangePageTools();
     var focusLabel = focus?.querySelector('span')?.textContent;
     var focusMode = focus?.getAttribute('aria-label');

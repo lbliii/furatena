@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 
 from PIL import ImageChops
 
-from furatena.catalog._scene_audit import _pixels, _reader_motion, _scenes
+from furatena.catalog._scene_audit import _pixels, _reader_motion, _reader_trigger, _scenes
 
 if TYPE_CHECKING:
     from playwright.sync_api import FloatRect, Page, Route
@@ -184,20 +184,12 @@ def _reader(page: Page) -> None:
     toggle = guide.locator("[data-reader-toggle]")
     compact = guide.get_attribute("data-compact") is not None
     more = page.locator('[data-fura-part="page-actions-trigger"]')
-    switcher = page.locator('#docs-sidebar [popovertarget="reader-sections"]')
-    in_rail = compact and bool(switcher.count())
     for name in ("sections", "formats", "links", "agent"):
-        if compact and name == ("formats" if in_rail else "sections"):
-            more.press("Enter")
         if name == "formats" and toggle.is_visible():
             expect(toggle).to_have_attribute("aria-expanded", "false")
             toggle.press("Enter")
             expect(toggle).to_have_attribute("aria-expanded", "true")
-        if in_rail and name == "sections" and not switcher.is_visible():
-            page.locator(".docs-sidebar-toggle").press("Enter")
-        trigger = page.locator(
-            f'button[popovertarget="reader-{name}"]:visible:not([popovertargetaction])'
-        )
+        trigger = _reader_trigger(page, name)
         sheet = guide.locator(f"#reader-{name}")
         expect(trigger).to_be_visible()
         trigger.press("Enter")
@@ -212,11 +204,12 @@ def _reader(page: Page) -> None:
         page.keyboard.press("Escape")
         expect(sheet).to_be_hidden()
         expect(trigger).to_be_focused()
-        if in_rail and name == "sections" and page.locator(".docs-sidebar-toggle").is_visible():
+        if name == "sections" and page.locator("#docs-sidebar[data-open]").count():
             page.keyboard.press("Escape")
     if compact:
         page.keyboard.press("Escape")
         expect(more).to_be_focused()
+        expect(page.locator('[data-fura-part="page-actions-menu"]')).to_be_hidden()
     if toggle.is_visible():
         page.keyboard.press("Escape")
         expect(toggle).to_have_attribute("aria-expanded", "false")

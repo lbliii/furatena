@@ -482,7 +482,7 @@ def test_phone_tools_keep_labeled_actions_with_keyboard_recovery(page: Page) -> 
         page.keyboard.press("Escape")
         assert button.evaluate("el => el === document.activeElement")
     page.keyboard.press("Escape")
-    assert not formats.is_visible()
+    formats.wait_for(state="hidden", timeout=2000)
     assert more.evaluate("el => el === document.activeElement")
     page.get_by_role("button", name="Focus mode").click()
     assert not more.is_visible()

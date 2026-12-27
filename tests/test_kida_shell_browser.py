@@ -955,7 +955,11 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
                 await expect(page.locator("#page-root")).to_have_attribute(
                     "data-fura-surface", "catalog"
                 )
+                await expect(page.locator("[data-reader-guide]")).to_have_attribute(
+                    "data-ready", "true"
+                )
                 await drawer.tap()
+                await expect(trigger).to_be_visible()
                 await trigger.tap()
                 await expect(panel).to_be_visible()
                 await expect(panel).to_have_css("background-color", background)
@@ -1556,7 +1560,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(explorer.locator("pre")).to_contain_text("fura serve")
             await expect(explorer.locator('a[href$="semantic.json"]')).to_be_visible()
             await page.keyboard.press("Escape")
-            await expect(backlinks).to_be_focused()
+            await expect(page.get_by_role("button", name="Open page actions")).to_be_focused()
             await page.goto(ORIGIN + "/portal/")
             await page.locator('[data-catalog-explorer="map"]').click()
             await expect(title).to_have_text("Catalog map")
