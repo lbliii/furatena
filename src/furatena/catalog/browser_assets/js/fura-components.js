@@ -185,11 +185,13 @@ export function renderComponent(data, selected = 0) {
           && /\.(?:png|jpe?g|gif|webp|avif|svg)$/i.test(url.pathname)) {
         const image = element("img");
         image.alt = data.text;
+        image.title = data.text;
         image.onerror = () => image.replaceWith(element("span", "Image unavailable · check the path"));
         image.src = url.href;
         box.append(image);
-      } else box.append(element("strong", data.text || "Image description"));
-      box.append(element("small", data.url || "Image path or HTTPS address"));
+      } else if (data.url) {
+        box.append(element("strong", data.text || "Image description"), element("small", data.url));
+      }
       break;
     }
     case "tabs": {
@@ -288,7 +290,8 @@ export function insertDialog(dialog, {callouts, images, canImport}, selection, o
     preview.className = "fura-block-sample";
     const refresh = () => {
       error.hidden = true;
-      if (data.type === "callout" || (data.type === "image" && !file)) {
+      if (data.type === "image" && !file && !data.url) preview.replaceChildren();
+      else if (data.type === "callout" || (data.type === "image" && !file)) {
         preview.replaceChildren(renderComponent(data));
       }
     };
@@ -371,22 +374,9 @@ export function insertDialog(dialog, {callouts, images, canImport}, selection, o
       field("text", "Code", "Paste a snippet", "textarea");
     } else {
       const address = field("url", data.type === "image" ? "Image path or URL" : "Destination", "/path or https://…");
-      if (data.type === "image" && images?.length) {
-        const wrapper = element("label", "Site images");
-        const library = element("select");
-        library.add(new Option("Choose an existing image…", ""));
-        images.forEach(path => library.add(new Option(path.split("/").pop(), encodeURI(path))));
-        library.onchange = () => {
-          if (!library.value) return;
-          address.value = data.url = library.value;
-          refresh();
-        };
-        wrapper.append(library);
-        inputs.prepend(wrapper);
-      }
       const alt = field("text", data.type === "image" ? "Image description" : "Link text", "Describe the " + data.type);
       if (data.type === "image") {
-        const pathFields = [...inputs.children].slice(0, -1);
+        const path = address.parentElement;
         const picker = element("input");
         picker.type = "file";
         picker.accept = "image/png,image/jpeg,image/webp";
@@ -397,14 +387,72 @@ export function insertDialog(dialog, {callouts, images, canImport}, selection, o
         const notice = element("small", "This image will be public, even for drafts.");
         const row = element("div");
         row.className = "fura-import-row";
-        address.parentElement.after(row);
-        row.append(picker, upload, notice, clear);
+        const gallery = element("div");
+        gallery.className = "fura-site-images";
+        gallery.setAttribute("role", "group");
+        gallery.setAttribute("aria-label", "Site images");
+        function showImages(open) {
+          gallery.hidden = !open;
+          library.setAttribute("aria-expanded", String(open));
+          gallery.replaceChildren();
+          if (!open) return;
+          const list = element("div");
+          const search = element("input");
+          search.type = "search";
+          search.setAttribute("aria-label", "Find an image");
+          search.placeholder = "Find an image…";
+          search.oninput = () => {
+            const term = search.value.trim().toLowerCase();
+            const matches = images.filter(name => name.toLowerCase().includes(term));
+            list.replaceChildren();
+            let cursor = 0;
+            function batch() {
+              for (const name of matches.slice(cursor, cursor + 24)) {
+                const url = name.split("/").map(encodeURIComponent).join("/");
+                const pick = button("", () => {
+                  address.value = data.url = url;
+                  showImages(false);
+                  refresh();
+                  alt.focus();
+                });
+                pick.title = name.split("/").pop();
+                pick.setAttribute("aria-label", pick.title);
+                pick.setAttribute("aria-pressed", String(data.url === url));
+                const thumb = element("img");
+                thumb.alt = "";
+                thumb.loading = "lazy";
+                thumb.src = url;
+                pick.append(thumb);
+                list.append(pick);
+              }
+              cursor += 24;
+              if (cursor < matches.length) {
+                const more = tool("more", "Show more images", () => {
+                  more.remove();
+                  batch();
+                  list.children[cursor - 24].focus();
+                });
+                list.append(more);
+              }
+            }
+            batch();
+            if (!matches.length) list.textContent = "No matching images.";
+          };
+          if (images.length > 12) gallery.append(search);
+          gallery.append(list);
+          search.oninput();
+        }
+        const library = tool("image", "Site images", () => showImages(gallery.hidden));
+        path.before(row);
+        row.append(path, picker, library, upload, notice, clear);
+        row.after(gallery);
         function choose(candidate) {
           file = candidate;
           picker.value = "";
-          for (const field of pathFields) field.hidden = !!file;
+          path.hidden = !!file;
+          library.hidden = !!file || !images?.length;
+          showImages(false);
           clear.hidden = notice.hidden = !file;
-          row.hidden = !canImport && !file;
           upload.hidden = !canImport;
           preview.replaceChildren();
           window.FuraAuthor.tool(submit, "check", file ? "Add public image" :
@@ -500,6 +548,12 @@ export function insertDialog(dialog, {callouts, images, canImport}, selection, o
       apply(data);
     };
     dialog.onkeydown = event => {
+      if (file && event.key === "Enter" && event.target.matches("input")) {
+        // A public asset outlives the draft. Do not upload on implicit form submission.
+        event.preventDefault();
+        submit.focus();
+        return;
+      }
       if (!event.defaultPrevented && event.key === "Enter" && (event.ctrlKey || event.metaKey || event.target.matches("input"))) {
         event.preventDefault();
         submit.click();

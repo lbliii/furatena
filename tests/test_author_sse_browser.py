@@ -2854,6 +2854,15 @@ async def test_studio_canvas_tables_and_reorder(
         assert "Next" not in await source.input_value()
         await _studio_command(page, "Undo")
         await expect(source).to_have_value(changed)
+        await page.get_by_role("button", name="Insert", exact=True).click()
+        await dialog.get_by_role("button", name="Table", exact=True).click()
+        await dialog.get_by_label("Header, column 1").fill("Language")
+        await dialog.get_by_label("Header, column 2").fill("Command")
+        await dialog.get_by_label("Row 1, column 1").fill("Python")
+        await dialog.get_by_label("Row 1, column 2").fill("pip")
+        await dialog.get_by_label("Row 1, column 2").press("Control+Enter")
+        await expect(visual.get_by_role("columnheader", name="Command")).to_be_visible()
+        await expect(source).to_have_value(re.compile(r"\| Python \| pip \|"))
         assert path.read_text() == original
         assert not errors
     finally:
@@ -2898,6 +2907,9 @@ async def test_studio_canvas_image_import(
             if event == "drop":
                 await page.keyboard.press("Escape")
                 await expect(dialog).to_be_hidden()
+        await dialog.get_by_label("Image description").press("Enter")
+        await expect(dialog.get_by_title("Add public image")).to_be_focused()
+        assert not list(library.glob("*.png"))
         await dialog.get_by_title("Add public image").click()
         image = visual.get_by_role("img", name="Illustration")
         await expect(image).to_be_visible()
@@ -2906,7 +2918,22 @@ async def test_studio_canvas_image_import(
         (imported,) = library.glob("*.png")
         markdown = f"![Illustration](/docs-theme/imported-images/{imported.name})"
         assert markdown in await page.locator("#author-studio-source").input_value()
+        await page.get_by_role("button", name="Insert", exact=True).click()
+        await dialog.get_by_role("button", name="Image", exact=True).click()
+        await dialog.get_by_role("button", name="Site images").click()
+        await dialog.get_by_role("button", name=imported.name).click()
+        await expect(dialog.get_by_label("Image path or URL")).to_have_value(
+            f"/docs-theme/imported-images/{imported.name}"
+        )
+        await expect(dialog.get_by_label("Image description")).to_be_focused()
+        await page.keyboard.press("Escape")
         assert path.read_text() == original
+        await _submit_studio(page)
+        assert markdown in path.read_text()
+        await page.goto(base + "/docs/page/")
+        image = page.get_by_role("img", name="Illustration")
+        await expect(image).to_be_visible()
+        await expect(image).to_have_js_property("naturalWidth", 300)
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors
     finally:

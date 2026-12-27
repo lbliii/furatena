@@ -9088,8 +9088,29 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
 }
 #studio-insert .fura-cell-grid input:focus { outline-offset: -2px; background: var(--fura-surface); }
 #studio-insert .fura-cell-grid th input { font-weight: 600; }
-#studio-insert .fura-import-row { display: flex; gap: var(--studio-gap); align-items: center; }
+#studio-insert .fura-import-row { display: flex; gap: var(--studio-unit); align-items: center; }
+#studio-insert .fura-import-row label { min-width: 0; flex: 1; margin: 0; }
+#studio-insert .fura-import-row:has(label:not([hidden])) button { align-self: end; }
 #studio-insert .fura-import-row small { flex: 1; font-size: var(--studio-caption); }
+#studio-insert .fura-site-images > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  gap: var(--studio-gap);
+  max-height: 30dvh;
+  overflow: auto;
+  padding: var(--studio-unit);
+  margin-top: var(--studio-gap);
+}
+#author-studio-form #studio-insert .fura-site-images button { padding: var(--studio-unit); }
+#studio-insert .fura-site-images img {
+  width: 100%;
+  height: 3rem;
+  object-fit: scale-down;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+#studio-insert .fura-block-sample:empty { display: none; }
 #studio-insert .fura-block-sample canvas { margin: auto; max-width: 100%; height: auto; border-radius: var(--fura-radius); }
 #studio-insert[aria-busy="true"] { cursor: progress; }
 .fura-block-preview small {

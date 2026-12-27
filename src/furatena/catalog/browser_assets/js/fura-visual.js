@@ -261,8 +261,8 @@ export function mountVisual(form, field, model, onSource) {
   // or rebuild its contents from rendered Markdown.
   function blocks() {
     const items = [];
-    view.state.doc.forEach((node, pos) => {
-      if (!node.attrs.spacer || node.content.size) items.push({node, pos, dom:view.nodeDOM(pos)});
+    view.state.doc.forEach((node, pos, index) => {
+      if (!node.attrs.spacer || node.content.size) items.push({node, pos, dom:view.dom.children[index]});
     });
     return items;
   }
@@ -396,7 +396,7 @@ export function mountVisual(form, field, model, onSource) {
   const cleanup = new AbortController();
   const capture = {capture:true, signal:cleanup.signal};
   view.dom.addEventListener("mouseover", event => {
-    if (dragged || locked()) return;
+    if (dragged || locked() || event.target === view.dom || matchMedia("(hover:none), (width < 48rem)").matches) return;
     const item = blocks().find(item => item.dom?.contains(event.target));
     if (!item) return;
     hovered = item;
@@ -415,6 +415,14 @@ export function mountVisual(form, field, model, onSource) {
     dragged = hovered;
     grip.setPointerCapture(event.pointerId);
   };
+  document.addEventListener("keydown", event => {
+    if (dragged && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      dragged = null;
+      marker.hidden = grip.hidden = true;
+    }
+  }, capture);
   grip.onpointermove = event => {
     if (!dragged) return;
     destination(event);
