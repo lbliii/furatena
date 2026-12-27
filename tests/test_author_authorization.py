@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
+import io
 import json
 import re
 from pathlib import Path
 
 import pytest
 from chirp.testing import TestClient
+from PIL import Image, PngImagePlugin
 
 from furatena.catalog.access import AccessRole, AccessSubject
 from furatena.catalog.authoring import (
@@ -538,6 +541,67 @@ def test_studio_gateway_recovery_is_private_versioned_and_expires(
     assert run("list")[0]["copies"] == []
     assert run("read")[1] == 404
     assert _source_revision(source) == original
+
+
+def test_public_image_import_is_authorized_and_content_addressed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "site"
+    main(["init", str(root), "--name", "Image library"])
+    monkeypatch.setenv("CHIRP_SKIP_CONTRACT_CHECKS", "1")
+    folder = root / "theme/assets/imported-images"
+    pixels = io.BytesIO()
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Comment", "PRIVATE-METADATA")
+    Image.new("RGB", (8, 4), "red").save(pixels, format="PNG", pnginfo=info)
+    data = {
+        "mode": "import-image",
+        "visibility": "public",
+        "image": base64.b64encode(pixels.getvalue()).decode(),
+        "filename": "../../outside.png",
+    }
+    endpoint = "/docs/_author/studio/save"
+    for role in (AccessRole.CONTRIBUTOR, AccessRole.PUBLISHER):
+        docs = DocsApp.from_paths(
+            root / "docs.yaml",
+            repo_root=root,
+            autodoc=False,
+            serve=ServeConfig(ServeMode.AUTHOR, None, False, True),
+            author_subject=_subject(role),
+        )
+        client = TestClient(docs.create_app())
+        token, cookie = _csrf_context(asyncio.run(client.get("/docs/_author/dashboard")))
+        headers = {"Cookie": cookie, "X-CSRF-Token": token}
+        assert asyncio.run(client.post(endpoint, data=data)).status == 403
+        if role == AccessRole.CONTRIBUTOR:
+            assert asyncio.run(client.post(endpoint, headers=headers, data=data)).status == 403
+            assert not folder.exists()
+
+    def send(**changes):
+        return asyncio.run(client.post(endpoint, headers=headers, data={**data, **changes}))
+
+    assert send(visibility="draft").status == 403
+    assert send(image=base64.b64encode(b"<svg/>").decode()).status == 422
+    assert send(image="not a png").status == 422
+    assert not folder.exists()
+    folder.symlink_to(tmp_path, target_is_directory=True)
+    assert send().status == 409
+    assert not list(tmp_path.glob("*.png"))
+    folder.unlink()
+    response = send()
+    assert response.status == 200
+    url = json.loads(response.text)["url"]
+    assert json.loads(send().text)["url"] == url
+    (image,) = folder.iterdir()
+    assert (
+        url == f"/docs-theme/imported-images/{hashlib.sha256(image.read_bytes()).hexdigest()}.png"
+    )
+    assert b"PRIVATE-METADATA" not in image.read_bytes()
+    assert not (root / "theme/outside.png").exists()
+    assert asyncio.run(client.get(url)).status == 200
+    image.write_bytes(b"changed")
+    assert send().status == 409
+    assert image.read_bytes() == b"changed"
 
 
 def test_organizer_paths_and_concurrent_changes(

@@ -119,6 +119,20 @@
 <path d="M3 6h18M8 6v12m-3 0h6m3-6h7m-3.5 0v6M15 18h5"/>
 {% elif name == 'image' %}
 <path d="M3 4h18v16H3zm0 13 5-5 4 4 4-6 5 6M8 8h.2"/>
+{% elif name == 'table' %}
+<path d="M3 4h18v16H3zM3 9h18M3 14h18M12 9v11"/>
+{% elif name == 'grip' %}
+<path d="M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1" stroke-width="3"/>
+{% elif name == 'upload' %}
+<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>
+{% elif name == 'row-add' %}
+<path d="M3 4h18v7H3zM12 14v7m-3.5-3.5h7"/>
+{% elif name == 'column-add' %}
+<path d="M4 3h7v18H4zM14 12h7m-3.5-3.5v7"/>
+{% elif name == 'row-remove' %}
+<path d="M3 4h18v7H3zm5 13h8"/>
+{% elif name == 'column-remove' %}
+<path d="M4 3h7v18H4zM14 12h7"/>
 {% elif name == 'tabs' %}
 <path d="M3 5h7v4h11v11H3zM14 5h6"/>
 {% elif name == 'heading' %}
@@ -160,6 +174,13 @@
   <span data-glyph="info">{{ docs_icon('info') }}</span>
   <span data-glyph="tabs">{{ docs_icon('tabs') }}</span>
   <span data-glyph="image">{{ docs_icon('image') }}</span>
+  <span data-glyph="grip">{{ docs_icon('grip') }}</span>
+  <span data-glyph="table">{{ docs_icon('table') }}</span>
+  <span data-glyph="upload">{{ docs_icon('upload') }}</span>
+  <span data-glyph="row-add">{{ docs_icon('row-add') }}</span>
+  <span data-glyph="column-add">{{ docs_icon('column-add') }}</span>
+  <span data-glyph="row-remove">{{ docs_icon('row-remove') }}</span>
+  <span data-glyph="column-remove">{{ docs_icon('column-remove') }}</span>
   <span data-glyph="heading">{{ docs_icon('heading') }}</span>
   <span data-glyph="list">{{ docs_icon('list') }}</span>
   <span data-glyph="ordered">{{ docs_icon('ordered') }}</span>

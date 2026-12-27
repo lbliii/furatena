@@ -2796,6 +2796,121 @@ async def test_studio_visual_components(browser: Browser, author_server: tuple[s
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
+async def test_studio_canvas_tables_and_reorder(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page()
+    page.set_default_timeout(4000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page")
+        source = page.locator("#author-studio-source")
+        draft = (
+            "---\ntitle: Page\n---\n\nFirst.\n\n"
+            "| Name | Count |\n| :--- | ---: |\n| **Items** | 3 |\n\nLast.\n"
+        )
+        await source.fill(draft)
+        await _studio_command(page, "Visual")
+        visual = page.get_by_label("Visual editor", exact=True)
+        await expect(visual.get_by_role("cell", name="3")).to_be_visible()
+        await expect(source).to_have_value(draft)
+        await visual.get_by_text("Last.").hover()
+        grip = page.get_by_role("button", name="Drag block")
+        await grip.drag_to(visual.get_by_text("First."), target_position={"x": 5, "y": 2})
+        assert "\nLast.\n\nFirst." in await source.input_value()
+        await page.keyboard.press("Alt+ArrowDown")
+        assert "\nFirst.\n\nLast." in await source.input_value()
+        await _studio_command(page, "Undo")
+        await _studio_command(page, "Undo")
+        await expect(source).to_have_value(draft)
+
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await visual.get_by_role("cell", name="3").click()
+        dialog = page.locator("#studio-insert")
+        cell = dialog.get_by_label("Row 1, column 2")
+        await expect(cell).to_be_focused()
+        await cell.fill("A | B")
+        await dialog.get_by_title("Add row below").click()
+        await dialog.get_by_label("Row 2, column 2").fill("8")
+        await dialog.get_by_title("Add column right").click()
+        await dialog.get_by_label("Header, column 3").fill("Optional")
+        await dialog.get_by_title("Remove column").click()
+        await dialog.get_by_label("Row 2, column 1").fill("Next")
+        await dialog.get_by_title("Apply changes").click()
+        changed = draft.replace(" 3 |", " A \\| B |\n| Next | 8 |")
+        await expect(source).to_have_value(changed)
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await visual.get_by_role("cell", name="Next").click()
+        await dialog.get_by_title("Remove row").click()
+        await dialog.get_by_title("Apply changes").click()
+        assert "Next" not in await source.input_value()
+        await _studio_command(page, "Undo")
+        await expect(source).to_have_value(changed)
+        assert path.read_text() == original
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_canvas_image_import(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+    page.set_default_timeout(4500)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=visual")
+        visual = page.get_by_label("Visual editor", exact=True)
+        await visual.locator("p").first.click()
+        dialog = page.locator("#studio-insert")
+        library = path.parents[2] / "theme/assets/imported-images"
+        for event in ("drop", "paste"):
+            await visual.evaluate(
+                """async (editor, event) => {
+                const canvas = document.createElement("canvas");
+                const bytes = await new Promise(resolve => canvas.toBlob(resolve));
+                const data = new DataTransfer();
+                data.items.add(new File([bytes], "image.png", {type:"image/png"}));
+                const options = {bubbles:true, cancelable:true};
+                editor.dispatchEvent(event === "drop"
+                    ? new DragEvent(event, {...options, dataTransfer:data})
+                    : new ClipboardEvent(event, {...options, clipboardData:data}));
+            }""",
+                event,
+            )
+            await expect(dialog.locator("canvas")).to_be_visible()
+            assert not list(library.glob("*.png"))
+            await dialog.get_by_label("Image description").fill("Illustration")
+            if event == "drop":
+                await page.keyboard.press("Escape")
+                await expect(dialog).to_be_hidden()
+        await dialog.get_by_title("Add public image").click()
+        image = visual.get_by_role("img", name="Illustration")
+        await expect(image).to_be_visible()
+        await expect(image).to_have_js_property("complete", True)
+        assert await image.evaluate("el => el.naturalWidth === 300")
+        (imported,) = library.glob("*.png")
+        markdown = f"![Illustration](/docs-theme/imported-images/{imported.name})"
+        assert markdown in await page.locator("#author-studio-source").input_value()
+        assert path.read_text() == original
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 async def test_studio_visual_image_and_source_round_trip(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:

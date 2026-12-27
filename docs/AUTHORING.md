@@ -45,11 +45,18 @@ Choose **Insert** or type `/` at the start of a paragraph. Search for a block an
 | Callout | Choose a style such as Note, Warning or Tip. Supply a message. The title defaults to the style name. |
 | Code tabs | Give each tab a unique label, a language such as `bash` or `python` and a snippet. Add tabs or move them left and right. At least two tabs are required. |
 | Image | Choose an existing site image or supply a path or HTTPS address. Describe the image for readers using assistive technology. The editor previews supported local paths. Remote images remain unloaded while writing. |
+| Table | Enter column headings and values. Click a cell to edit the table. Tab advances to the next cell. Enter moves down. Use the row and column controls to insert or remove cells beside the selection. |
 | Code block | Paste code and optionally name its language. |
 | Heading or list | Apply a section heading, bullet list or numbered list to the current paragraph. |
 | Link | Provide a destination and text. Place the cursor in an existing link to change or remove it. |
 
 Hover over a block, tab to it or use its **•••** button on touch screens. Choose **Edit**, **Move up**, **Move down**, **Duplicate** or **Remove**. **Undo** and **Redo** under **Aa** work across prose and block edits in the open visual document. Component dialogs keep changes local until you choose Insert or Apply changes.
+
+Drag the grip beside a paragraph, heading, list or component to move it in one step. With the caret in a block, press **Alt + ↑** or **Alt + ↓**. For tables, use **Ctrl/⌘ + Enter** to apply the grid in one undoable step. The grid supports rectangular Markdown tables up to 100 rows including the header and 20 columns. Cell values retain inline Markdown and column alignment. Other tables open in Source.
+
+Paste or drop a screenshot in the visual editor, or choose **Image → Choose image file**. Preview the pixels locally and enter a description. **Add public image** writes the asset to the public library immediately, even for a private draft. Cancel before confirming to keep the image private. Editing the page, removing its image block or undoing the insertion leaves the shared asset available in **Site images**. Applying and publishing the page are separate actions.
+
+The import requires publisher access on a writable filesystem site. Choose a still PNG, JPEG or WebP up to 3 MB and 4096 pixels per side. Studio strips metadata, converts to PNG (up to 8 MB), and reuses matching pixels. Include the new file from `theme/assets/imported-images/` with your Markdown when sharing the project. Managed read-only sites can still use existing site images and URLs.
 
 Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 

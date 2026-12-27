@@ -55,7 +55,7 @@ from furatena.catalog.access import (
     visibility_state,
 )
 from furatena.catalog.application_roots import ApplicationRoots
-from furatena.catalog.assets import AssetRelease
+from furatena.catalog.assets import AssetRelease, ThemeAssets
 from furatena.catalog.author_review import AuthorReviewService, author_review_from_environment
 from furatena.catalog.author_store import AuthorMutationStore, FilesystemAuthorMutationStore
 from furatena.catalog.author_truth import (
@@ -411,6 +411,12 @@ class DocsApp:
         )
         if self.serve.mode != ServeMode.AUTHOR:
             self.theme.presentation.validate_artwork(config.brand)
+        elif not self.roots.managed:
+            # Accept a first public image without creating folders or restarting Studio.
+            images = config.root / "theme/assets/imported-images"
+            if not images.exists() and images.resolve() == images.absolute():
+                mount = ThemeAssets(url_prefix="/docs-theme/imported-images", directory=images)
+                self.theme = replace(self.theme, static_mounts=(*self.theme.static_mounts, mount))
         self._asset_lock = RLock()
         self.asset_release = self._build_asset_release()
         self.views = ViewRegistry(

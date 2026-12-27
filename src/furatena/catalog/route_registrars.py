@@ -30,7 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
-from furatena.catalog import _studio_questions, _studio_release
+from furatena.catalog import _studio_media, _studio_questions, _studio_release
 from furatena.catalog._studio_feedback import feedback
 from furatena.catalog._studio_impact import studio_impact
 from furatena.catalog._studio_pages import organize
@@ -788,6 +788,7 @@ def register_author_routes(docs: Any, app: App) -> None:
                 model = await asyncio.to_thread(visual_model, source)
             except ValueError, RecursionError:
                 model = {"ok": False}
+            model["canImport"] = _studio_media.can_import(self)
             model["images"] = sorted(
                 url
                 for url, file in self.asset_release.files.items()
@@ -821,6 +822,21 @@ def register_author_routes(docs: Any, app: App) -> None:
         form = await request.form()
         source_text = str(form.get("source") or "")
         mode = str(form.get("mode") or "").strip()
+        if mode == "import-image":
+            self._ensure_catalog()
+            if not _studio_media.can_import(self) or form.get("visibility") != "public":
+                return _json_response({"ok": False}, status=403)
+            try:
+                url = await asyncio.to_thread(
+                    _studio_media.import_image, self, str(form.get("image") or "")
+                )
+            except ValueError:
+                return _json_response({"ok": False}, status=422)
+            except OSError:
+                return _json_response({"ok": False}, status=409)
+            return _json_response({"ok": True, "url": url}).with_header(
+                "Cache-Control", "private, no-store"
+            )
         if mode == "feedback" or "feedback" in request.query:
             self._ensure_catalog()
             denied = self._browser_author_denial("submit_review")
