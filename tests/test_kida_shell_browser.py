@@ -73,6 +73,44 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
 
 
 @pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_heading_copy_feedback_keeps_focus_for_retry() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 640})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/about/philosophy/")
+            await page.evaluate("""() => {
+                Object.defineProperty(navigator, "clipboard", {value: {
+                    writeText: async () => { throw Error("denied"); }
+                }});
+                document.execCommand = () => false;
+            }""")
+            link = page.locator(".heading-anchor .copy-link").first
+            feedback = page.locator('[data-reader-tooltip][role="status"]')
+            await link.press("Enter")
+            await expect(feedback).to_have_text("Copy failed")
+            await expect(link).to_be_focused()
+            await page.evaluate("navigator.clipboard.writeText = async text => {window.url = text}")
+            await link.press("Enter")
+            await expect(feedback).to_have_text("Link copied")
+            assert await page.evaluate("window.url") == await link.evaluate("el => el.href")
+            await expect(feedback).to_have_count(0)
+            await expect(link).to_be_focused()
+            await expect(link).to_have_accessible_name("Copy link to this section")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
 async def test_open_reader_across_asset_releases(
@@ -1375,6 +1413,64 @@ async def test_section_card_and_mobile_journey_labels() -> None:
 
 
 @pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_reader_keeps_branch_and_passage_across_history_and_focus() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(
+                viewport={"width": 1366, "height": 770}, reduced_motion="reduce"
+            )
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            rail = page.locator("#docs-sidebar .chirp-theme-docs-nav")
+            branch = rail.get_by_role("button", name="Toggle About section")
+            guide = page.locator("[data-reader-guide]")
+            focus = page.locator("[data-reader-focus]")
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(branch).to_have_attribute("aria-expanded", "false")
+            await branch.click()
+            await page.evaluate("document.fonts.ready")
+            await page.evaluate("scrollTo({top:560,behavior:'instant'})")
+            await rail.get_by_role("link", name="Installation", exact=True).click()
+            await expect(page).to_have_url(ORIGIN + "/docs/get-started/installation/")
+            await expect(branch).to_have_attribute("aria-expanded", "true")
+            await expect(rail.locator("a[aria-current=page]")).to_have_text("Installation")
+            await page.go_back()
+            await expect(page.locator("#start-the-server")).to_be_visible()
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(branch).to_have_attribute("aria-expanded", "true")
+            await page.wait_for_function("() => Math.abs(scrollY - 560) < 2")
+            # Keyboard commands can change reading mode well below the title.
+            await focus.evaluate("button => button.click()")
+            await expect(focus).to_have_accessible_name("Show navigation")
+            await expect(rail).to_be_hidden()
+            await page.reload()
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(focus).to_have_attribute("aria-pressed", "true")
+            await expect(focus).to_have_accessible_name("Show navigation")
+            await expect(page.locator("#start-the-server")).to_be_in_viewport()
+            await focus.click()
+            await expect(focus).to_have_accessible_name("Focus mode")
+            await expect(branch).to_have_attribute("aria-expanded", "true")
+            await branch.click()
+            await page.reload()
+            await expect(guide).to_have_attribute("data-ready", "true")
+            await expect(branch).to_have_attribute("aria-expanded", "false")
+            await expect(focus).to_have_attribute("aria-pressed", "false")
+            assert "get-started" not in await page.evaluate("sessionStorage.getItem('fura-rail')")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_full
 async def test_docs_tablet_navigation_leaves_room_for_the_article() -> None:
     docs = DocsApp.from_paths(
@@ -1690,6 +1786,84 @@ async def test_quick_search_keeps_focus_and_only_opens_the_latest_query() -> Non
 
 
 @pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_preview_search_passages_and_revisit_current_navigation() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 320, "height": 700}, has_touch=True)
+            await page.route("**/*", _serve_docs(docs))
+            installation = "/docs/get-started/installation/"
+            await page.goto(ORIGIN + installation + "?private=value")
+            await page.goto(ORIGIN + "/docs/get-started/quickstart/")
+            await page.keyboard.press("Control+k")
+            dialog = page.locator("#search-modal")
+            recent = dialog.locator("[data-recent]")
+            await expect(recent).to_have_count(1)
+            await expect(recent).to_have_attribute("href", ORIGIN + installation)
+            await expect(dialog.locator(f'a[href$="{installation}"]:visible')).to_have_count(1)
+            await expect(recent).to_contain_text("Installation")
+
+            field = dialog.get_by_role("combobox")
+            await field.fill("serve modes")
+            first = dialog.get_by_role("option").first
+            await expect(first).to_have_attribute("href", re.compile("#serve-modes$"))
+            target = await first.get_attribute("href")
+            assert target
+            preview = dialog.locator("[data-search-preview]").first
+            await preview.tap()
+            passage = dialog.locator("#search-passage")
+            await expect(passage.locator("a")).to_have_text("Serve modes")
+            await expect(passage.locator("p")).to_contain_text("fura serve")
+            await expect(preview).to_have_attribute("aria-expanded", "true")
+            assert await preview.evaluate("el => el.offsetWidth >= 40 && el.offsetHeight >= 40")
+            assert await dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+            await page.keyboard.press("Escape")
+            await expect(passage).to_have_count(0)
+            await expect(dialog).to_be_visible()
+            await expect(field).to_be_focused()
+            await page.keyboard.press("Alt+p")
+            await expect(passage.locator("a")).to_be_visible()
+            await page.keyboard.press("Enter")
+            await expect(page).to_have_url(ORIGIN + target)
+            await expect(page.locator("#serve-modes")).to_be_in_viewport()
+            for outline in (
+                '[data-toc-item="#serve-modes"]',
+                '[data-reader-outline] a[href="#serve-modes"]',
+            ):
+                await expect(page.locator(outline)).to_have_attribute("aria-current", "location")
+            await page.set_viewport_size({"width": 320, "height": 740})
+            comparison = page.locator("#serve-modes ~ table").first
+            await expect(comparison).to_be_visible()
+            assert await comparison.evaluate("""table => {
+                const summary = table.rows[1].cells[2];
+                const style = getComputedStyle(summary);
+                const space = summary.clientWidth - parseFloat(style.paddingLeft)
+                    - parseFloat(style.paddingRight);
+                return space >= 80 && table.scrollWidth <= table.clientWidth + 1;
+            }""")
+
+            await page.set_viewport_size({"width": 1400, "height": 900})
+            await page.goto(ORIGIN + "/search?q=serve+modes")
+            result = page.locator(".search-product-card").first
+            direct = result.locator(".search-direct-match")
+            await expect(direct).to_have_attribute("href", re.compile("#serve-modes$"))
+            await direct.press("Alt+p")
+            await expect(result.locator("#search-passage p")).to_contain_text("fura serve")
+            await page.locator("#search-page-input").fill("installation")
+            await expect(page.locator("#search-passage")).to_have_count(0)
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_full
 async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
     tmp_path: Path,
@@ -1713,7 +1887,7 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
         path = url.path.removeprefix("/docs-site")
         requests.append(path)
         response = await client.get(path)
-        if path in {"/search", "/docs/first/"}:
+        if path in {"/search", "/docs/first/", "/docs/next/"}:
             await route.fulfill(
                 content_type="text/html", body=_finalize_static_html(response.text, "/docs-site")
             )
@@ -1746,6 +1920,16 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
             await expect(page.locator(".docs-all-results")).to_have_attribute(
                 "href", "/docs-site/search/?q=First"
             )
+            await search.fill("Next article")
+            await expect(page.locator("#search-modal .is-active")).to_contain_text("Next article")
+            await expect(page.locator("#search-modal .is-active")).to_have_attribute(
+                "href", "/docs-site/docs/next/"
+            )
+            await search.press("Alt+p")
+            await expect(page.locator("#search-passage p")).to_contain_text("First article")
+            await expect(page).to_have_url(ORIGIN + "/docs-site/docs/first/")
+            await search.press("Escape")
+            await expect(search).to_be_focused()
             await page.goto(ORIGIN + "/docs-site/search?q=First")
             results = page.locator("#search-results-panel")
             await expect(results.locator(".search-page__result-link").first).to_contain_text(

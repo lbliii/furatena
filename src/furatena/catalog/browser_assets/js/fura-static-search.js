@@ -344,6 +344,8 @@
       })
       .sort(function (a, b) {
         return Number(b.exact) - Number(a.exact) ||
+          Number(b.sectionMatch?.section.heading?.toLowerCase() === needle) -
+            Number(a.sectionMatch?.section.heading?.toLowerCase() === needle) ||
           Number(b.phrase) - Number(a.phrase) ||
           Number(b.entry.lang === language) - Number(a.entry.lang === language) ||
           b.score - a.score || b.route - a.route ||
@@ -616,7 +618,11 @@
     hits.forEach(function (hit) {
       var row = element("li", compact ? "search-modal__result" : "search-page__result-item");
       var link = element("a", compact ? "search-modal__result-link" : "search-page__result-link");
-      link.href = pageUrl(hit.entry, hit.sectionMatch);
+      // Legacy indexes can contain absolute production URLs. Keep both
+      // navigation and preview under the currently mounted static site.
+      const path = pageUrl(hit.entry, hit.sectionMatch);
+      link.href = basePath && !path.startsWith(basePath + "/") && path !== basePath
+        ? basePath + path : path;
       if (compact) {
         row.setAttribute("role", "presentation");
         link.setAttribute("role", "option");

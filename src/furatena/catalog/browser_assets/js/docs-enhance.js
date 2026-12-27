@@ -32,15 +32,29 @@
   }
 
   function enhance(root) {
+    const guide = root.querySelector('[data-reader-guide]');
+    let restoredTop = 0;
+    if (guide && !readyGuides.has(guide) && !location.hash) {
+      restoredTop = Number(guide.dataset.returnTop ?? window.scrollY);
+      delete guide.dataset.returnTop;
+    }
     for (var i = 0; i < modules.length; i += 1) {
       if (modules[i].enhance) {
         modules[i].enhance(root);
       }
     }
+    // Browser scroll anchoring can otherwise shift a restored history entry
+    // when code controls and the page toolbar finish laying out.
+    if (Number.isFinite(restoredTop) && restoredTop > 0) requestAnimationFrame(() => {
+      if (guide.isConnected && !location.hash && window.scrollY !== restoredTop) {
+        window.scrollTo({top: restoredTop, behavior: 'instant'});
+      }
+    });
   }
 
   function refresh(root) {
     root = root || document.getElementById('page-root') || document;
+    restoreReaderLayout(root);
     cleanup(root);
     window.requestAnimationFrame(function () {
       window.requestAnimationFrame(function () {
@@ -147,21 +161,24 @@
             event.preventDefault();
             var url =
               window.location.origin + window.location.pathname + window.location.search + '#' + id;
-            copyToClipboardFn(url)
-              .then(function () {
-                link.innerHTML = copiedIcon;
-                link.classList.add('copied');
-                link.setAttribute('aria-label', 'Link copied!');
-                window.setTimeout(function () {
-                  link.innerHTML = linkIcon;
-                  link.classList.remove('copied');
-                  link.setAttribute('aria-label', 'Copy link to this section');
-                  link.blur();
-                }, 2000);
-              })
-              .catch(function () {
-                link.setAttribute('aria-label', 'Failed to copy link');
-              });
+            if (link.dataset.copyState === 'pending') return;
+            clearTimeout(resetCopy.get(link));
+            link.dataset.copyState = 'pending';
+            copyToClipboardFn(url).then(() => report(true), () => report(false));
+            function report(success) {
+              if (!link.isConnected) return;
+              link.dataset.copyState = success ? 'copied' : 'failed';
+              link.innerHTML = success ? copiedIcon : linkIcon;
+              link.classList.toggle('copied', success);
+              hideReaderHint();
+              placeHint(link, success ? 'Link copied' : 'Copy failed', true);
+              resetCopy.set(link, setTimeout(() => {
+                delete link.dataset.copyState;
+                link.classList.remove('copied');
+                link.innerHTML = linkIcon;
+                resetCopy.delete(link);
+              }, 1800));
+            }
           });
 
           heading.appendChild(link);
@@ -3614,55 +3631,101 @@
 
   window.addEventListener('pageshow', restoreReaderLink);
 
-  // Keep native titles until enhancement. Use the live accessible name for
-  // the visual hint too, including the focus mode toggle's changing action.
-  // Place the visual label outside the scrollable outline. The button already
-  // carries the same accessible name, so the label is silent to screen readers.
-  var readerHint;
+  // One floating label for reader and author tools, including controls added
+  // after a swap. Icons require an accessible name. A title can add a shortcut
+  // or a compact version of the name. Never echo a visible text label.
+  const toolScope = [
+    '[data-reader-tools]', '[data-chirp-page-actions]', '[data-reader-bar]',
+    '.fura-author-chrome', '.fura-writing-bar', '.fura-popover', '.fura-organizer',
+    '#author-dashboard', '#search-modal', '.heading-anchor', '.code-header-inline'
+  ].join(',');
+  let hint, hintTool, hintTitle, hintTimer;
   function hideReaderHint() {
-    if (!readerHint) return;
-    readerHint.remove();
-    readerHint = null;
+    clearTimeout(hintTimer);
+    hint?.remove();
+    if (hintTitle && !hintTool.title) hintTool.title = hintTitle;
+    hint = hintTool = hintTitle = null;
   }
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') hideReaderHint();
-  });
-  document.addEventListener('scroll', hideReaderHint, true);
-  window.addEventListener('resize', hideReaderHint);
 
-  function readerHints(guide) {
-    guide.querySelectorAll('[data-reader-tools] [aria-label], [data-reader-focus]').forEach(function (tool) {
-      if (!tool.hasAttribute('aria-label')) return;
-      tool.removeAttribute('title');
-      function show(event) {
-        if (tool.querySelector('span')?.getClientRects().length) return;
-        if (event.pointerType === 'touch' || (event.type === 'focus' && !tool.matches(':focus-visible'))) return;
-        hideReaderHint();
-        var hint = document.createElement('span');
-        hint.setAttribute('data-reader-tooltip', '');
-        hint.setAttribute('aria-hidden', 'true');
-        hint.textContent = tool.getAttribute('aria-label');
-        document.body.append(hint);
-        readerHint = hint;
-        var rect = tool.getBoundingClientRect();
-        var size = hint.getBoundingClientRect();
-        var edge = 8;
-        var right = document.documentElement.clientWidth - size.width - edge;
-        var left = rect.left + (rect.width - size.width) / 2;
-        var above = rect.top - size.height - edge;
-        var below = rect.bottom + edge;
-        // Prefer the space below the lower row so the last outline link stays legible.
-        var preferAbove = below + size.height + edge > innerHeight;
-        hint.style.left = Math.round(Math.max(edge, Math.min(left, right))) + 'px';
-        hint.style.top = Math.round(preferAbove && above >= edge ? above : below) + 'px';
-      }
-      tool.addEventListener('pointerenter', show);
-      tool.addEventListener('focus', show);
-      ['pointerleave', 'blur', 'click', 'pointercancel'].forEach(function (type) {
-        tool.addEventListener(type, hideReaderHint);
-      });
-    });
+  function placeHint(tool, text, feedback) {
+    const rect = tool.getBoundingClientRect();
+    if (!tool.isConnected || !rect.width || rect.bottom < 0 || rect.top > innerHeight) {
+      hideReaderHint();
+      return;
+    }
+    hint = document.createElement('span');
+    hint.dataset.readerTooltip = '';
+    // The icon already has a name. Only a new action result needs announcing.
+    if (feedback) hint.setAttribute('role', 'status');
+    else hint.setAttribute('aria-hidden', 'true');
+    const layer = tool.closest('dialog[open], :popover-open');
+    if (layer && hint.showPopover) hint.popover = 'manual';
+    (layer || document.body).append(hint);
+    if (hint.popover) hint.showPopover();
+    hint.textContent = text;
+    const size = hint.getBoundingClientRect();
+    const edge = 8;
+    const right = document.documentElement.clientWidth - size.width - edge;
+    const bottom = innerHeight - size.height - edge;
+    const left = rect.left + (rect.width - size.width) / 2;
+    // Leave the document title below the writing bar unobstructed.
+    const above = rect.top - size.height - edge;
+    const top = above >= edge ? above : rect.bottom + edge;
+    hint.style.left = Math.round(Math.max(edge, Math.min(left, right))) + 'px';
+    hint.style.top = Math.round(Math.max(edge, Math.min(top, bottom))) + 'px';
+    if (feedback) {
+      hintTimer = setTimeout(hideReaderHint, 1800);
+    } else {
+      // Allow the pointer to cross the small gap and rest on the hint.
+      hint.onpointerenter = () => clearTimeout(hintTimer);
+      hint.onpointerleave = hideReaderHint;
+    }
   }
+
+  function toolHint(event) {
+    if (event.pointerType === 'touch') return;
+    const tool = event.target.closest?.(':is(button, a, summary)[aria-label]');
+    if (!tool || !tool.closest(toolScope)) return;
+    if (tool === hintTool) {
+      if (event.type === 'pointerover' && hintTitle === tool.title) tool.removeAttribute('title');
+      return;
+    }
+    const keyboard = event.type === 'focusin';
+    if (keyboard && !tool.matches(':focus-visible')) return;
+    if (tool.matches(':disabled, [data-copy-state], .copied, .copy-failed') ||
+        !tool.querySelector('svg, b, i')) return;
+    // Copy buttons can have a visually hidden label or a visible one.
+    const label = tool.querySelector('span');
+    const icon = tool.matches('[data-format]') || (label && label.offsetWidth <= 1);
+    if (!icon && tool.innerText.trim()) return;
+    hideReaderHint();
+    hintTool = tool;
+    hintTitle = tool.title;
+    // Avoid a second native hover bubble. On keyboard focus retain the
+    // title as an accessible description, including any shortcut.
+    if (hintTitle && !keyboard) tool.removeAttribute('title');
+    const show = () => placeHint(tool, hintTitle || tool.getAttribute('aria-label'), false);
+    if (keyboard) show();
+    else hintTimer = setTimeout(show, 260);
+  }
+  document.addEventListener('pointerover', toolHint);
+  document.addEventListener('focusin', toolHint);
+  document.addEventListener('pointerout', event => {
+    if (!hintTool?.contains(event.target) || hintTool.contains(event.relatedTarget)) return;
+    if (hint) hintTimer = setTimeout(hideReaderHint, 150);
+    else hideReaderHint();
+  });
+  document.addEventListener('focusout', event => {
+    if (hintTool?.contains(event.target)) hideReaderHint();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') hideReaderHint();
+  }, true);
+  for (const name of ['click', 'pointerdown', 'pointercancel', 'scroll']) {
+    document.addEventListener(name, hideReaderHint, true);
+  }
+  window.addEventListener('resize', hideReaderHint);
+  window.addEventListener('pagehide', hideReaderHint);
 
   // Keep one source of heading targets when the desktop page map is hidden.
   function syncOutline() {
@@ -3764,6 +3827,23 @@
     });
   }
 
+  // Restore geometry before history positions the article. The other reader
+  // enhancements wait two frames for styles and layout measurements.
+  function restoreReaderLayout(root) {
+    const guide = root.querySelector('[data-reader-guide]');
+    if (!guide || readyGuides.has(guide)) return;
+    // Retain the original fragment target when Markdown repeats the masthead.
+    var title = document.querySelector('[data-reader-title], .chirp-theme-docs-layout__hero h1');
+    var first = document.querySelector(':is([data-reader-article], .docs-content) > h1:first-child');
+    if (first && title) {
+      first.toggleAttribute('data-reader-repeat', first.textContent.trim() === title.textContent.trim());
+    }
+    const focus = root.querySelector('[data-reader-focus]');
+    if (focus) {
+      try { focus.setAttribute('aria-pressed', String(sessionStorage.getItem('fura-reader-focus') === '1')); } catch {}
+    }
+  }
+
   function enhanceReader() {
     restoreReaderLink();
     var guide = document.querySelector('[data-reader-guide]');
@@ -3773,30 +3853,46 @@
     readerTools(guide);
     guide.dataset.ready = 'true';
     syncOutline();
-    // Retain the original fragment target when Markdown repeats the masthead.
-    var title = document.querySelector('[data-reader-title], .chirp-theme-docs-layout__hero h1');
-    var first = document.querySelector(':is([data-reader-article], .docs-content) > h1:first-child');
-    if (first && title) {
-      first.toggleAttribute('data-reader-repeat', first.textContent.trim() === title.textContent.trim());
-    }
     var words = article.textContent.trim().split(/\s+/).length;
     var time = document.querySelector('[data-reader-time]');
     if (time) time.textContent = (time.dataset.readerTimeLabel || '{count} min read').replace('{count}', String(Math.ceil(words / 220)));
     // History snapshots may already have the compact controls in the hero.
     var reader = guide.closest('.chirp-theme-docs-layout') || guide;
     var focus = reader.querySelector('[data-reader-focus]');
-    readerHints(reader);
-    var focusLabel = focus?.querySelector('span')?.textContent;
-    var focusMode = focus?.getAttribute('aria-label');
-    var restore = focus?.dataset.restoreLabel || 'Show navigation';
-    focus?.addEventListener('click', function () {
-      var active = focus.getAttribute('aria-pressed') !== 'true';
-      focus.setAttribute('aria-pressed', String(active));
-      focus.setAttribute('aria-label', active ? restore : focusMode);
-      var label = focus.querySelector('span');
-      if (label) label.textContent = active ? restore : focusLabel;
+    reader.querySelectorAll('[data-reader-tools] [aria-label], [data-reader-focus]').forEach(tool => {
+      tool.removeAttribute('title');
     });
-    if (focus) focus.hidden = false;
+    if (focus) {
+      // History may contain the active label. Preserve both original translated
+      // strings in the markup so returning to a snapshot still toggles correctly.
+      const label = focus.querySelector('span');
+      focus.dataset.focusMode ??= focus.getAttribute('aria-label');
+      focus.dataset.focusLabel ??= label?.textContent || '';
+      const restore = focus.dataset.restoreLabel || 'Show navigation';
+      function setFocusMode(active) {
+        focus.setAttribute('aria-pressed', String(active));
+        focus.setAttribute('aria-label', active ? restore : focus.dataset.focusMode);
+        if (label) label.textContent = active ? restore : focus.dataset.focusLabel;
+      }
+      setFocusMode(focus.getAttribute('aria-pressed') === 'true');
+      focus.hidden = false;
+      focus.addEventListener('click', function () {
+        const active = focus.getAttribute('aria-pressed') !== 'true';
+        // Keep the visible passage in place as the reading column reflows.
+        const box = article.getBoundingClientRect();
+        const passage = box.top < 0 && Array.from(article.querySelectorAll('h2,h3,p,pre,li,table'))
+          .find(node => node.getBoundingClientRect().bottom > 96);
+        const top = passage ? passage.getBoundingClientRect().top : null;
+        setFocusMode(active);
+        if (top !== null) requestAnimationFrame(() => {
+          if (passage.isConnected) window.scrollBy({top: passage.getBoundingClientRect().top - top, behavior: 'instant'});
+        });
+        try {
+          if (active) sessionStorage.setItem('fura-reader-focus', '1');
+          else sessionStorage.removeItem('fura-reader-focus');
+        } catch {}
+      });
+    }
     if (!guide.closest('[data-reference-layout]')) {
       const examples = article.querySelectorAll('.code-block-wrapper pre code');
       const byline = reader.querySelector('.docs-byline');

@@ -1,7 +1,15 @@
 {# Shared quick search for the live catalog and static index. #}
 {% from "partials/docs_nav_icons.html" import docs_icon %}
 
-<dialog id="search-modal" class="search-modal" aria-label="{{ t('Search documentation') }}">
+<template id="search-preview-action" data-loading="{{ t('Loading preview…') }}" data-error="{{ t('Preview unavailable') }}">
+  <button type="button" data-search-preview aria-expanded="false" aria-label="{{ t('Preview') }}"
+          title="{{ t('Preview') }} (Alt+P)" aria-keyshortcuts="Alt+P">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+    </svg>
+  </button>
+</template>
+<dialog id="search-modal" data-recent-label="{{ t('Recent') }}" class="search-modal" aria-label="{{ t('Search documentation') }}">
   <div class="search-modal__backdrop" data-close-modal></div>
   <div class="search-modal__container">
     <header class="search-modal__header">

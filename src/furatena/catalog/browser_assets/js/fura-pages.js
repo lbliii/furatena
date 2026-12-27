@@ -162,6 +162,11 @@
   function showUndo(notice, undo) {
     notice.textContent = "Navigation updated";
     const button = el("button", "Undo");
+    button.dataset.undoOrder = undo.slug;
+    button.setAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
+    const shortcut = el("kbd", /Mac/.test(navigator.platform) ? "⌘Z" : "Ctrl Z");
+    shortcut.setAttribute("aria-hidden", "true");
+    button.append(shortcut);
     const clear = () => {
       try {
         if (JSON.parse(sessionStorage.getItem("fura-order"))?.revision === undo.revision) {
@@ -229,6 +234,16 @@
   });
   document.addEventListener("keydown", e => {
     const link = e.target.closest?.(leaf);
+    // Never take over text history. Route undo through the same revision-
+    // checked action, only while the moved link or its Undo button has focus.
+    if (!e.defaultPrevented && !e.isComposing && !e.altKey && !e.shiftKey &&
+        (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      const undo = document.querySelector("body > [data-organized] button[data-undo-order]");
+      if (!undo || (e.target !== undo && (!link || path(link) !== undo.dataset.undoOrder))) return;
+      e.preventDefault();
+      if (!e.repeat) undo.click();
+      return;
+    }
     if (!link || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key) || !navToken()) return;
     e.preventDefault();
     const neighbor = e.key === "ArrowUp" ? link.previousElementSibling : link.nextElementSibling;

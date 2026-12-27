@@ -51,6 +51,71 @@
   }
 
   let anchorPoint;
+  let readerPosition;
+  // Reaching the page toolbar can scroll a selection out of view. Remember
+  // its original viewport only for the lifetime of that native range.
+  const selectionTops = new WeakMap();
+  document.addEventListener("selectionchange", () => {
+    const selection = window.getSelection();
+    if (!selection?.isCollapsed && selection?.rangeCount &&
+        selection.anchorNode?.parentElement?.closest(".docs-content[data-editable-prose]")) {
+      selectionTops.set(selection.getRangeAt(0), window.scrollY);
+    }
+  });
+
+  // A full navigation separates the authorized editor from its reader. Only
+  // transfer offsets, once, for the same source revision in the current tab.
+  function handoff(target, revision, position) {
+    if (!revision || !position) return;
+    try {
+      sessionStorage.setItem("fura-reader-position", JSON.stringify({
+        target, revision, top:position.top, at:Date.now(),
+        range:position.revision === revision ? position.range : "",
+      }));
+    } catch { /* Normal links also work with storage disabled. */ }
+  }
+
+  function takePosition(target, revision) {
+    try {
+      const key = "fura-reader-position";
+      const saved = JSON.parse(sessionStorage.getItem(key));
+      if (!saved) return;
+      sessionStorage.removeItem(key);
+      if (revision && saved.target === target && saved.revision === revision &&
+          Date.now() - saved.at < 30000 && Number.isFinite(saved.top) &&
+          /^([0-9]+-[0-9]+-[0-9]+)?$/.test(saved.range)) {
+        return {top:saved.top, range:saved.range, revision};
+      }
+    } catch { /* Optional tab-local position. */ }
+  }
+
+  function restoreReader(article, position) {
+    window.scrollTo({top:position.top, behavior:"instant"});
+    if (!position.range) return;
+    const [index, start, length] = position.range.split("-").map(Number);
+    const p = article.querySelectorAll("p")[index];
+    if (!p || start + length > p.textContent.length) return;
+    // Walk text nodes so a selection spanning emphasis or links survives.
+    const text = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    const selection = document.createRange();
+    let offset = 0;
+    for (let node; (node = text.nextNode()); offset += node.length) {
+      if (offset <= start && offset + node.length >= start) selection.setStart(node, start - offset);
+      if (offset + node.length < start + length) continue;
+      selection.setEnd(node, start + length - offset);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(selection);
+      // Reaching Edit page can move the passage off screen on phones.
+      const rect = selection.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > innerHeight) p.scrollIntoView({block:"center", behavior:"instant"});
+      break;
+    }
+  }
+
+  function directClick(event) {
+    return !event.defaultPrevented && !event.button && !event.shiftKey && !event.metaKey &&
+      !event.altKey && !event.ctrlKey;
+  }
 
   // Reuse the authorized workspace in the reading column. Never serialize the
   // rendered article, which can include computed or expanded content.
@@ -58,6 +123,24 @@
     const slot = chrome.parentElement.querySelector(".chirp-theme-docs-layout__article-slot");
     const article = slot?.querySelector("article > .docs-content");
     if (!article || !window.htmx?.process || !window.getSelection) return;
+    const position = takePosition("reader", page.dataset.revision);
+    if (position && !location.hash) {
+      restoreReader(article, position);
+      // Hold this coordinate through the reader's first layout, including
+      // a late font swap on phones. Preserve a relocated selection instead.
+      const guide = document.querySelector("[data-reader-guide]");
+      if (guide && !guide.dataset.ready) guide.dataset.returnTop = String(window.scrollY);
+    }
+    // Keep the native selection alive while activating Edit page with a mouse.
+    page.addEventListener("mousedown", event => {
+      if (directClick(event) && selectionHint(article)) event.preventDefault();
+    });
+    page.addEventListener("click", event => {
+      if (!directClick(event)) return;
+      const range = selectionHint(article);
+      const top = range ? selectionTops.get(window.getSelection().getRangeAt(0)) : null;
+      handoff("studio", page.dataset.revision, {top:top ?? window.scrollY, range, revision:page.dataset.revision});
+    });
     article.dataset.editableProse = "";
     let timer, opening;
     article.addEventListener("click", event => {
@@ -92,6 +175,7 @@
           if (!form || !root.querySelector("#studio-visual") ||
               form.elements.source_revision.value !== page.dataset.revision) throw new Error();
           if (!p.isConnected || !getSelection()?.isCollapsed) return;
+          readerPosition = {top:window.scrollY, range:""};
           anchorPoint = point;
           window.FuraDocsTOC?.cleanup();
           // A site skin can override the reader defaults for article paragraphs.
@@ -216,9 +300,9 @@
     history.replaceState(history.state, "", url);
   }
 
-  function focusSection() {
+  function focusSection(hint) {
     const url = new URL(location.href);
-    const hint = url.searchParams.get("range");
+    hint ||= url.searchParams.get("range");
     editor.focus();
     editor.setSelectionRange(0, 0);
     if (!hint) return;
@@ -283,7 +367,16 @@
         } else if (restoreVisual) composer.restore(restoreVisual);
         else if (studio.dataset.authorStudioMode === "create" && !window.FuraAuthor.studioHasDraft(sourceField)) composer.startWriting();
         else if (focus || field.selectionStart !== field.selectionEnd) {
+          if (focus) composer.focus();
           composer.jump(field.selectionStart, field.selectionEnd, focus);
+          // The editor normally scrolls just enough to expose the cursor.
+          // Leave space around a carried passage for its floating toolbar.
+          const selection = window.getSelection();
+          if (readerPosition?.range && selection?.rangeCount && !selection.isCollapsed && host.contains(selection.anchorNode)) {
+            const line = selection.getRangeAt(0).getBoundingClientRect();
+            const pane = host.getBoundingClientRect();
+            host.scrollTop += line.top - pane.top - pane.height * .45;
+          }
         }
         restoreVisual = null;
       }
@@ -348,10 +441,30 @@
     if (rich && host) showVisual(field, host, status);
   }
 
+  // The standalone editor scrolls inside the pane. Inline writing uses the
+  // document instead. Capture before display:none collapses those scroll boxes.
+  let writingPosition;
+  function writerPosition() {
+    const pane = visual ? studio.querySelector("#studio-visual") : editor;
+    const inline = !!studio.closest(".fura-inline-editor");
+    const inPage = inline && visual && studio.dataset.view === "write";
+    const top = inPage ? Math.max(0, -pane.getBoundingClientRect().top) : pane.scrollTop;
+    const extent = pane.scrollHeight - (inPage ? innerHeight : pane.clientHeight);
+    return {top:pane.scrollTop, y:inline ? scrollY : null, ratio:extent > 0 ? Math.min(1, top / extent) : 0};
+  }
+
   function setView(view) {
     mode = view;
     const active = view === "split" && narrow() ? "write" : view;
+    const previous = studio.dataset.view;
+    if (active === "preview" && previous !== "preview") writingPosition = writerPosition();
     studio.dataset.view = active;
+    if (previous === "preview" && active !== previous && writingPosition) {
+      const pane = visual ? studio.querySelector("#studio-visual") : editor;
+      pane.scrollTop = writingPosition.top;
+      if (writingPosition.y != null) window.scrollTo({top:writingPosition.y, behavior:"instant"});
+      writingPosition = null;
+    }
     studio.querySelectorAll("[data-studio-view]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.studioView === active));
     });
@@ -383,6 +496,10 @@
     const label = panel.querySelector("[data-preview-state]");
     const body = panel.querySelector(".docs-content");
     const composing = studio.dataset.authorStudioMode === "create";
+    const viewport = body.parentElement;
+    const position = studio.dataset.view === "preview" && writingPosition;
+    if (position) viewport.scrollTop = position.ratio * (viewport.scrollHeight - viewport.clientHeight);
+    const initial = viewport.scrollTop;
     if (!live || (!section && !composing && !window.FuraAuthor.studioHasDraft(sourceField))) {
       if (savedBody) body.replaceChildren(savedBody);
       savedBody = null;
@@ -405,11 +522,15 @@
         const data = await response.json();
         if (controller.signal.aborted || !body.isConnected) return;
         const fragment = previewBody(data.html);
+        const previousTop = viewport.scrollTop;
+        const follow = position && previousTop === initial;
         if (!savedBody) {
           savedBody = document.createDocumentFragment();
           savedBody.append(...body.childNodes);
         }
         body.replaceChildren(fragment);
+        if (position) viewport.scrollTop = follow ?
+          position.ratio * (viewport.scrollHeight - viewport.clientHeight) : previousTop;
         label.textContent = section ? "Section preview" : "Draft preview";
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -602,6 +723,7 @@
     editor = null;
     sourceField = studio?.querySelector("#author-studio-source");
     savedBody = null;
+    writingPosition = null;
     if (!sourceField?.form || !studio.querySelector("[data-live-preview]")) return;
     layout.observe(studio.parentElement);
     const inline = studio.parentElement.classList.contains("fura-inline-editor");
@@ -610,8 +732,19 @@
       back.setAttribute("aria-label", "Return to reading");
       back.title = "Return to reading";
       back.href = location.href;
-      back.onclick = event => { event.preventDefault(); location.reload(); };
+      back.onclick = event => {
+        if (!directClick(event)) return;
+        event.preventDefault();
+        handoff("reader", sourceField.form.elements.source_revision.value, readerPosition);
+        location.reload();
+      };
       studio.querySelector("[data-return-page]")?.remove();
+    } else {
+      const revision = sourceField.form.elements.source_revision.value;
+      if (!samePage) readerPosition = takePosition("studio", revision);
+      studio.querySelector("[data-return-page]")?.addEventListener("click", event => {
+        if (directClick(event) && !event.currentTarget.hash) handoff("reader", revision, readerPosition);
+      });
     }
     studio.querySelector('label[for="author-studio-source"]').hidden = true;
     if (!retained) suffix = "";
@@ -646,6 +779,7 @@
           else editor.setSelectionRange(start, end);
         }
         if (visual) composer?.focus();
+        remember();
       }
       if (button?.hasAttribute("data-whole-page") && !editor.readOnly && !editor.disabled) {
         if (mode === "preview") setView("write");
@@ -713,19 +847,21 @@
     const rich = visual;
     setArea(bodyOnly);
     setView(mode);
-    if (section && !samePage) focusSection();
+    const explicit = !!(anchorPoint || readerPosition?.range || new URLSearchParams(location.search).has("range"));
+    if (!samePage && (section || readerPosition?.range)) focusSection(readerPosition?.range);
     if (rich) setArea(true, true);
     window.FuraRecovery?.bind(studio, source => {
       sourceField.value = source;
       if (section && (!source.startsWith(section.before) || !source.endsWith(suffix) ||
           source.length < section.before.length + suffix.length)) wholePage(false);
       else {
-        const saved = recall();
-        if (saved && visual) restoreVisual = saved;
-        setArea(bodyOnly, visual);
+        const saved = !explicit && recall();
+        const area = saved ? saved.area : editArea();
+        if (saved && area === "visual") restoreVisual = saved;
+        setArea(area !== "source", area === "visual");
         if (saved && !visual) {
           editor.focus({preventScroll:true});
-          editor.setSelectionRange(saved.from, saved.to);
+          editor.setSelectionRange(saved.from, saved.to, saved.direction);
           editor.scrollTop = saved.top;
         }
       }
@@ -841,11 +977,13 @@
       ? "Apply failed · check your access and retry"
       : "Apply failed · check your connection and retry";
   });
-  // Session-only numeric offsets, keyed to the exact acknowledged private copy.
+  // Tab-local coordinates keyed to the exact acknowledged private copy.
   // Neither Markdown nor the selected text belongs in browser storage.
-  function positionKey(copy) {
-    return "fura-position:" + copy + ":" + (section?.start ?? "page") +
-      (visual ? ":visual" : bodyOnly ? ":body" : ":source");
+  function positionKey(copy, area) {
+    return "fura-position:" + copy + ":" + (section?.start ?? "page") + ":" + area;
+  }
+  function editArea() {
+    return visual ? "visual" : bodyOnly ? "body" : "source";
   }
   function remember() {
     if (!editor?.isConnected || !window.FuraRecovery?.isSaved(sourceField)) return;
@@ -854,17 +992,28 @@
     const {from, to, top} = visual ? composer.bookmark() :
       {from:editor.selectionStart, to:editor.selectionEnd, top:editor.scrollTop};
     try {
-      sessionStorage.setItem(positionKey(copy.id), JSON.stringify([copy.version, from, to, top]));
+      const area = editArea();
+      const key = positionKey(copy.id, area);
+      sessionStorage.setItem(key, JSON.stringify([copy.version, from, to,
+        writingPosition?.top ?? top, editor.selectionDirection]));
+      // The area belongs to this history entry. A new URL with an explicit
+      // view must not inherit a previous tab's choice of Markdown vs visual.
+      if (history.state?.furaDraftArea !== area && !studio.closest(".fura-inline-editor")) {
+        history.replaceState({...history.state, furaDraftArea:area}, "");
+      }
     } catch { /* Private browsing may disable session storage. */ }
   }
   function recall() {
     const copy = window.FuraRecovery?.version();
     if (!copy) return null;
     try {
-      const [revision, from, to, top] = JSON.parse(sessionStorage.getItem(positionKey(copy.id)) || "[]");
+      const last = history.state?.furaDraftArea;
+      const reuse = ["visual", "body", "source"].includes(last) && !studio.closest(".fura-inline-editor");
+      const area = reuse ? last : editArea();
+      const [revision, from, to, top, direction] = JSON.parse(sessionStorage.getItem(positionKey(copy.id, area)) || "[]");
       if (revision !== copy.version || ![from, to, top].every(n => Number.isFinite(n) && n >= 0) ||
           !Number.isInteger(from) || !Number.isInteger(to) || from > to) return null;
-      return {from, to, top, focused:true};
+      return {area, from, to, top, direction, focused:true};
     } catch { return null; }
   }
   window.addEventListener("pagehide", remember);

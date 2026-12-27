@@ -87,9 +87,8 @@
     }
   }
 
-  // Remember one scroll offset per tab. The scrolling element is the
-  // catalog on desktop, its secondary column in the drawer, or the tree
-  // itself in a custom theme. Never scroll the article to reveal a link.
+  // The scrolling element is the catalog on desktop, its secondary column
+  // in the drawer, or the tree itself. Never scroll the article to reveal a link.
   function railScroller(tree) {
     for (let node = tree; node && node.id !== 'docs-sidebar'; node = node.parentElement) {
       if (node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
@@ -97,34 +96,67 @@
     return null;
   }
 
+  // Keep only geometry and explicit choices. Fingerprint the ordered controls
+  // so a changed catalog cannot apply yesterday's positions to different groups.
   function keepPlace(tree) {
-    const key = tree.closest('#docs-sidebar')?.dataset.furaNavSrc ||
-      tree.querySelector('a[href]')?.getAttribute('href');
-    if (!key) return;
-    // Capture before the drawer closes, including keyboard activation.
-    tree.addEventListener('click', event => {
-      if (!event.target.closest('a[href]') || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const top = railScroller(tree)?.scrollTop || 0;
-      try { sessionStorage.setItem('fura-rail', JSON.stringify([key, top])); } catch {}
-    }, true);
     const active = tree.querySelector('a[aria-current=page]');
     if (!active) return;
+    const toggles = Array.from(tree.querySelectorAll(TOGGLE_SELECTOR));
+    const section = tree.closest('#docs-sidebar')?.dataset.furaNavSrc ||
+      tree.querySelector('a[href]')?.getAttribute('href');
+    if (!section) return;
+    const identity = [section, ...toggles.map(toggle => toggle.getAttribute('aria-controls'))].join('|');
+    let key = 0;
+    for (let i = 0; i < identity.length; i++) key = (Math.imul(key, 31) + identity.charCodeAt(i)) | 0;
+    const read = () => {
+      try {
+        const list = JSON.parse(sessionStorage.getItem('fura-rail') || '[]');
+        if (Array.isArray(list)) return list.filter(item => Number.isInteger(item?.key));
+      } catch {}
+      return [];
+    };
+    const state = read().find(item => item.key === key) || {key, top: 0};
+    // Do not pin branches that were opened automatically for the current URL.
+    const choices = Array.isArray(state.choices) ? state.choices.slice(0, toggles.length) : [];
+    toggles.forEach((toggle, i) => {
+      if (typeof choices[i] === 'boolean') setExpanded(toggle, choices[i]);
+    });
+    const save = () => {
+      const scroller = railScroller(tree);
+      if (scroller) state.top = scroller.scrollTop;
+      state.choices = choices;
+      try {
+        const others = read().filter(item => item.key !== key).slice(0, 7);
+        sessionStorage.setItem('fura-rail', JSON.stringify([state, ...others]));
+      } catch {}
+    };
+    // Toggle handlers run first. Capture navigation before the drawer closes.
+    tree.addEventListener('click', event => {
+      const toggle = event.target.closest(TOGGLE_SELECTOR);
+      if (toggle) {
+        choices[toggles.indexOf(toggle)] = toggle.getAttribute('aria-expanded') === 'true';
+        save();
+      } else if (event.target.closest('a[href]') && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        save();
+      }
+    });
     // A closed drawer has no geometry. Wait for the first visible layout.
     const observer = new ResizeObserver(() => {
       if (!active.getClientRects().length) return;
       observer.disconnect();
       const scroller = railScroller(tree);
       if (!scroller) return;
-      try {
-        const [section, top] = JSON.parse(sessionStorage.getItem('fura-rail') || '[]');
-        if (section === key && Number.isFinite(top)) scroller.scrollTop = top;
-      } catch {}
+      if (Number.isFinite(state.top)) scroller.scrollTop = state.top;
       const offset = active.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
       if (offset < 0 || offset + active.offsetHeight > scroller.clientHeight) {
         scroller.scrollTop += offset - scroller.clientHeight / 3;
       }
     });
     observer.observe(tree);
+    return expand => {
+      toggles.forEach((_, i) => { choices[i] = expand; });
+      save();
+    };
   }
 
   // Search only the links shipped in this authorized section. Preserve the
@@ -132,7 +164,11 @@
   var preparedTrees = new WeakSet();
   function prepareTree(root) {
     const tree = root.querySelector('.chirp-theme-docs-nav');
-    if (!tree || preparedTrees.has(tree) || !root.querySelector('.docs-field-guide')) return;
+    if (!tree || !root.querySelector('.docs-field-guide')) {
+      openActiveTrail(root);
+      return;
+    }
+    if (preparedTrees.has(tree)) return;
     preparedTrees.add(tree);
     root.querySelectorAll('[data-tree-filter]').forEach(item => item.remove());
     if (tree.hasAttribute('data-filtered')) {
@@ -152,7 +188,9 @@
         }
       }
     }
-    keepPlace(tree);
+    const rememberGroups = keepPlace(tree);
+    // The current page always wins over a previously collapsed group.
+    openActiveTrail(root);
     const links = Array.from(tree.querySelectorAll('a[href]'));
     // The symbol index already has a finder. Open the single package
     // root so the rail displays its namespaces rather than a second input.
@@ -203,6 +241,7 @@
         for (const toggle of toggles) setExpanded(toggle, expand);
         sync();
         tree.scrollTop = 0;
+        rememberGroups?.(expand);
       });
       field.addEventListener('input', () => { fold.hidden = !!field.value.trim(); });
       tree.addEventListener('click', sync);
@@ -285,7 +324,6 @@
     }
     labelSidebarLandmark(root);
     initToggles(root);
-    openActiveTrail(root);
     prepareTree(root);
   }
 
