@@ -848,6 +848,12 @@ GitHub Pages archive digest and compares the live homepage, Docs, getting
 started, available API index and theme stylesheet byte for byte. The browser
 then checks canonical URLs, headings, responsive layout, keyboard focus,
 backlinks, Actions menus, code examples and interactive homepage playback.
+Live title sizes follow the verified publisher version in `deployment.json`.
+The candidate wheel uses the development layout even before its version bump.
+When the layout changes, preserve the previous size expectations through the
+last published version in [`title_size`](../scripts/migrated_readers.py).
+For Rosettes, the browser waits for the selected engraving to decode before
+comparing animation frames. A broken or invisible engraving still fails.
 A failed site leaves evidence and does not prevent the other checks.
 
 ## Search discovery

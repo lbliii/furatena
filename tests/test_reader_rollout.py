@@ -45,6 +45,24 @@ def pin(rollout):
     return rollout.Pin("a" * 40, "0.6.7", hashlib.sha256(LOCK).hexdigest(), "b" * 64)
 
 
+@pytest.mark.parametrize(
+    ("publisher", "sizes"),
+    [
+        ("0.8.4", [54, 43, 35, 35]),
+        ("0.8.5", [46, 36, 32, 32]),
+        ("0.8.6", [46, 36, 32, 32]),
+        ("0.9.0", [34, 34, 29, 29]),
+        ("0.8.10", [34, 34, 29, 29]),
+        (None, [34, 34, 29, 29]),
+    ],
+)
+def test_title_size_follows_publisher_pin_or_unreleased_candidate(rollout, publisher, sizes):
+    from scripts.migrated_readers import title_size
+
+    widths = (1440, 1024, 390, 320)
+    assert [title_size(w, deployed_version=publisher) for w in widths] == sizes
+
+
 def test_workflow_isolates_automation_and_browser(rollout):
     from scripts.reader_live import SCENES
 
