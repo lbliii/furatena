@@ -126,7 +126,7 @@
   #page-root [data-reader-guide] .chirp-theme-doc-toc__nav {padding:0;max-width:100%}
 
   /* Sparse skins can inherit the entire palette or override individual tokens. */
-  :where(html:has(.docs-bar, .docs-workspace)) {
+  :where(html:has(.docs-bar, .docs-workspace, :where(main#author-dashboard, main#author-studio-workspace))) {
     --bg: light-dark(#ffffff, #161616);
     --ink: light-dark(#181818, #f5f5f5);
     --accent: var(--pack-accent, light-dark(#000000, #ffffff));
@@ -135,8 +135,8 @@
     --head: var(--interface);
     --mono: ui-monospace, monospace;
   }
-  :where(html[data-theme="oled"]:has(.docs-bar, .docs-workspace)) {--bg:#000000}
-  :where(.fura-root:has(.docs-bar, .docs-workspace)) {
+  :where(html[data-theme="oled"]:has(.docs-bar, .docs-workspace, :where(main#author-dashboard, main#author-studio-workspace))) {--bg:#000000}
+  :where(.fura-root:has(.docs-bar, .docs-workspace, :where(main#author-dashboard, main#author-studio-workspace))) {
     --card: color-mix(in srgb, var(--bg), var(--ink) 3%);
     --hair: color-mix(in srgb, var(--bg), var(--ink) 22%);
     --quiet: color-mix(in srgb, var(--ink) 76%, var(--bg));
@@ -146,7 +146,7 @@
     --selection: color-mix(in srgb, var(--accent) 12%, var(--bg));
     --reader-code-bg: var(--bg);
   }
-  .fura-root:has(.docs-bar, .docs-workspace) {
+  .fura-root:has(.docs-bar, .docs-workspace, :where(main#author-dashboard, main#author-studio-workspace)) {
     --fura-bg-subtle: var(--bg);
     --fura-surface-alt: var(--wash, var(--card));
     --fura-border: var(--hair);
@@ -186,7 +186,12 @@
     background: var(--bg, Canvas);
     color: var(--ink, CanvasText);
   }
-  #main:has(.docs-bar) {padding-top:0}
+  /* Author actions and the reading surface use the same ink and accent.
+     Honor a Brand Kit's approved button/label pair when present. */
+  .fura-root:has(main#author-dashboard, main#author-studio-workspace) {
+    --fura-on-accent: var(--strong, var(--bg));
+  }
+  #main:has(.docs-bar, :where(main#author-dashboard, main#author-studio-workspace)) {padding-top:0}
   #page-root:has(.docs-bar) {
     --bar-height:68px;
     .docs-field-guide {
@@ -420,6 +425,11 @@
 /* The reader has one scrolling article and two independently bounded navigation
    columns. At smaller widths its tools move above the article. */
 @media screen {
+  /* Keep the same article measure and type in the saved and draft previews. */
+  #page-root:has([data-reader-guide], [data-author-studio-mode]) {
+    #page-content .docs-content {max-width:none;width:100%;margin:0;font:400 15px/1.68 var(--interface)}
+    #page-content .docs-content h2 {font:600 26px/1.22 var(--interface);letter-spacing:-.04em}
+  }
   #page-root:has([data-reader-guide]) {
     padding:0;
     .chirp-theme-docs-layout {
@@ -465,8 +475,6 @@
       margin-inline:0; padding-inline:0; width:auto; max-width:none;
     }
     .chirp-theme-docs-layout__article {margin:0;max-width:none;width:100%;padding:0}
-    #page-content .docs-content {max-width:none;width:100%;margin:0;font:400 15px/1.68 var(--interface)}
-    #page-content .docs-content h2 {font:600 26px/1.22 var(--interface);letter-spacing:-.04em}
     .docs-footer {border-color:var(--hair)}
     .docs-footer-label {color:var(--quiet)}
     .docs-footer a {color:var(--accent);text-underline-offset:.17em}

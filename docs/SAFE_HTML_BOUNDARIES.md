@@ -10,6 +10,7 @@ it carries a specific `safe(reason="...")` justification.
 | Value | Producer | Sanitizer or proof | Consumers | Classification |
 | --- | --- | --- | --- | --- |
 | Page, collection, API, and author-preview bodies | Markdown/RST/MDX/HTML adapters and autodoc | `sanitize_rendered_html()` removes executable elements, event/style/srcdoc attributes, and unsafe URL schemes before node registration | document views, collection sections, author studio | trusted renderer HTML |
+| Studio visual editing | `_studio_visual.visual_model()` | CSRF-protected author preview, structured data with no HTML injection, fixed ProseMirror schema, plain-text paste, inert links and same-origin image previews in supported asset directories | Studio editor and Insert dialog | untrusted text and validated asset URLs |
 | Nested directive bodies and tab panels | Patitas child renderer or syntax highlighter | parent catalog output crosses `sanitize_rendered_html()`; nested insertion uses `trusted_renderer_fragment()` | directive partials | trusted renderer fragment |
 | Directive titles, descriptions, table cells, and tab labels | `render_inline_text()` / `render_inline_cell()` | author text is escaped before the limited `strong`, `em`, `code`, `a`, and `mark` tags are inserted | directive partials | escaped limited markup |
 | Directive icons | `render_icon_html()` | strict icon-name grammar plus lookup in the vendored SVG directory; author SVG or traversal paths are rejected | cards, dropdowns, tabs | vendored static SVG |

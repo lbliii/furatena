@@ -57,11 +57,23 @@
         <span aria-hidden="true"></span>
         <span class="fura-author-chrome__connection-label">Connecting</span>
       </div>
+      {% if author_chrome.can_manage %}
+      <a class="fura-author-chrome__action" hx-boost="false" href="{{ author_chrome.actions.dashboard }}" aria-label="Pages" title="Pages">{{ docs_icon('stack') }}</a>
+      {% end %}
       <button
         type="button"
-        class="fura-author-chrome__action fura-author-chrome__action--primary"
+        class="fura-author-chrome__action"
         data-fura-author-open-workflow
-      >Workflow</button>
+        aria-label="Workflow" title="Workflow"
+      >{{ docs_icon('workflow') }}</button>
+      {% if author_chrome.can_edit %}
+      <a class="fura-author-chrome__action fura-author-chrome__action--primary" hx-boost="false" data-edit-page data-revision="{{ author_chrome.source_revision }}" href="{{ author_chrome.actions.studio }}&amp;view=visual" aria-label="Edit page" title="Edit page">{{ docs_icon('pencil') }}</a>
+      <template data-editable-sections>
+        {% for section in author_chrome.sections %}
+        <span data-anchor="{{ section.anchor }}"></span>
+        {% end %}
+      </template>
+      {% end %}
     </div>
   </div>
 
@@ -100,7 +112,8 @@
           class="fura-author-chrome__action"
           data-fura-author-close-workflow
           aria-label="Close author workflow"
-        >Close</button>
+          title="Close author workflow"
+        >{{ docs_icon('close') }}</button>
       </div>
     </header>
 
@@ -319,15 +332,16 @@
             <div><dt>Deployment</dt><dd><code>{{ author_chrome.truth.identities.deployment_id ?? 'Not deployed' }}</code></dd></div>
           </dl>
           <div class="fura-author-chrome__details-actions" aria-label="Source and workspace tools">
-            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.studio }}">Studio</a>
-            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.open_source }}">{{ t('Open source') }}</a>
-            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.dashboard }}">Dashboard</a>
+            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.studio }}" aria-label="Studio" title="Studio">{{ docs_icon('pencil') }}</a>
+            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.open_source }}" aria-label="{{ t('Open source') }}" title="{{ t('Open source') }}">{{ docs_icon('code') }}</a>
+            <a class="fura-author-chrome__action" href="{{ author_chrome.actions.dashboard }}" aria-label="Dashboard" title="Dashboard">{{ docs_icon('stack') }}</a>
             <button
               class="fura-author-chrome__action"
               type="button"
               data-action="copy-source-path"
               data-source-path="{{ author_chrome.source_path }}"
-            >{{ t('Copy source path') }}</button>
+              aria-label="{{ t('Copy source path') }}" title="{{ t('Copy source path') }}"
+            >{{ docs_icon('copy') }}<span role="status"></span></button>
           </div>
         </div>
       </details>

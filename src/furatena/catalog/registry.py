@@ -23,7 +23,11 @@ if TYPE_CHECKING:
     from furatena.catalog.content_profiles import ContentProfile
     from furatena.catalog.edition_projection import EditionPageResolution, EditionProjection
     from furatena.catalog.inventories import InventoryStore
-    from furatena.catalog.remote_shards import RemoteRefreshReport, RemoteShardMountRegistry
+    from furatena.catalog.remote_shards import (
+        RemoteRefreshReport,
+        RemoteShardGeneration,
+        RemoteShardMountRegistry,
+    )
 
 
 from furatena.catalog.access import (
@@ -643,6 +647,36 @@ class CatalogRegistry:
         remote_registry = self.remote_shards
         remote = remote_registry.shard(mount.id, edition)
         return self._build_remote_generation_shard(mount, remote, route_edition=edition)
+
+    def remote_retrieval_source(
+        self,
+        node_id: str,
+        *,
+        subject: AccessSubject | None,
+        shard_fingerprint: str | None,
+    ) -> tuple[DocCatalog, RemoteShardGeneration] | None:
+        """Bind a fetch to one currently authorized publication, even during refresh."""
+        from furatena.catalog.remote_shards import RemoteShardError
+
+        mount_id, edition, _slug = node_id.split(":", 2)
+        mount = self._mount_by_id.get(mount_id)
+        if (
+            mount is None
+            or mount.source.provider != "remote-shard"
+            or self.remote_shards is None
+            or not self.can_access_mount(mount_id, subject, permission=AccessPermission.RETRIEVE)
+            or not self._can_materialize_remote()
+        ):
+            return None
+        try:
+            shard = self.remote_shards.shard(mount_id, edition)
+            if node_id not in shard.public_node_ids or (
+                shard_fingerprint is not None and shard.fingerprint != shard_fingerprint
+            ):
+                return None
+            return self._build_remote_generation_shard(mount, shard, route_edition=edition), shard
+        except RemoteShardError, OSError:
+            return None
 
     def _build_remote_generation_shard(
         self,

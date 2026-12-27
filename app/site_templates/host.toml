@@ -147,6 +147,12 @@ api_request = "partials/api_request.html"
 "partials/doc_link.html" = "doc_link"
 "components/marketing.html" = "marketing_button, marketing_cluster"
 
+[imports."views/author_studio"]
+"partials/docs_nav_icons.html" = "docs_icon, studio_icons"
+
+[imports."views/author_dashboard"]
+"partials/docs_nav_icons.html" = "docs_icon, studio_icons"
+
 [imports."catalog/partials/author_chrome"]
 "partials/docs_nav_icons.html" = "docs_icon"
 

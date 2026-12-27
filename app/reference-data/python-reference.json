@@ -2330,6 +2330,19 @@
           "qualified_name": "furatena.catalog.author_store.FilesystemAuthorMutationStore.replace",
           "signature": "def replace(self, path: Path, source: str, *, expected_revision: str | None) -> AuthorSourceSnapshot",
           "url": "/api/furatena/catalog/author_store/#furatenacatalogauthor_storefilesystemauthormutationstorereplace"
+        },
+        {
+          "annotations": {
+            "changes": "dict[Path, str]",
+            "destination": "Path | None",
+            "return": "None",
+            "snapshots": "list[AuthorSourceSnapshot]"
+          },
+          "description": "Check the whole ordering before writing. A move never overwrites a destination.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.author_store.FilesystemAuthorMutationStore.organize",
+          "signature": "def organize(self, snapshots: list[AuthorSourceSnapshot], changes: dict[Path, str], *, destination: Path | None = None) -> None",
+          "url": "/api/furatena/catalog/author_store/#furatenacatalogauthor_storefilesystemauthormutationstoreorganize"
         }
       ],
       "url": "/api/furatena/catalog/author_store/"
@@ -4327,6 +4340,19 @@
           "qualified_name": "furatena.catalog.catalog_nav.ResolvedCatalogSection",
           "signature": "ResolvedCatalogSection(id, label, icon=None, mark=None, sort_weight=0.0, section_ids=(), page_slugs=(), href=None)",
           "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navresolvedcatalogsection"
+        },
+        {
+          "annotations": {
+            "catalog": "Any",
+            "prefix": "str",
+            "return": "list[DocNode]",
+            "slugs": "tuple[str, ...]"
+          },
+          "description": "Retain explicit membership across page moves. Unranked pages keep YAML order.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.catalog_nav.journey_pages",
+          "signature": "def journey_pages(catalog: Any, slugs: tuple[str, ...], prefix: str = '') -> list[DocNode]",
+          "url": "/api/furatena/catalog/catalog_nav/#furatenacatalogcatalog_navjourney_pages"
         },
         {
           "annotations": {
@@ -10944,6 +10970,17 @@
           "qualified_name": "furatena.catalog.federated_scopes.ScopedResult.coverage",
           "signature": "def coverage(self) -> dict[str, Any]",
           "url": "/api/furatena/catalog/federated_scopes/#furatenacatalogfederated_scopesscopedresultcoverage"
+        },
+        {
+          "annotations": {
+            "node": "DocNode",
+            "return": "dict[str, str]"
+          },
+          "description": "Identify the publication used for this hit without re-resolving a channel.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.federated_scopes.ScopedResult.citation_for",
+          "signature": "def citation_for(self, node: DocNode) -> dict[str, str]",
+          "url": "/api/furatena/catalog/federated_scopes/#furatenacatalogfederated_scopesscopedresultcitation_for"
         },
         {
           "annotations": {
@@ -25851,6 +25888,7 @@
             "edition": "str",
             "edition_status": "str",
             "generated_from": "str | None",
+            "journey_order": "int",
             "lang": "str",
             "last_indexed_at": "str | None",
             "layout": "str",
@@ -25861,6 +25899,7 @@
             "owner": "str | None",
             "profile": "str",
             "provenance": "ProvenanceRecord",
+            "redirect_from": "list[str]",
             "section": "str",
             "section_root": "bool",
             "sections": "list[dict[str, Any]]",
@@ -26253,6 +26292,19 @@
           "qualified_name": "furatena.catalog.registry.CatalogRegistry",
           "signature": "CatalogRegistry(mounts: tuple[MountConfig, ...], *, repo_root: Path, app_root: Path | None = None, rewrites_path: Path | None = None, inventories_path: Path | None = None, autodoc_config: Path | None = None, autodoc: bool = True, auto_reload: bool = False, channel: str | None = None, frozen_dir: Path | None = None, lazy_html: bool = False, serve_mode: ServeMode = ServeMode.AUTHOR, include_private: bool = False, workers: int | None = None, i18n_config: DocsI18nConfig | None = None, catalog_nav: CatalogNavConfig | None = None, site_mark: str = '𐂛', catalog_identity: dict[str, str] | None = None, profiles: dict[str, ContentProfile] | None = None, source_sync_state: SourceSyncStateStore | None = None, state_root: Path | None = None, remote_shards: RemoteShardMountRegistry | None = None, remote_resident_shard_entries: int = _REMOTE_RESIDENT_SHARD_ENTRIES, remote_resident_shard_bytes: int = _REMOTE_RESIDENT_SHARD_BYTES)",
           "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistry"
+        },
+        {
+          "annotations": {
+            "node_id": "str",
+            "return": "tuple[DocCatalog, RemoteShardGeneration] | None",
+            "shard_fingerprint": "str | None",
+            "subject": "AccessSubject | None"
+          },
+          "description": "Bind a fetch to one currently authorized publication, even during refresh.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.registry.CatalogRegistry.remote_retrieval_source",
+          "signature": "def remote_retrieval_source(self, node_id: str, *, subject: AccessSubject | None, shard_fingerprint: str | None) -> tuple[DocCatalog, RemoteShardGeneration] | None",
+          "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistryremote_retrieval_source"
         },
         {
           "annotations": {
@@ -28443,6 +28495,28 @@
       "symbols": [
         {
           "annotations": {
+            "path": "str",
+            "return": "bool"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.rewrites.is_doc_path",
+          "signature": "def is_doc_path(path: str) -> bool",
+          "url": "/api/furatena/catalog/rewrites/#furatenacatalogrewritesis_doc_path"
+        },
+        {
+          "annotations": {
+            "node": "Any",
+            "return": "tuple[str, ...]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.rewrites.redirect_paths",
+          "signature": "def redirect_paths(node: Any) -> tuple[str, ...]",
+          "url": "/api/furatena/catalog/rewrites/#furatenacatalogrewritesredirect_paths"
+        },
+        {
+          "annotations": {
             "rules": "tuple[tuple[str, str], ...]"
           },
           "description": "Longest-prefix rewrite rules for internal hrefs.",
@@ -29775,12 +29849,13 @@
             "index": "EmbeddingSearchIndex",
             "node_id": "str",
             "return": "dict[str, Any] | None",
+            "shard_fingerprint": "str | None",
             "subject": "AccessSubject | None"
           },
-          "description": "",
+          "description": "Return the requested node, requiring the cited publication when given a fingerprint.",
           "kind": "function",
           "qualified_name": "furatena.catalog.semantic.retrieve_node",
-          "signature": "def retrieve_node(catalog: CatalogLike, index: EmbeddingSearchIndex, node_id: str, *, include_private: bool = True, subject: AccessSubject | None = None, include_eol: bool = False) -> dict[str, Any] | None",
+          "signature": "def retrieve_node(catalog: CatalogLike, index: EmbeddingSearchIndex, node_id: str, *, include_private: bool = True, subject: AccessSubject | None = None, include_eol: bool = False, shard_fingerprint: str | None = None) -> dict[str, Any] | None",
           "url": "/api/furatena/catalog/semantic/#furatenacatalogsemanticretrieve_node"
         },
         {

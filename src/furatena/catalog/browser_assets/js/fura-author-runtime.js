@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-function studioHasDraft(editor) {
+  function studioHasDraft(editor) {
     var workspace = editor.closest("#author-studio-workspace");
     // A rejected save re-renders the draft as the new textarea default.
     return editor.value !== editor.defaultValue ||
@@ -23,20 +23,25 @@ function studioHasDraft(editor) {
       (sourceRevision && reviewRevision && sourceRevision.value !== reviewRevision.value);
     var dirty = stale || studioHasDraft(editor);
     var saved = workspace.querySelector("[data-author-studio-saved]");
-    if (saved) saved.hidden = dirty;
+    if (saved && !saved.matches(".fura-save-state")) saved.hidden = dirty;
     button.disabled = dirty;
     var message = dirty ? "Save changes before submitting for review." : "Review uses the saved revision.";
-    if (stale) message = "The page changed. Copy your edits before reloading.";
+    if (stale) {
+      message = "The page changed. Copy your edits before reloading.";
+      const review = form.closest("details");
+      if (review) review.open = true;
+    }
     if (hint.textContent !== message) hint.textContent = message;
     return !dirty;
   }
 
   function bindStudioReview() {
+    window.FuraStudio?.bind();
     var form = document.getElementById("author-studio-review");
     if (!form) return;
     // Keep edits from racing a review response that replaces the workspace.
     var disable = "hx-disable";
-    form.setAttribute(disable, "#author-studio-source");
+    form.setAttribute(disable, "#author-studio-source, #author-studio-body");
     syncStudioReview();
   }
 
@@ -482,7 +487,7 @@ function studioHasDraft(editor) {
       if (payload && payload.current && payload.current.dirty) {
         // Studio owns its stream without an htmx marker. Its workspace carries
         // the same catalog revision as the preview rendered inside it.
-        var marker = authorMarker() || document.getElementById("author-studio-workspace");
+        var marker = authorMarker() || document.querySelector("main#author-studio-workspace");
         var slug = currentSlug();
         if (payload.current.slug && payload.current.slug !== slug) return;
         if (payload.generation && (
@@ -700,5 +705,22 @@ function studioHasDraft(editor) {
       startPollingFallback();
     }
   }
-  window.FuraAuthor = { setupAuthorReload: setupAuthorReload };
+  // Clone the active workspace's Plume glyphs, including after an HTMX swap.
+  function icon(name) {
+    const bank = document.querySelector("main:is(#author-dashboard, #author-studio-workspace) > template[data-studio-icons]");
+    return bank?.content.querySelector('[data-glyph="' + name + '"] svg')?.cloneNode(true);
+  }
+
+  // Actions use one glyph and a stable accessible name. Fall back to the name
+  // alone when a custom theme does not include the Studio icon template.
+  function tool(control, name, label) {
+    control.title = label;
+    control.setAttribute("aria-label", label);
+    const glyph = icon(name);
+    control.classList.toggle("fura-tool", !!glyph);
+    control.replaceChildren(glyph || label);
+    return control;
+  }
+
+  window.FuraAuthor = { setupAuthorReload, studioHasDraft, icon, tool };
 })();

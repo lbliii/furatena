@@ -10,7 +10,11 @@ from typing import TYPE_CHECKING, Any
 
 from furatena.catalog.access import AccessPermission
 from furatena.catalog.edition_lifecycle import lifecycle_statuses
-from furatena.catalog.remote_shards import MAX_SEARCH_FANOUT, RemoteShardUnavailableError
+from furatena.catalog.remote_shards import (
+    MAX_SEARCH_FANOUT,
+    RemoteShardError,
+    RemoteShardUnavailableError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -216,10 +220,20 @@ class ScopedResult:
             ],
         }
 
-    def status_for(self, catalog: CatalogReadable, node: DocNode) -> str:
+    def _shard_for(self, node: DocNode) -> RemoteShardGeneration | None:
         for item in self.sources:
-            if item.shard and (item.mount, item.edition) == (node.mount, node.edition):
-                return str(item.shard.manifest["lifecycle"]["status"])
+            if (item.mount, item.edition) == (node.mount, node.edition):
+                return item.shard
+        return None
+
+    def citation_for(self, node: DocNode) -> dict[str, str]:
+        """Identify the publication used for this hit without re-resolving a channel."""
+        shard = self._shard_for(node)
+        return {"shard_fingerprint": shard.fingerprint} if shard else {}
+
+    def status_for(self, catalog: CatalogReadable, node: DocNode) -> str:
+        if shard := self._shard_for(node):
+            return str(shard.manifest["lifecycle"]["status"])
         return catalog.edition_status_for(node.mount, node.edition)
 
 
@@ -282,7 +296,8 @@ def scoped_search(
                     include_preview=include_preview,
                     include_eol=include_eol,
                 )
-            except RemoteShardUnavailableError:
+            except RemoteShardError, OSError:
+                # The verified index can outlive access to its lazy catalog.
                 complete = False
                 continue
             hits.extend(
