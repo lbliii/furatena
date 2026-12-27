@@ -144,6 +144,11 @@ async def browser() -> AsyncIterator[Browser]:
 def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tuple[str, Path]]:
     branded = getattr(request, "param", None) in ("branded", "separate")
     page = _write_author_fixture(tmp_path, project_theme=not branded)
+    if getattr(request, "param", None) == "release":
+        for slug in ("first", "second"):
+            (page.parent / f"{slug}.md").write_text(
+                f"---\ntitle: {slug.title()}\nvisibility: draft\ndraft: true\n---\n\n{slug} page\n"
+            )
     if getattr(request, "param", None) == "siblings":
         # Put these leaves in one rail. Independent sections live in the switcher.
         with (tmp_path / "docs.yaml").open("a") as stream:
@@ -3460,6 +3465,49 @@ async def test_pages_inline_rename_and_redirect(
             await page.request.get(base + "/docs/page/")
         ).url == base + "/docs/guides/introduction/"
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["release"], indirect=True)
+async def test_studio_group_release(browser: Browser, author_server: tuple[str, Path]) -> None:
+    base, path = author_server
+    first = path.parent / "first.md"
+    second = path.parent / "second.md"
+    files = [first, second]
+    initial = [file.read_text() for file in files]
+    page = await browser.new_page(viewport={"width": 320, "height": 740}, has_touch=True)
+    page.set_default_timeout(6500)
+    try:
+        await page.goto(base + "/docs/_author/dashboard")
+        opener = page.get_by_role("button", name="Releases", exact=True)
+        await opener.click()
+        panel = page.locator("dialog[data-release]")
+        await panel.get_by_role("checkbox", name="First").check()
+        await panel.get_by_role("checkbox", name="Second").check()
+        await panel.get_by_role("button", name="Review release").click()
+        await expect(panel.get_by_role("button", name="Preview site")).to_be_visible()
+        await panel.locator("section > details > summary").first.click()
+        for name in ("Website", "Search", "AI"):
+            await expect(panel.locator("summary").filter(has_text=name).first).to_be_visible()
+        assert await panel.evaluate("e=> e.scrollWidth<=e.clientWidth")
+        assert [file.read_text() for file in files] == initial
+        await panel.get_by_role("button", name="Publish release").click()
+        await expect(panel.locator("strong")).to_have_text("Published")
+        assert all("visibility: public" in f.read_text() for f in files)
+        async with page.expect_navigation():
+            await panel.get_by_role("button", name="Done").click()
+        await opener.click()
+        await panel.get_by_role("button", name="Release history").click()
+        await panel.locator("summary").first.click()
+        await panel.get_by_role("button", name="Roll back").click()
+        assert all("visibility: public" in f.read_text() for f in files)
+        await panel.get_by_role("button", name="Confirm rollback").click()
+        await expect(panel.locator("strong")).to_have_text("Restored")
+        assert [file.read_text() for file in files] == initial
     finally:
         await page.close()
 

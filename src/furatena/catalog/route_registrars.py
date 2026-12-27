@@ -30,7 +30,7 @@ from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.server.conditional import evaluate_conditional_response
 
-from furatena.catalog import _studio_questions
+from furatena.catalog import _studio_questions, _studio_release
 from furatena.catalog._studio_feedback import feedback
 from furatena.catalog._studio_impact import studio_impact
 from furatena.catalog._studio_pages import organize
@@ -707,6 +707,7 @@ def register_author_routes(docs: Any, app: App) -> None:
         if _query_bool(request, "json", default=False):
             return _json_response({"ok": True, "data": ctx["author_dashboard"]})
         ctx["library"] = self._studio_library(request)
+        ctx["library"]["can_release"] = _studio_release.available(self)
         if _studio_questions.can_manage(self):
             try:
                 ctx["library"]["questions"] = _studio_questions.inbox(self)
@@ -1273,6 +1274,15 @@ def register_author_routes(docs: Any, app: App) -> None:
             )
         self._ensure_catalog()
         form = await request.form()
+        if form.get("release"):
+            fields = {
+                key: str(form.get(key) or "")
+                for key in ("release", "confirmed", "receipt", "pages", "path")
+            }
+            data, status = await asyncio.to_thread(_studio_release.release, self, fields)
+            return _json_response(data, status=status).with_header(
+                "Cache-Control", "private, no-store"
+            )
         node_id = str(form.get("node_id") or "").strip()
         slug = str(form.get("slug") or "").strip().strip("/")
         node = self.catalog.get_by_node_id(node_id) if node_id else None
