@@ -828,7 +828,9 @@
         & .fura-client-route code { font-size: var(--size-sample,.8125rem); max-height: 3em; }
         @media (max-width: 30rem) {
           & .fura-client-route { flex-wrap: nowrap; gap: .2rem; padding: .35rem; }
-          & .fura-client-route code { min-width: 0; }
+          & .fura-client-route code {
+            min-width: 0; font-size: .75rem; white-space: nowrap; scrollbar-width: none;
+          }
           & .fura-client-route :is(.fura-verb, button) { flex: none; }
         }
         & .fura-client-dock, & .fura-client-search { position: static; }

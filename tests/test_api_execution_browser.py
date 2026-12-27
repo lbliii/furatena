@@ -185,6 +185,11 @@ async def test_api_portal_sandbox_lifecycle(tmp_path: Path, embedded: bool) -> N
                 await page.get_by_role("button", name="Open client").click()
                 client = page.get_by_role("dialog", name="API client")
                 await expect(client.locator("[data-response-metrics]")).to_contain_text("ms")
+                assert await client.locator(".fura-client-route code").evaluate("""e => {
+                    const text = document.createRange();
+                    text.selectNodeContents(e);
+                    return text.getClientRects().length === 1;
+                }""")
                 await client.get_by_label("Find in response").fill("widget-1")
                 await expect(client.locator(".fura-matches code")).to_have_text("/0/id")
                 await expect(response).to_be_visible()

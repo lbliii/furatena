@@ -1690,7 +1690,9 @@
     display: grid; grid-template-columns: minmax(0,1fr) auto;
     --code-action: max(26px, var(--reader-code-target));
     --code-actions: 2;
-    --code-height: max(36px, var(--code-action));
+    --code-height: max(36px, var(--reader-code-target));
+    /* Leave room for both language names in wider system fonts. */
+    @media (width <= 22rem) { --code-action: 34px; }
     &:has([data-language-tab]:not([hidden]) [data-try-code]) { --code-actions: 4; }
     & > .fura-tab-list {
       grid-area: 1 / 1 / 2 / -1; align-self: start; z-index: 3;
