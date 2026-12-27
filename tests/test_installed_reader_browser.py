@@ -389,7 +389,11 @@ def test_starter_journey_uses_local_navigation_and_downloads(page: Page, width: 
         page.wait_for_function(
             "document.querySelector('#docs-sidebar').contains(document.activeElement)"
         )
-    page.locator('#docs-sidebar .docs-sibling-sections a[href="/docs/reference/"]').click()
+    assert not page.locator(
+        '#docs-sidebar .chirp-theme-docs-nav a[href="/docs/reference/"]'
+    ).count()
+    page.locator("#docs-sidebar .docs-section-card button").click()
+    page.locator('#reader-sections > a[href="/docs/reference/"]').click()
     page.locator('h1:text-is("Reference")').wait_for()
     assert not any("/_nav/" in url for url in requests)
     assert page.locator("#docs-sidebar .docs-section-card").count() == 1

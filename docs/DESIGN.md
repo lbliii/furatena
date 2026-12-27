@@ -19,7 +19,7 @@ This file records Furatena's visual, navigation, and interaction standards for h
 
 ## Public reader controls
 
-Use the article title and introduction as the main landmark. The active page leads the rail, followed by adjacent links and the section picker. Keep section artwork away from the navigation tree.
+Use the article title and introduction as the main landmark. Keep the current branch in the rail. Put other sections in the section switcher so their links appear only once. Keep section artwork away from the navigation tree.
 
 - Use the same short `nav_title` on live, frozen and exported navigation. Keep the full document title on the page. Wrap longer labels when no short title is available.
 - Use `--reader-target` for compact controls and single-line rows. The default is 28 px for a fine pointer and 40 px for touch. Allow rows to grow with text. Use `--reader-radius` for the active row and control states.

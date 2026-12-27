@@ -1265,26 +1265,9 @@
       color: var(--fura-text-muted);
     }
   }
-  #page-root :is(.docs-sibling-sections, #reader-sections) > a:not([hidden]) {
+  #page-root #reader-sections > a:not([hidden]) {
     display: flex; align-items: center; gap: .65rem;
     & > svg { flex: none; color: var(--accent); }
-  }
-  #docs-sidebar .docs-sibling-sections:has(a) {
-    display: grid;
-    margin-top: .5rem;
-    padding-top: .5rem;
-    border-top: 1px solid var(--rule);
-    & a {
-      min-height: var(--rail-target);
-      padding: 3px 8px;
-      color: var(--ink);
-      border-radius: .35rem;
-      font: 500 .875rem/1.4 var(--interface);
-      overflow-wrap: anywhere;
-      white-space: normal;
-      text-decoration: none;
-    }
-    & a:is(:hover,:focus-visible) { background: var(--selection); color: var(--accent); }
   }
 }
 

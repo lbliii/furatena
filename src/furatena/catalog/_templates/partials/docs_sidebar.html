@@ -1,6 +1,6 @@
 {# Embedded docs sidebar — chirp-theme-docs-nav markup for packaged CSS. #}
 {% from "components/doc_rails.html" import sidebar %}
-{% from "partials/docs_nav_icons.html" import nav_type_icon, docs_icon, section_icon_name %}
+{% from "partials/docs_nav_icons.html" import nav_type_icon, docs_icon %}
 
 {% def nav_item_kind(title, href) %}
 {% let key = (title ~ ' ' ~ href) | lower %}
@@ -118,16 +118,4 @@
     {{ docs_nav_node(item, 0, "Overview" if _use_overview else none) }}
   {% end %}
   {% endfor %}
-  {# A short catalog fits beside the current branch. Larger catalogs keep
-     the searchable article area and the existing section switcher. #}
-  {% if fura_reader() and sections | length > 3 and sections | length <= 8 %}
-    {% let branches = (nav_items ?? ()) | map(attribute="href") | list %}
-    <div class="docs-sibling-sections">
-      {% for section in sections %}
-      {% if not loop.first and section.href != '/search' and not section.active and section.href not in branches %}
-      <a href="{{ section.href }}"{{ route_link_attrs(section.href) | html_attrs }}>{{ docs_icon(section?.icon ?? (section_icon_name(section.title, section.href) | trim), 16) }}{{ section.title }}</a>
-      {% end %}
-      {% endfor %}
-    </div>
-  {% end %}
 {% end %}

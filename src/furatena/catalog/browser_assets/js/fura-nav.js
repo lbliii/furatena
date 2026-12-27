@@ -139,23 +139,18 @@
       tree.hidden = false;
       tree.removeAttribute('data-filtered');
     }
-    // A collection that links to several section roots has no current
-    // branch. Show its children instead of the first section's fallback.
+    // A cross-section collection has no current branch. The article and
+    // section switcher already link to its children. Skip the fallback tree.
     const page = root.closest('.chirp-theme-docs-layout');
-    const children = page?.querySelectorAll('.docs-section-children a[href]') || [];
-    const sections = new Map(Array.from(page?.querySelectorAll('#reader-sections > a[href]') || [],
-      item => [item.href, item]));
-    const roots = Array.from(children).filter(child => sections.has(child.href));
-    if (roots.length > 1 && !tree.querySelector('[aria-current=page]')) {
-      const directory = document.createElement('div');
-      directory.className = 'docs-sibling-sections';
-      for (const child of roots) {
-        const link = sections.get(child.href).cloneNode(true);
-        link.hidden = false;
-        directory.append(link);
+    if (!tree.querySelector('[aria-current=page]') && root.querySelector('.docs-section-card button')) {
+      const children = page?.querySelectorAll('.docs-section-children a[href]') || [];
+      if (children.length > 1) {
+        const sections = new Set(Array.from(page.querySelectorAll('#reader-sections > a[href]'), item => item.href));
+        if (Array.from(children).filter(child => sections.has(child.href)).length > 1) {
+          tree.remove();
+          return;
+        }
       }
-      tree.replaceChildren(directory);
-      return;
     }
     keepPlace(tree);
     const links = Array.from(tree.querySelectorAll('a[href]'));

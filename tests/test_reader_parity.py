@@ -532,6 +532,10 @@ def test_compact_static_sidebar_works_without_javascript(browser: Browser, manua
         card = sidebar.get_by_role("button", name="Switch section, Guides", exact=True)
         expect(card).to_have_count(1)
         expect(card).to_be_visible()
+        expect(tree.locator('.chirp-theme-docs-nav a[href="/manual/docs/stack/"]')).to_have_count(0)
+        card.click()
+        expect(tab.locator('#reader-sections a[href="/manual/docs/stack/"]')).to_be_visible()
+        tab.keyboard.press("Escape")
         tree.get_by_role("link", name="Second guide", exact=True).click()
         expect(tab).to_have_url(f"{_ORIGIN}/manual/docs/guides/two/")
         expect(tree.get_by_role("link", name="Second guide", exact=True)).to_have_attribute(
