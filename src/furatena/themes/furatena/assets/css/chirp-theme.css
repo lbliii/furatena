@@ -9915,7 +9915,9 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   & li a {flex:1; min-width:0; padding-block:var(--studio-gap); overflow-wrap:anywhere; text-decoration:none}
   & li a:hover {text-decoration:underline}
   & li small {max-width:25%; overflow-wrap:anywhere}
-  & button {flex:none}
+  & button {flex:none; color:var(--fura-text); background:transparent; border:0; cursor:pointer}
+  & button:is(:hover, :focus-visible) {background:var(--selection); color:var(--accent)}
+  & summary {min-block-size:var(--studio-tool); align-content:center}
   @media (scripting:none) {& button {display:none}}
 }
 #author-dashboard [data-question-feedback]:empty {display:none}

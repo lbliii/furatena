@@ -9,6 +9,7 @@ import sqlite3
 import time
 import uuid
 from contextlib import closing
+from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
@@ -25,8 +26,7 @@ def enabled(app: DocsApp) -> bool:
     """Public readers may only send to an explicitly connected private state root."""
     return app._is_author_mode() or (
         app.preview_environment is None
-        and os.environ.get("FURA_QUESTION_INBOX") == "1"
-        and bool(os.environ.get("FURA_RUNTIME_STATE_ROOT", "").strip())
+        and Path(os.environ.get("FURA_QUESTION_INBOX", "")).is_absolute()
     )
 
 
@@ -43,7 +43,10 @@ def inbox(
     app: DocsApp, *, question: str = "", edition: str = "", resolve: str = ""
 ) -> list[dict[str, str]]:
     """Read newest first, submit or resolve. Only the route grants access."""
-    root = app.roots.state / "reader-questions"
+    shared = os.environ.get("FURA_QUESTION_INBOX", "")
+    root = Path(shared) if shared else app.roots.state / "reader-questions"
+    if not root.is_absolute() or (shared and root.resolve().is_relative_to(app.roots.site)):
+        raise OSError("Configure an absolute inbox directory outside the documentation site.")
     path = root / "inbox.sqlite3"
     if not question and not path.exists():
         return []

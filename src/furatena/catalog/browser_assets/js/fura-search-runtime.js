@@ -28,7 +28,9 @@
       button.dataset.confirm = "";
       button.title = "Send question";
       button.setAttribute("aria-label", button.title);
-      note.textContent = "Send this question to site authors?";
+      note.textContent = field.scrollWidth > field.clientWidth
+        ? "Send to authors? “" + question + "”"
+        : "Send this question to site authors?";
       button.focus({preventScroll:true});
       button.onblur = reset;
       button.onkeydown = e => {

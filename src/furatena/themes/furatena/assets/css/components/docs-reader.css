@@ -1830,7 +1830,7 @@
       color: var(--accent); font: 550 12px/1.45 var(--interface,system-ui);
     }
     & .search-answer__source small {flex: none; max-width: 35%; font: inherit; color: var(--quiet)}
-    & .search-answer-gap {color: var(--quiet); padding: 6px 10px; min-height: var(--reader-row)}
+    & .search-answer-gap {color: var(--quiet); padding: 6px 10px; min-height: var(--reader-row); overflow-wrap:anywhere}
   }
   .fura-root #search-results-panel a.search-answer {
     border-inline-start: 2px solid var(--accent); margin-block: 8px;

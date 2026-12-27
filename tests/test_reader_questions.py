@@ -83,7 +83,7 @@ def test_public_inbox_is_opt_in_and_submission_only(
     data = {"question": "How do I use this on a train?"}
     headers = {"X-Fura-Question": "1"}
     assert asyncio.run(reader.post(ENDPOINT, headers=headers, data=data)).status == 404
-    monkeypatch.setenv("FURA_QUESTION_INBOX", "1")
+    monkeypatch.setenv("FURA_QUESTION_INBOX", str(tmp_path / "inbox"))
     assert asyncio.run(reader.post(ENDPOINT, data=data)).status == 403
     assert (
         asyncio.run(

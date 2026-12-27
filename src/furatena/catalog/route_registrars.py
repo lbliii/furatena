@@ -711,7 +711,11 @@ def register_author_routes(docs: Any, app: App) -> None:
                 ctx["library"]["questions"] = _reader_questions.inbox(self)
             except OSError, sqlite3.Error:
                 ctx["library"]["inbox_unavailable"] = True
-        return Page.mounted("views/author_dashboard.html", **ctx)
+        return (
+            Page.mounted("views/author_dashboard.html", **ctx),
+            200,
+            {"Cache-Control": "private, no-store"},
+        )
 
     @app.route(
         "/docs/_author/studio",
@@ -1453,8 +1457,10 @@ def register_search_routes(docs: Any, app: App) -> None:
             partial=partial,
             scoped=scoped,
         )
-        ctx["question_box"] = _reader_questions.enabled(self) and not self._include_private_output(
-            request
+        ctx["question_box"] = (
+            len(query) <= 180
+            and _reader_questions.enabled(self)
+            and not self._include_private_output(request)
         )
         if partial:
             ctx["search_oob"] = True
@@ -1536,7 +1542,8 @@ def register_search_routes(docs: Any, app: App) -> None:
         return Fragment(
             "partials/search_suggest.html",
             "search_suggest",
-            question_box=_reader_questions.enabled(self)
+            question_box=len(query) <= 180
+            and _reader_questions.enabled(self)
             and not self._include_private_output(request),
             search_scope=scoped.scope if scoped else "",
             search_query=query,
