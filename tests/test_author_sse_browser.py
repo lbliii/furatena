@@ -3488,9 +3488,59 @@ async def test_sidebar_reorder_and_undo(
                 r.url.endswith("/studio/save") and "action=order" in (r.request.post_data or "")
             )
         ) as restored:
-            await undo.click()
+            if action == "keyboard":
+                await expect(undo).to_have_attribute("aria-keyshortcuts", "Control+Z Meta+Z")
+                await tools.press("Control+z")
+                await expect(undo).to_be_enabled()
+                await target.press("Control+z")
+            else:
+                await undo.click()
         assert (await restored.value).ok
         assert "journey_order: 2" in target_path.read_text().splitlines()
         await expect(leaves).to_have_text(["Page", "Target", "Tools"])
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_icon_hints_follow_author_controls_without_shifting_focus(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, _ = author_server
+    page = await browser.new_page(
+        viewport={"width": 320, "height": 700}, has_touch=True, reduced_motion="reduce"
+    )
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(base + "/docs/_author/dashboard")
+        hint = page.locator("[data-reader-tooltip]")
+        new = page.locator(".fura-new-page summary")
+        await new.hover()
+        await expect(hint).to_have_text("New page")
+        await expect(new).to_have_accessible_name("New page")
+        assert await hint.evaluate("""el => {
+            const r = el.getBoundingClientRect();
+            return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+                parseFloat(getComputedStyle(el).transitionDuration) < 0.001;
+        }""")
+        await page.keyboard.press("Escape")
+        await expect(hint).to_have_count(0)
+        await expect(new).to_have_attribute("title", "New page")
+        await new.tap()
+        await expect(hint).to_have_count(0)
+        await expect(new).to_have_accessible_name("Close new page")
+        await page.goto(base + "/docs/_author/studio?slug=docs/page&view=visual")
+        insert = page.locator('[data-visual-action="insert"]')
+        await expect(insert).to_be_visible()
+        await insert.focus()
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Shift+Tab")
+        await expect(hint).to_have_text("Insert a block or type /")
+        await expect(insert).to_be_focused()
+        await page.keyboard.press("Escape")
+        await expect(hint).to_have_count(0)
+        await expect(insert).to_be_focused()
     finally:
         await page.close()

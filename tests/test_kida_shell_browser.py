@@ -73,6 +73,44 @@ def _serve_docs(docs: DocsApp) -> Callable[[Route], Awaitable[None]]:
 
 
 @pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_heading_copy_feedback_keeps_focus_for_retry() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 390, "height": 640})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/docs/about/philosophy/")
+            await page.evaluate("""() => {
+                Object.defineProperty(navigator, "clipboard", {value: {
+                    writeText: async () => { throw Error("denied"); }
+                }});
+                document.execCommand = () => false;
+            }""")
+            link = page.locator(".heading-anchor .copy-link").first
+            feedback = page.locator('[data-reader-tooltip][role="status"]')
+            await link.press("Enter")
+            await expect(feedback).to_have_text("Copy failed")
+            await expect(link).to_be_focused()
+            await page.evaluate("navigator.clipboard.writeText = async text => {window.url = text}")
+            await link.press("Enter")
+            await expect(feedback).to_have_text("Link copied")
+            assert await page.evaluate("window.url") == await link.evaluate("el => el.href")
+            await expect(feedback).to_have_count(0)
+            await expect(link).to_be_focused()
+            await expect(link).to_have_accessible_name("Copy link to this section")
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
 @pytest.mark.browser_full
 @pytest.mark.browser_htmx4
 async def test_open_reader_across_asset_releases(

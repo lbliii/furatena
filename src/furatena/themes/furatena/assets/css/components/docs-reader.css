@@ -17,6 +17,16 @@
       --reader-code-target: 40px;
     }
   }
+  /* Animate only paint. Focus, hit targets and content stay in place. */
+  @media (prefers-reduced-motion: no-preference) {
+    .fura-root #page-root :is(
+      [data-chirp-page-actions] > button, .fura-author-chrome__action,
+      .fura-writing-bar :is(button, summary, a), .fura-tool, .fura-library li
+    ) {
+      transition: color var(--transition-fast), background-color var(--transition-fast),
+                  border-color var(--transition-fast);
+    }
+  }
   /* light-dark() must follow the saved appearance even when the OS disagrees. */
   html[data-theme="light"] .fura-root {color-scheme: light}
   html:is([data-theme="dark"], [data-theme="oled"]) .fura-root {color-scheme: dark}
@@ -530,7 +540,7 @@
       }
       &[data-copy-state] [role="status"] {
         inset:auto 0 calc(100% + 4px) auto; z-index:3; width:max-content; height:auto; clip-path:none;
-        background:var(--ink); color:var(--paper); padding:4px 8px; border-radius:5px;
+        background:var(--ink); color:var(--paper); padding:5px 9px; border-radius:var(--reader-radius);
         font:500 12px/1.4 var(--interface);
       }
     }

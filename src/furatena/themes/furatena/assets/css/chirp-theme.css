@@ -7953,15 +7953,32 @@ body > [data-organized] {
   max-width: calc(100vw - 2rem);
   white-space: normal;
   width: max-content;
+  display: flex;
+  align-items: center;
+  gap: var(--fura-spacing-sm);
+  padding: var(--fura-spacing-xs) var(--fura-spacing-sm);
+  font: 500 .8125rem/1.4 var(--interface, var(--fura-ui-font-family));
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
 }
 body > [data-organized] button {
-  margin-inline-start: var(--fura-spacing-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fura-spacing-xs);
+  padding: 0 var(--fura-spacing-sm);
+  min-height: var(--reader-target, 30px);
   background: transparent;
   color: inherit;
-  border: none;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--fura-radius);
   font: inherit;
-  text-decoration: underline;
   cursor: pointer;
+  &:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 15%, transparent); }
+  &:focus-visible { outline: 2px solid currentColor; }
+  & kbd { font: inherit; opacity: .8; white-space: nowrap; }
+  @media (width < 64rem), (pointer: coarse) {
+    min-height: 40px;
+    & kbd { display: none; }
+  }
 }
 .fura-library [role="search"] {
   display: grid;
