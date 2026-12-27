@@ -962,6 +962,7 @@ async def test_gilded_reader_history_restores_theme(monkeypatch: pytest.MonkeyPa
                     "data-ready", "true"
                 )
                 await drawer.tap()
+                await expect(page.locator(".nav-search-trigger:visible")).to_have_count(1)
                 await expect(trigger).to_be_visible()
                 await trigger.tap()
                 await expect(panel).to_be_visible()
@@ -1366,7 +1367,8 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
                     )
             current = page.locator('#docs-sidebar .chirp-theme-docs-nav [aria-current="page"]')
             await expect(current).to_have_text("Glossary")
-            await page.get_by_role("button", name="All sections").click()
+            await expect(page.get_by_role("button", name="All sections")).to_have_count(0)
+            await page.locator('#docs-sidebar button[popovertarget="reader-sections"]').click()
             await page.get_by_role("searchbox", name="Filter sections and current tree").fill(
                 "Catalog graph"
             )
@@ -1377,10 +1379,10 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
             await expect(page.locator("#toc-panel")).to_be_hidden()
             await page.get_by_role("button", name="Show navigation").click()
             await expect(current).to_be_visible()
-            sections = page.get_by_role("button", name="All sections")
-            muted = await sections.evaluate("el => getComputedStyle(el).color")
-            await sections.hover()
-            accent = await sections.evaluate("""async el => {
+            spaces = page.get_by_role("link", name="Your spaces", exact=True)
+            muted = await spaces.evaluate("el => getComputedStyle(el).color")
+            await spaces.hover()
+            accent = await spaces.evaluate("""async el => {
                 await Promise.all(el.getAnimations().map(animation => animation.finished));
                 return getComputedStyle(el).color;
             }""")

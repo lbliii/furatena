@@ -606,6 +606,11 @@
       cursor:pointer;text-decoration:none;font:600 13px/1.4 var(--interface);
     }
     [data-reader-tools] [data-reader-studio] {font-size:12px}
+    @media (width >= 80rem) {
+      .chirp-theme-docs-layout:has(#docs-sidebar .docs-section-card button) .docs-tools [popovertarget="reader-sections"] {
+        display:none;
+      }
+    }
     [data-reader-guide] svg {height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
     [data-reader-guide] :is(a,button):is(:hover,:focus-visible,:active,[aria-current]),
     [data-reader-guide]:has(#reader-sections:popover-open) [data-reader-tools] [popovertarget="reader-sections"],

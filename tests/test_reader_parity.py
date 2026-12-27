@@ -485,21 +485,22 @@ def test_reader_palette_and_sibling_navigation(
     assert overview.inner_text().strip() == "Overview"
     sibling = '#reader-sections a[href="/manual/docs/stack/"]'
     assert not page.locator(sibling).is_visible()
-    sections = page.get_by_role("button", name="All sections", exact=True)
-    assert sections.locator("span").is_hidden()
-    assert sections.get_attribute("title") is None
+    assert not page.get_by_role("button", name="All sections", exact=True).count()
+    focus = page.get_by_role("button", name="Focus mode", exact=True)
+    assert focus.locator("span").is_hidden()
+    assert focus.get_attribute("title") is None
     hint = page.locator("[data-reader-tooltip]")
     assert not hint.count()
-    sections.hover()
-    assert hint.inner_text() == "All sections"
+    focus.hover()
+    assert hint.inner_text() == "Focus mode"
     page.keyboard.press("Escape")
     assert not hint.count()
     page.mouse.move(0, 0)
-    sections.focus()
+    focus.focus()
     page.keyboard.press("Tab")
     page.keyboard.press("Shift+Tab")
-    assert hint.inner_text() == "All sections"
-    page.keyboard.press("Enter")
+    assert hint.inner_text() == "Focus mode"
+    card.press("Enter")
     assert page.locator("#reader-sections").is_visible()
     assert not hint.count()
     page.keyboard.press("Escape")

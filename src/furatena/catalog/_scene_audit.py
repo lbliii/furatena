@@ -188,7 +188,7 @@ def _reader_trigger(page: Page, name: str) -> Locator:
     """Reach a reader tool by keyboard in the guide, drawer or page menu."""
     target = f'button[popovertarget="reader-{name}"]:not([popovertargetaction])'
     guide = page.locator("[data-reader-guide]")
-    if guide.get_attribute("data-compact") is None:
+    if guide.locator(target).is_visible():
         return guide.locator(target)
     switcher = page.locator("#docs-sidebar").locator(target)
     if name == "sections" and switcher.count():
