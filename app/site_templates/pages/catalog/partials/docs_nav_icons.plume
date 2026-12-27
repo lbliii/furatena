@@ -154,6 +154,7 @@ title = "Docs Nav Icons"
 {# Dynamic author controls clone the same glyphs as server-rendered tools. #}
 {% def studio_icons() %}
 <template data-studio-icons>
+  <span data-glyph="external">{{ docs_icon('external') }}</span>
   <span data-glyph="phone">{{ docs_icon('phone') }}</span>
   <span data-glyph="monitor">{{ docs_icon('monitor') }}</span>
   <span data-glyph="search">{{ docs_icon('search') }}</span>

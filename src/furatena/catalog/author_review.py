@@ -1,4 +1,4 @@
-"""Review-only handoff of one saved Studio page. No merge or publication authority."""
+"""Review-only handoff of Studio pages. No merge or publication authority."""
 
 from __future__ import annotations
 
@@ -84,6 +84,7 @@ class ReviewSubmission:
     actor: str
     repository_path: str = ""
     public_eligible: bool = False
+    files: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +182,15 @@ class PreviewRead:
     requested_revision: str
     current_revision: str
     source_text: str
+    files: tuple[tuple[str, str], ...] = ()
+
+    def render(self) -> str:
+        if not self.files:
+            return render_submitted_body(self.source_text)
+        return "".join(
+            f"<section><h2>{html.escape(path)}</h2>{render_submitted_body(source)}</section>"
+            for path, source in self.files
+        )
 
 
 class ReviewTransport(Protocol):
@@ -629,6 +639,17 @@ def author_review_from_environment(
     return AuthorReviewService(target, MemoryReviewTransport())
 
 
+def resolve_studio_wikilinks(body: str, urls: dict[str, str], content_format: str) -> str:
+    """Use the standard resolver on one in-memory buffer without reading other files."""
+    from pathlib import Path
+
+    from furatena.catalog.sources import FilesystemScanner, MountSourceConfig, PageSource
+
+    scanner = FilesystemScanner(MountSourceConfig())
+    page = PageSource(Path("preview.md"), content_format, {}, body, "preview.md", "/", "")
+    return scanner.resolve_wikilinks([page], urls)[0].body
+
+
 def render_submitted_body(source: str) -> str:
     """Render the saved markdown body the reviewer is checking."""
 
@@ -637,6 +658,8 @@ def render_submitted_body(source: str) -> str:
 
     try:
         _meta, body = split_frontmatter(source)
+        if "[[" in body:
+            body = resolve_studio_wikilinks(body, {}, "patitas-markdown")
         renderer = DocsRenderer()
         document, _content_ir = renderer.parse(body)
         return str(renderer.render_document(document, source=body))

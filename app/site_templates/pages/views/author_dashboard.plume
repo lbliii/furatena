@@ -14,6 +14,7 @@ visibility = "str"
 choices = "list[str]"
 pages = "list[EditablePage]"
 questions = "list[ReaderQuestion]?"
+search_summary = "list[str]?"
 inbox_unavailable = "bool?"
 first = "int"
 last = "int"
@@ -22,6 +23,9 @@ previous = "str"
 next = "str"
 
 [types.ReaderQuestion]
+reports = "str"
+owner = "str"
+mine = "str"
 id = "str"
 title = "str"
 href = "str"
@@ -96,7 +100,7 @@ input = true
       <h1 title="{{ library.name }}">Pages</h1>
     </div>
     {% if library.can_release ?? false %}
-    <button hidden type="button" data-open-release aria-haspopup="dialog" class="fura-tool" aria-label="Releases" title="Releases">{{ docs_icon('rocket') }}</button>
+    <button hidden type="button" data-open-release aria-haspopup="dialog" class="fura-tool" aria-label="Releases" title="Releases">Releases</button>
     {% end %}
     <button hidden type="button" data-open-recovery aria-haspopup="dialog" class="fura-tool" aria-label="Recover drafts" title="Recover drafts">{{ docs_icon('restore') }}</button>
     <a class="fura-tool" href="#workspace-health" hx-boost="false" aria-label="Site health{% if author_dashboard.summary.error_count %} · {{ author_dashboard.summary.error_count }} blocking errors{% end %}" title="Site health">{{ docs_icon('activity') }}{% if author_dashboard.summary.error_count %}<span>{{ author_dashboard.summary.error_count }}</span>{% end %}</a>
@@ -108,13 +112,13 @@ input = true
   <dialog data-release aria-labelledby="release-title" hx-boost="false">
     <header>
       <button type="button" class="fura-tool" data-back aria-label="Back" title="Back" hidden>{{ docs_icon('arrow-left') }}</button>
-      <strong id="release-title">Release</strong>
-      <button type="button" class="fura-tool" data-history aria-label="Release history" title="Release history" hidden>{{ docs_icon('restore') }}</button>
+      <strong id="release-title" tabindex="-1">Release</strong>
+      <button type="button" data-history aria-label="Release history" hidden>History</button>
       <button type="button" class="fura-tool" data-close aria-label="Close" title="Close">{{ docs_icon('close') }}</button>
     </header>
     <div data-changes></div>
     <small role="alert"></small>
-    <footer><span role="status"></span><button type="button" class="fura-tool" data-release-preview aria-label="Preview site" title="Preview site" hidden>{{ docs_icon('monitor') }}</button><button hidden type="button" class="fura-tool chirp-theme-button--primary" data-apply></button></footer>
+    <footer><span role="status"></span><button type="button" data-release-preview hidden>Preview site</button><button hidden type="button" data-apply></button></footer>
   </dialog>
   {% end %}
   <dialog data-recovery-panel aria-label="Recover drafts" hx-boost="false"></dialog>
@@ -155,6 +159,14 @@ input = true
   </details>
   {% end %}
 
+  {% if library.search_summary ?? false %}
+  <details class="fura-library" data-search-summary>
+    <summary>Public searches · past week</summary>
+    {% for line in library.search_summary %}<p>{{ line }}</p>{% end %}
+    <small>Recorded searches only. Sampling and retention affect these totals.</small>
+  </details>
+  {% end %}
+
   {% if library.inbox_unavailable ?? false %}
   <small role="status">Reader questions unavailable.</small>
   {% elif library.questions ?? false %}
@@ -163,8 +175,16 @@ input = true
     <ul>
       {% for item in library.questions %}
       <li>
-        <a href="{{ item.href }}" hx-boost="false" title="Check search results">{{ item.title }}</a>
-        {% if item.edition != "latest" %}<small>{{ item.edition }}</small>{% end %}
+        <div class="question-copy">
+          <a href="{{ item.href }}" hx-boost="false" title="Check search results">{{ item.title }}</a>
+          <small>{{ item.reports }} shared · {{ item.edition }}{% if item.owner %} · {{ item.owner }}{% end %}</small>
+          <div>
+            {% if item.mine %}<button type="button" data-inbox-action="release">Unassign me</button>
+            {% elif not item.owner %}<button type="button" data-inbox-action="claim">Assign to me</button>{% end %}
+            <button type="button" data-inbox-action="check">Check answer</button>
+          </div>
+          <div data-answer-result role="status"></div>
+        </div>
         <button type="button" class="fura-tool" data-answer-question aria-label="Start a page" title="Start a page">{{ docs_icon('pencil') }}</button>
         <button type="button" class="fura-tool" data-resolve-question="{{ item.id }}" aria-label="Mark resolved" title="Mark resolved">{{ docs_icon('check') }}</button>
       </li>

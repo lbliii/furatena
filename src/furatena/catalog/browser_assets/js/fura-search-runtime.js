@@ -43,7 +43,7 @@
     }
     button.disabled = true;
     note.textContent = "Sending…";
-    const edition = modal ? "" : field.form?.elements.channel?.value || "";
+    const edition = button.dataset.searchEdition || (modal ? "" : field.form?.elements.channel?.value || "");
     const proof = document.querySelector('meta[name="csrf-token"]')?.content;
     try {
       const response = await fetch("/search/questions", {

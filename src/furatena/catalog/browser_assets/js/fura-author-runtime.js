@@ -30,7 +30,7 @@
       combined.hidden = !dirty || stale;
       button.hidden = !combined.hidden;
     }
-    var message = dirty ? "Submitting updates the file first." : "Review uses the saved revision.";
+    var message = dirty ? "Submitting updates the file first." : "Review sends the saved page.";
     if (stale) {
       message = "The page changed. Copy your edits before reloading.";
       const review = form.closest("details");

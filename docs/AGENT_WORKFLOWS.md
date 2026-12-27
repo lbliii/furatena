@@ -45,6 +45,15 @@ fura recipes publish --json
 Local shell users can run `fura recipes <id>` for readable commands, then copy the relevant sequence and replace placeholders such as `<APP_ROOT>`, `<BASE_URL>`, and `<TEXT>`.
 For graph traversal, the query recipe includes both HTTP DCP calls such as `/catalog/query.json?edge_kind=<EDGE_KIND>&target=<TARGET>` and the structured MCP `query_graph` tool.
 
+## Hosted reader answers
+
+Set `FURA_READER_MCP=1` on a public reader and restart the service. Connect a Milo-compatible HTTP MCP client to `/mcp/docs` over HTTPS. The endpoint is off by default and absent in Studio, protected PR previews and static exports. Keep request limits and rate limiting enabled at the gateway. The server accepts POST requests up to 16 KiB. It never inherits author privileges from cookies or tokens.
+
+- `ask_docs(question, edition)` uses the same ranked passages as quick search. Ask an English question of up to 180 characters. Pass a concrete edition to avoid a changing default. An answer includes the quote, URL, edition, node ID and content revision. A weak match returns `unanswered`.
+- `read_citation(node_id, revision)` checks anonymous access again and returns the matching page as Markdown, up to 512 KiB. A changed, missing or restricted page returns `unavailable`. Ask again to obtain a new citation.
+
+Only content available to anonymous readers, search, export and retrieval is eligible. The revision identifies the page, address and Markdown, not a signed receipt for the entire site. Neither tool writes to the question inbox. Use a separate authenticated integration for organizational standards.
+
 ## MCP Server
 
 Agents that support MCP can connect to the local catalog server over stdio:
