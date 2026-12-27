@@ -211,8 +211,9 @@ async def capture_page(
             elif action == "click_first_visible":
                 clicked = False
                 for sel in step["selectors"]:
-                    loc = page.locator(sel).first
-                    if await loc.count() > 0 and await loc.is_visible():
+                    # A closed overflow menu can precede the visible rail switcher.
+                    loc = page.locator(sel).filter(visible=True).first
+                    if await loc.count() > 0:
                         await loc.click()
                         await wait_for_settled(page, js_enabled=js_enabled)
                         clicked = True
