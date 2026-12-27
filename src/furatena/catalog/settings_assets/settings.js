@@ -12,6 +12,7 @@ let state,
   article;
 const localAssets = new Map();
 let systemPage = "";
+let returnScroll;
 
 function message(text = "", error = false) {
   const target = $("modal").open ? $("dialogStatus") : $("message");
@@ -63,6 +64,33 @@ function button(parent, title, fn, primary = false) {
   node.onclick = run(fn);
   return node;
 }
+// Settings is a standalone, script-only document. Keep each icon named
+// for keyboard and assistive technology users, including after a toggle.
+const icons = {
+  edit: "M4 17 17 4l3 3L7 20H4z M14 7l3 3",
+  download: "M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5",
+  history: "M4 4v5h5 M4 9a9 9 0 1 1 0 6 M12 7v5l3 2",
+  moon: "M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
+  mobile: "M7 3h10v18H7z M11 18h2",
+  desktop: "M3 4h18v12H3z M12 16v4m-4 0h8",
+  close: "m5 5 14 14M19 5 5 19",
+  eye: "M2 12q10-15 20 0-10 15-20 0Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  back: "M20 12H4m7-7-7 7 7 7",
+};
+function icon(node, name, title) {
+  node.classList.add("icon");
+  node.setAttribute("aria-label", title);
+  node.title = title;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(svg.namespaceURI, "path");
+  path.setAttribute("d", icons[name]);
+  svg.append(path);
+  node.replaceChildren(svg);
+}
+icon($("close"), "close", "Close");
 function dialog(title) {
   $("title").textContent = title;
   const body = reset("dialogBody");
@@ -179,6 +207,7 @@ function go(next) {
   selected = null;
   article = null;
   systemPage = "";
+  returnScroll = undefined;
   const data = state[page];
   draft = copy(
     data?.data ??
@@ -205,7 +234,8 @@ async function reload(next) {
 function render() {
   const nav = reset("nav"),
     editor = reset("editor"),
-    actions = reset("actions");
+    actions = reset("reviews"),
+    tools = reset("actions");
   reset("preview").removeAttribute("style");
   $("preview").className = "";
   reset("toolbar");
@@ -225,25 +255,40 @@ function render() {
       continue;
     button(nav, title, () => go(id)).setAttribute("aria-pressed", page === id);
   }
-  el(editor, "small", state.team + " / " + state.site);
+  if (state.team !== "default" || state.site !== "default")
+    el(editor, "small", state.team + " / " + state.site);
   if (page === "guide" || page === "mcp") {
     readGuidance(editor);
     return;
   }
   if (page === "brand") brand(editor);
   else library(editor);
-  button(actions, "Submit for review", submit, true);
+  tools.className = "buttons";
+  const submitButton = button(tools, "Submit", submit, true);
+  submitButton.title = "Submit for review";
+  submitButton.setAttribute("aria-label", submitButton.title);
+  // A phone puts the preview below the form. Preserve the editing position.
+  if (page === "brand") {
+    const jump = button(tools, "", () => {
+      returnScroll = window.scrollY;
+      $("canvas").scrollIntoView();
+      $("preview-back").focus({ preventScroll: true });
+    });
+    icon(jump, "eye", "Jump to preview");
+    jump.classList.add("phone-only");
+    jump.id = "preview-jump";
+  }
   if (state.admin) {
-    button(actions, "Edit YAML", yamlEditor);
+    icon(button(tools, "", yamlEditor), "edit", "Edit YAML");
     if (page === "brand")
-      button(actions, "Download kit", async () => {
+      icon(button(tools, "", async () => {
         const result = await request("download", { data: draft });
         download(
           "brand.zip",
           Uint8Array.from(atob(result.archive), (c) => c.charCodeAt(0)),
         );
-      });
-    button(actions, "Version history", historyView);
+      }), "download", "Download kit");
+    icon(button(tools, "", historyView), "history", "Version history");
     const drafts = state[page].drafts;
     if (drafts.length) {
       el(actions, "h3", "Pending review");
@@ -258,7 +303,7 @@ function render() {
   el(
     actions,
     "p",
-    "Changes stay private until approved. Reload to discard unsaved edits.",
+    "Private until approved. Reload to discard edits.",
   );
 }
 function artwork(editor, slots) {
@@ -701,14 +746,30 @@ function brandToolbar() {
   el(toolbar, "h2", "Site preview");
   $("canvas").insertBefore($("notes"), $("preview"));
   const options = el(toolbar, "div", undefined, "buttons");
-  button(options, dark ? "Light mode" : "Dark mode", () => {
+  const back = button(options, "", () => {
+    window.scrollTo(0, returnScroll ?? 0);
+    $("preview-jump").focus({ preventScroll: true });
+    returnScroll = undefined;
+  });
+  icon(back, "back", "Back to settings");
+  back.classList.add("phone-only");
+  back.id = "preview-back";
+  const theme = button(options, "", () => {
     dark = !dark;
     render();
+    $("theme").focus({ preventScroll: true });
   });
-  button(options, mobile ? "Desktop" : "Mobile", () => {
+  theme.id = "theme";
+  icon(theme, dark ? "sun" : "moon", dark ? "Light mode" : "Dark mode");
+  const size = button(options, "", () => {
     mobile = !mobile;
+    sizeIcon();
     previewBrand();
   });
+  function sizeIcon() {
+    icon(size, mobile ? "desktop" : "mobile", mobile ? "Desktop" : "Mobile");
+  }
+  sizeIcon();
   previewBrand();
 }
 function teamFields(parent, team, org) {

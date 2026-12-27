@@ -7473,10 +7473,12 @@
 
 .chirp-theme-author-dashboard__summary {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-bottom: 1rem;
+  margin-bottom: 12px;
+  gap: 0;
+  border: var(--studio-rule);
+  border-radius: var(--fura-radius);
 }
 
-.chirp-theme-author-dashboard__summary article,
 .chirp-theme-author-dashboard__mount,
 .chirp-theme-author-dashboard__blockers {
   border: 1px solid var(--fura-border);
@@ -7486,10 +7488,12 @@
 }
 
 .chirp-theme-author-dashboard__summary article {
-  display: grid;
-  gap: 0.25rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   min-width: 0;
-  padding: 0.8rem;
+  padding: 8px 12px;
 }
 
 .chirp-theme-author-dashboard__summary span,
@@ -7503,7 +7507,8 @@
 
 .chirp-theme-author-dashboard__summary strong {
   color: var(--fura-text);
-  font-size: clamp(1.45rem, 2vw, 2rem);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
@@ -7975,14 +7980,74 @@ body > [data-organized] button {
   fill: none;
 }
 main#author-dashboard :is(section, article, header, header > div) { min-width: 0; }
-main#author-dashboard .chirp-theme-author-dashboard__mount code { white-space: normal; overflow-wrap: anywhere; }
+main#author-dashboard .chirp-theme-author-dashboard__mount code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0;
+  background: transparent;
+}
+main#author-dashboard .chirp-theme-author-dashboard__mount > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+main#author-dashboard .chirp-theme-author-dashboard__state {
+  font: 500 var(--studio-caption)/1.3 var(--fura-ui-font-family);
+  text-transform: capitalize;
+  min-block-size: 0;
+  padding: 2px 6px;
+}
+main#author-dashboard .chirp-theme-author-dashboard__facts {
+  gap: 4px 12px;
+  margin: 0;
+}
+main#author-dashboard .chirp-theme-author-dashboard__facts :is(dt, dd) {
+  margin: 0;
+  font-size: var(--studio-caption);
+}
 main#author-dashboard #workspace-health {
   display: flex;
   gap: .25rem;
-  margin-top: var(--fura-spacing-xl);
+  margin-block: 20px 8px;
   scroll-margin-top: 7rem;
 }
-main#author-dashboard #workspace-health h2 { margin-inline-end: auto; }
+main#author-dashboard #workspace-health h2 {
+  font: 600 var(--reader-h2, 23px)/1.3 var(--interface, var(--font-family-sans));
+  letter-spacing: -.026em;
+  margin: 0 auto 0 0;
+}
+main#author-dashboard :is(.chirp-theme-author-dashboard__mount, .chirp-theme-author-dashboard__blockers) h2 {
+  font: 600 16px/1.35 var(--interface, var(--font-family-sans));
+  letter-spacing: -.02em;
+  margin: 0;
+}
+main#author-dashboard :is(.chirp-theme-author-dashboard__mount, .chirp-theme-author-dashboard__blockers) {
+  font-size: var(--studio-small);
+  line-height: 1.45;
+  padding: 12px;
+  gap: 8px;
+}
+main#author-dashboard .chirp-theme-author-dashboard__mount :is(code, dt, .chirp-theme-author-dashboard__eyebrow),
+main#author-dashboard .chirp-theme-author-dashboard__summary span {
+  font-size: var(--studio-caption);
+  line-height: 1.4;
+  text-transform: none;
+}
+main#author-dashboard .chirp-theme-author-dashboard__facts div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+main#author-dashboard .chirp-theme-author-dashboard__details summary,
+main#author-dashboard .chirp-theme-author-dashboard__diagnostic a {
+  min-height: var(--studio-control);
+  padding-block: 6px;
+  font-size: var(--studio-small);
+}
 
 .fura-studio-kicker, .fura-studio-link, .fura-studio-crumb {
   color: var(--fura-text-muted);
@@ -9116,10 +9181,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 }
 
 @media (max-width: 560px) {
-  .chirp-theme-author-dashboard__summary,
-  .chirp-theme-author-dashboard__facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .chirp-theme-author-dashboard__summary article { padding: 6px 8px; }
 
   .chirp-theme-author-dashboard__diagnostic {
     grid-template-columns: minmax(0, 1fr);
@@ -9204,8 +9266,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-truth__plane h2,
 .fura-author-truth__feedback h2,
 .fura-author-truth__blockers h2,
-.fura-author-truth__workflow h2,
-.fura-author-truth__step h3 {
+.fura-author-truth__workflow h2 {
   margin: 0;
   color: var(--color-text-primary);
 }
@@ -9231,7 +9292,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-truth__plane[data-author-plane-state="healthy"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="reviewed"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="merged"] .fura-author-truth__state {
-  color: var(--color-success, #22c55e);
+  color: var(--color-text-primary);
   background: color-mix(in srgb, var(--color-success, #22c55e) 12%, transparent);
 }
 
@@ -9239,7 +9300,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-truth__plane[data-author-plane-state="stale"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="degraded"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="rejected"] .fura-author-truth__state {
-  color: var(--color-warning, #f59e0b);
+  color: var(--color-text-primary);
   background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent);
 }
 
@@ -9345,7 +9406,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 
 .fura-author-truth__workflow > header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.7fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   align-items: end;
 }
@@ -9357,13 +9418,6 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   line-height: 1.35;
 }
 
-.fura-author-truth__workflow > header > div > p {
-  font-family: var(--font-family-mono);
-  font-size: 0.56rem;
-  font-weight: 750;
-  text-transform: uppercase;
-}
-
 .fura-author-truth__workflow h2 {
   margin-block-start: 0.12rem;
   font-size: 0.9rem;
@@ -9371,7 +9425,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 
 .fura-author-truth__steps {
   display: grid;
-  gap: 0.42rem;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -9379,14 +9433,12 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 
 .fura-author-truth__step {
   display: grid;
-  grid-template-columns: 1.7rem minmax(0, 1fr) minmax(7rem, auto);
-  gap: 0.55rem;
+  grid-template-columns: 1.7rem minmax(0, 1fr);
+  position: relative;
   align-items: start;
   min-width: 0;
-  padding: 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--color-border) 48%, transparent);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--fura-bg) 17%, transparent);
+  border-bottom: 1px solid var(--fura-border);
+  padding-block: 2px;
 }
 
 .fura-author-truth__step[data-author-action-state="denied"],
@@ -9403,74 +9455,75 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-truth__step-index {
   display: grid;
   place-items: center;
-  width: 1.55rem;
-  height: 1.55rem;
-  border: 1px solid color-mix(in srgb, var(--fura-accent) 28%, var(--color-border));
-  border-radius: 50%;
-  color: var(--color-text-muted);
-  font-family: var(--font-family-mono);
-  font-size: 0.62rem;
-}
-
-.fura-author-truth__step-body,
-.fura-author-truth__step-body > header {
-  display: grid;
-  min-width: 0;
-}
-
-.fura-author-truth__step-body > header > span {
-  color: var(--color-text-muted);
-  font-family: var(--font-family-mono);
-  font-size: 0.54rem;
-  font-weight: 750;
-  text-transform: uppercase;
-}
-
-.fura-author-truth__step h3 {
-  margin-block-start: 0.08rem;
-  font-size: 0.76rem;
-}
-
-.fura-author-truth__step-body > p {
-  margin: 0.28rem 0 0.36rem;
-  color: var(--color-text-secondary);
-  font-size: 0.69rem;
-  line-height: 1.35;
-}
-
-.fura-author-truth__step dl {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.fura-author-truth__job {
-  display: inline-block;
-  margin-block-start: 0.32rem;
-  color: var(--color-text-muted);
-  font-family: var(--font-family-mono);
-  font-size: 0.56rem;
-  text-transform: uppercase;
+  height: var(--reader-row);
+  font-variant-numeric: tabular-nums;
+  color: var(--fura-text-muted);
 }
 
 .fura-author-truth__step-action {
-  display: grid;
-  justify-items: stretch;
-  min-width: 7rem;
+  grid-area: 1 / 2 / 2 / -1;
+  min-width: 0;
+  margin-inline-end: calc(var(--reader-target) + 4px);
 }
 
-.fura-author-truth__step-action form,
 .fura-author-truth__step-action .fura-author-chrome__action {
   width: 100%;
+  min-height: var(--reader-row);
+  font: 550 13px/1.4 var(--interface, var(--font-family-sans));
+  border-radius: var(--reader-radius);
+  justify-content: start;
+  text-align: start;
+  white-space: normal;
 }
 
-.fura-author-truth__step-action .fura-author-chrome__action {
-  justify-content: center;
-  text-align: center;
+.fura-author-truth__step-action .fura-author-chrome__action:not(.fura-author-chrome__action--primary, :hover, :focus-visible) {
+  background: transparent;
+  border-color: transparent;
 }
 
 .fura-author-truth__step-action .fura-author-chrome__action:disabled {
   cursor: not-allowed;
-  opacity: 0.54;
+  color: var(--fura-text-muted);
+  font-weight: 400;
+  background: transparent;
+  opacity: 1;
 }
+
+.fura-author-truth__step-body {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.fura-author-truth__step-details > summary {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: var(--reader-target);
+  height: var(--reader-row);
+  border-radius: var(--reader-radius);
+  cursor: pointer;
+  list-style: none;
+  color: var(--fura-text-muted);
+}
+
+.fura-author-truth__step-details > summary::-webkit-details-marker { display: none; }
+.fura-author-truth__step-details[open] > summary svg { transform: rotate(180deg); }
+.fura-author-truth__step-details[open] > summary,
+.fura-author-truth__step-details > summary:hover {
+  background: var(--selection, var(--fura-bg-subtle));
+  color: var(--fura-accent);
+}
+
+.fura-author-truth__step-details > p,
+.fura-author-truth__step-details dl { margin: 4px 8px 8px; }
+
+.fura-author-truth__job {
+  color: var(--fura-text-muted);
+  font-size: 12px;
+}
+.fura-author-truth__step[data-author-job-state="idle"] .fura-author-truth__job { display: none; }
 
 .fura-author-truth__confirm {
   position: relative;
@@ -9499,7 +9552,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-truth__confirm-panel p {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.64rem;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -9512,27 +9565,15 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 }
 
 .fura-author-truth .fura-author-chrome__details-panel {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .fura-author-truth__identities {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-@media (max-width: 1050px) {
-  .fura-author-truth__planes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .fura-author-truth__identities {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (max-width: 700px) {
-  .fura-author-truth__header,
-  .fura-author-truth__workflow > header,
-  .fura-author-truth .fura-author-chrome__details-panel {
+  .fura-author-truth__header {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -9544,20 +9585,6 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
     max-width: 100%;
     text-align: start;
   }
-
-  .fura-author-truth__step {
-    grid-template-columns: 1.7rem minmax(0, 1fr);
-  }
-
-  .fura-author-truth__step-action {
-    grid-column: 2;
-    justify-items: start;
-  }
-
-  .fura-author-truth__step-action form,
-  .fura-author-truth__step-action .fura-author-chrome__action {
-    width: min(100%, 14rem);
-  }
 }
 
 @media (max-width: 480px) {
@@ -9565,23 +9592,6 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   .fura-author-truth__identities,
   .fura-author-truth__step dl {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fura-author-truth__step {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fura-author-truth__step-index {
-    display: none;
-  }
-
-  .fura-author-truth__step-action {
-    grid-column: 1;
-  }
-
-  .fura-author-truth__step-action form,
-  .fura-author-truth__step-action .fura-author-chrome__action {
-    width: 100%;
   }
 }
 
@@ -9670,6 +9680,10 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   white-space: nowrap;
 }
 
+.fura-author-chrome:is([data-fura-author-tray-open="true"], :has(.fura-author-tray:target)) {
+  z-index: var(--z-modal, 1000);
+}
+
 .fura-author-tray__scrim {
   position: fixed;
   inset: 0;
@@ -9738,44 +9752,85 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   transform: translateX(0);
 }
 
+.fura-author-tray {
+  font: 400 13px/1.45 var(--interface, var(--font-family-sans));
+  color: var(--fura-text);
+  overflow-wrap: anywhere;
+}
+.fura-author-tray :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--fura-accent);
+  outline-offset: 1px;
+}
 .fura-author-tray__header {
   display: grid;
-  gap: 0.45rem;
-  padding: 0.85rem 0.9rem 0.7rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 58%, transparent);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--fura-border);
 }
-
 .fura-author-tray__header-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
+  gap: 8px;
 }
-
+.fura-author-tray__header .fura-author-truth__connection {
+  max-inline-size: none;
+  font: inherit;
+  font-size: 12px;
+}
+.fura-author-tray__header .fura-author-chrome__heading span {
+  font: inherit;
+  font-size: 12px;
+  text-transform: none;
+}
+.fura-author-tray__header .fura-author-chrome__heading strong { font-size: 15px; }
 .fura-author-tray__body {
   display: grid;
-  gap: 0.56rem;
+  align-content: start;
+  gap: 8px;
   min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0.75rem 0.9rem 1rem;
+  padding: 12px;
 }
 
-.fura-author-chrome__workflow-panel {
-  display: grid;
-  gap: 0.56rem;
-  min-width: 0;
+.fura-author-tray .fura-author-chrome__details summary {
+  min-height: var(--reader-row);
+  font-size: 13px;
 }
-
+.fura-author-tray .fura-author-truth__plane dl { grid-template-columns: minmax(0, 1fr) auto; }
+.fura-author-tray :is(.fura-author-truth__identities, .fura-author-truth__plane) code {
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+}
+.fura-author-tray .fura-author-truth__identities code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.fura-author-tray :is(dt, dd, .fura-author-truth__connection, .fura-author-truth__state) {
+  font: 500 12px/1.4 var(--interface, var(--font-family-sans));
+  text-transform: none;
+}
+.fura-author-tray :is(ul, li) { margin-block: 0; }
+.fura-author-tray :is(.fura-author-truth__blockers, .fura-author-truth__feedback) ul {
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.fura-author-tray .fura-author-truth__workflow > header {
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fura-author-tray .fura-author-truth__workflow > header > p,
+.fura-author-tray .fura-author-truth__confirm-panel p,
+.fura-author-tray .fura-author-truth__plane > p,
 .fura-author-truth__planes-note {
   margin: 0;
-  padding: 0.55rem 0.65rem;
-  border: 1px dashed color-mix(in srgb, var(--color-border) 70%, transparent);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: 12px;
+  color: var(--fura-text-muted);
 }
 
 .fura-author-truth__feedback-diff {
@@ -9787,21 +9842,6 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   color: var(--color-text-secondary);
   font-size: 0.78rem;
   font-weight: 650;
-}
-
-.fura-author-truth__step-details {
-  margin-block-start: 0.35rem;
-}
-
-.fura-author-truth__step-details summary {
-  cursor: pointer;
-  color: var(--color-text-muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
-
-.fura-author-truth__step-details[open] summary {
-  margin-block-end: 0.35rem;
 }
 
 .fura-author-chrome__state[data-author-state="blockers"] {

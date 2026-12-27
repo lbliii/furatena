@@ -829,6 +829,71 @@ async def test_gilded_home_report_and_navigation() -> None:
 @pytest.mark.browser
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
+async def test_search_filters_follow_the_query_across_layouts() -> None:
+    docs = DocsApp.from_paths(
+        REPO / "app/docs.yaml",
+        repo_root=REPO,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.PREVIEW, None, False, False),
+    )
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            page = await browser.new_page(viewport={"width": 1440, "height": 900})
+            await page.route("**/*", _serve_docs(docs))
+            await page.goto(ORIGIN + "/search/")
+            await expect(page.locator(".docs-bar .nav-search-trigger")).to_be_hidden()
+            await page.keyboard.press("Control+k")
+            await expect(page.locator("#search-page-input")).to_be_focused()
+            rail = page.locator(".search-shell-scope-rail")
+            section = page.locator("#search-page-section")
+            await expect(rail).to_be_visible()
+            await expect(section).to_be_hidden()
+            await expect(page.locator(".search-discovery__nav")).to_be_hidden()
+            await expect(page.locator("#search-page-global")).to_be_hidden()
+            await page.locator('.search-shell-mount-rail a[href*="mount=furatena"]').click()
+            await expect(page).to_have_url(re.compile("mount=furatena"))
+            await rail.locator('a[href*="section=about"]').click()
+            await expect(section).to_have_value("about")
+            await page.locator("#search-page-input").fill("documentation")
+            await expect(page).to_have_url(re.compile("q=documentation"))
+            params = parse_qs(urlsplit(page.url).query)
+            assert params["mount"] == ["furatena"]
+            assert params["section"] == ["about"]
+            await expect(rail.locator('[aria-current="true"]')).to_contain_text("About")
+            await page.set_viewport_size({"width": 320, "height": 720})
+            await expect(section).to_be_visible()
+            await expect(section).to_have_value("about")
+            await expect(rail).to_be_hidden()
+            await page.locator("#search-page-global").check()
+            await expect(page).to_have_url(re.compile("global=1"))
+            await section.select_option("operations")
+            await expect(page).to_have_url(re.compile("section=operations"))
+            assert "global" not in parse_qs(urlsplit(page.url).query)
+            assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            await page.locator(".search-workspace-panel__reset").click()
+            await expect(page.locator("#search-page-input")).to_have_value("")
+            await expect(
+                page.locator("form.search-workspace__command input[name=mount]")
+            ).to_have_count(0)
+
+            plain = await browser.new_page(
+                viewport={"width": 320, "height": 720}, java_script_enabled=False
+            )
+            await plain.route("**/*", _serve_docs(docs))
+            await plain.goto(ORIGIN + "/search/")
+            await plain.locator("#search-page-input").fill("documentation")
+            await plain.locator("#search-page-section").select_option("about")
+            await plain.locator(".search-workspace__submit").click()
+            await expect(plain).to_have_url(re.compile("section=about"))
+            assert parse_qs(urlsplit(plain.url).query)["q"] == ["documentation"]
+        finally:
+            await browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
 async def test_docs_breadcrumbs_and_search_entry() -> None:
     docs = DocsApp.from_paths(
         REPO / "app/docs.yaml",
@@ -1524,6 +1589,32 @@ async def test_quick_search_keeps_focus_and_only_opens_the_latest_query() -> Non
             field = dialog.get_by_role("combobox")
             await expect(field).to_be_focused()
             top = await field.evaluate("el => el.getBoundingClientRect().top")
+            commands = dialog.get_by_role("button", name="Commands")
+            await commands.tap()
+            await expect(commands).to_have_attribute("aria-pressed", "true")
+            await expect(field).to_be_focused()
+            options = dialog.get_by_role("option")
+            await expect(options.filter(has_text="Edit page")).to_have_count(0)
+            await expect(options.filter(has_text="Pages")).to_have_count(0)
+            await expect(options.filter(has_text="Copy page link")).to_be_visible()
+            await expect(dialog.locator("[data-search-all]")).to_be_hidden()
+            await field.press("ArrowDown")
+            await expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+            assert await options.evaluate_all(
+                "rows => rows.every(row => row.offsetHeight >= 40 && row.scrollWidth <= row.clientWidth)"
+            )
+            await commands.tap()
+            await expect(field).to_have_value("")
+            await expect(dialog.locator("[data-search-all]")).to_be_visible()
+            await field.fill("> jump")
+            await field.press("Enter")
+            await expect(field).to_have_value("# ")
+            await expect(options.first).to_be_visible()
+            await field.fill("> theme")
+            await field.press("Enter")
+            await expect(dialog).to_be_hidden()
+            await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+            await trigger.tap()
             await field.fill("guide")
             options = dialog.get_by_role("option")
             await expect(options.nth(1)).to_be_visible()
@@ -1637,6 +1728,19 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
             await page.goto(ORIGIN + "/docs-site/docs/first/")
             await page.keyboard.press("Control+k")
             search = page.locator("#search-modal-input")
+            await search.fill("> copy")
+            await expect(page.locator("#search-modal .is-active")).to_have_text("Copy page link")
+            await search.fill("> theme")
+            await search.press("Enter")
+            await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+            await expect(page.locator("#search-modal")).to_be_hidden()
+            await page.keyboard.press("Control+k")
+            await expect(search).to_be_focused()
+            await search.fill("> Edit page")
+            await expect(page.locator("#search-modal .search-modal__status")).to_have_text(
+                "No matching commands"
+            )
+            assert "/search/suggest" not in requests
             await search.fill("First")
             await expect(page.locator("#search-modal .is-active")).to_contain_text("First article")
             await expect(page.locator(".docs-all-results")).to_have_attribute(
@@ -1745,8 +1849,12 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(title).to_have_text("Furatena Quickstart for live Markdown preview")
             await expect(explorer).to_contain_text("No indexed passages")
             await page.keyboard.press("Escape")
+            # The native dialog's close event restores focus asynchronously.
+            await expect(page.get_by_role("button", name="Open page actions")).to_be_focused()
             await page.unroute("**/semantic.json")
-            if not await page.locator('[data-fura-part="page-actions-menu"]').is_visible():
+            # A closing popover can still paint during its exit transition.
+            menu = page.locator('[data-fura-part="page-actions-menu"]')
+            if not await menu.evaluate("el => el.matches(':popover-open')"):
                 await page.get_by_role("button", name="Open page actions").click()
             await page.get_by_role("button", name="Agent view", exact=True).click()
             await page.locator("#reader-agent [data-catalog-explorer]").click()

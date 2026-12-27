@@ -33,14 +33,14 @@ def is_shell_boost_href(href: str) -> bool:
 
 
 def shell_boost_attrs() -> dict[str, object]:
-    """Default htmx attrs for in-app doc navigation and hover preloading."""
+    """Default htmx attrs for in-app doc navigation and intent preloading."""
     return {
         "hx-boost": "true",
         "hx-target": "#main",
         "hx-swap": "innerHTML",
         "hx-select": "#page-root",
         "hx-sync": "#main:replace",
-        "hx-preload": "mouseover",
+        "hx-preload": "fura-intent",
     }
 
 

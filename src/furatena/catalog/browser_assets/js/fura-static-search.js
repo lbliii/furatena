@@ -844,6 +844,7 @@
     input.value = params.get("q") || "";
     if (section) section.value = params.get("section") || "";
     if (globalToggle) globalToggle.checked = params.get("global") === "1";
+    form.toggleAttribute("data-filtered", ["mount", "tag", "channel"].some(key => params.get(key)));
 
     // Static pages use the exported index for both search and navigation filters.
     function disablePartialRequests(control) {
@@ -888,7 +889,10 @@
       if (!form.isConnected) return;
       var id = ++request;
       var query = input.value.trim();
-      if (globalToggle) globalToggle.disabled = !query;
+      if (globalToggle) {
+        globalToggle.disabled = !query;
+        if (!query) globalToggle.checked = false;
+      }
       var global = query && globalToggle && globalToggle.checked;
       var scope = section && section.value;
       for (var [key, value] of [["q", query], ["section", scope], ["global", global && "1"]]) {

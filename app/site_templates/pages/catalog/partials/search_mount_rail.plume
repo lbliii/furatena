@@ -23,7 +23,7 @@ input = true
   {% for item in mount_items %}
   <a class="search-shell-mount-rail__item{% if item.active %} is-active{% end %}"
      href="{{ item.href }}"
-     title="{{ item.label }}"
+     title="{{ item.label }}"{% if item.active %} aria-current="true"{% end %}
      {{ item.nav_attrs | html_attrs }}>
     <span class="search-shell-mount-rail__mark" aria-hidden="true">{{ item.mark }}</span>
     <span class="search-shell-mount-rail__body">

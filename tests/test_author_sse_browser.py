@@ -644,7 +644,7 @@ async def test_htmx4_preview_full_boost_oob_history_and_error_contract(
         await page.locator("#page-root").get_by_text("Hello from browser SSE.").wait_for()
 
         target = page.locator('#page-content a[href="/docs/target/"]').first
-        assert await target.get_attribute("hx-preload") == "mouseover"
+        assert await target.get_attribute("hx-preload") == "fura-intent"
         await target.hover()
         deadline = time.monotonic() + 10
         while not partial_headers and time.monotonic() < deadline:
@@ -952,6 +952,18 @@ async def test_author_mobile_layout_keeps_actions_and_content_non_overlapping(
         details_panel = chrome.locator(".fura-author-chrome__details-panel")
 
         assert await chrome.locator(".fura-author-tray").is_visible()
+        close = chrome.locator(".fura-author-tray [data-fura-author-close-workflow]")
+        await close.click(trial=True)
+        toggle = chrome.get_by_label("Details for Validate", exact=True)
+        await expect(toggle).to_have_css("height", "40px")
+        step = chrome.locator('[data-author-action="validate"]')
+        assert await step.evaluate(
+            "el => el.offsetHeight <= 48 && el.scrollWidth <= el.clientWidth"
+        )
+        await toggle.press("Enter")
+        await expect(step.locator("dl")).to_be_visible()
+        await toggle.press("Enter")
+        await expect(step.locator("dl")).to_be_hidden()
         assert await article.is_visible()
         assert await chrome.locator('[data-author-plane="lifecycle"]').is_visible()
         assert await chrome.locator('[data-author-plane="repository"]').count() == 0
@@ -1267,7 +1279,7 @@ async def test_hover_preloads_boosted_link_and_click_reuses_preloaded_response(
         target = page.locator('#page-content a[href="/docs/target/"]').first
         await target.wait_for()
         assert await target.get_attribute("hx-boost") == "true"
-        assert await target.get_attribute("hx-preload") == "mouseover"
+        assert await target.get_attribute("hx-preload") == "fura-intent"
         assert await target.evaluate("link => link._htmx?.preload ?? null") is None
 
         async with page.expect_response(
@@ -1349,7 +1361,108 @@ async def test_directive_tabs_keyboard_sync_and_readable_fallback(
 @pytest.mark.browser
 @pytest.mark.browser_smoke
 @pytest.mark.browser_full
-async def test_hover_preload_started_just_before_click_still_navigates(
+async def test_navigation_intent_skips_flybys_and_reuses_keyboard_focus(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, _ = author_server
+    page = await browser.new_page()
+    page.set_default_timeout(6000)
+    requests: list[str] = []
+    url = base + "/docs/target/"
+    page.on("request", lambda request: requests.append(request.url))
+    try:
+        await page.goto(base + "/docs/page/")
+        target = page.locator('#page-content a[href="/docs/target/"]').first
+        # Hydrated rails and replacement content introduce links after page load.
+        await target.evaluate(
+            """link => {
+                for (let i = 0; i < 6; i++) {
+                    const peer = link.cloneNode(true);
+                    link.after(peer);
+                    htmx.process(peer);
+                    peer.dispatchEvent(new PointerEvent("pointerover", {bubbles:true}));
+                    peer.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}));
+                    peer.dispatchEvent(new PointerEvent("pointerout", {bubbles:true}));
+                }
+            }"""
+        )
+        await page.wait_for_timeout(180)
+        assert url not in requests
+        # Private controls, explicit downloads and a live editor are never warmed.
+        assert (
+            await target.evaluate(
+                """link => {
+                const warmed = [];
+                document.addEventListener("fura-intent", e => warmed.push(e.target.href), true);
+                const press = a => a.dispatchEvent(
+                    new PointerEvent("pointerdown", {button:0, bubbles:true}));
+                for (const href of ["/docs/_author/dashboard/", "/docs/page/#heading",
+                                    "/docs/target/?preview=1", "https://example.org/docs/"]) {
+                    const peer = link.cloneNode(true);
+                    peer.href = href;
+                    link.after(peer);
+                    press(peer);
+                    peer.remove();
+                }
+                link.download = "file";
+                press(link);
+                link.removeAttribute("download");
+                const editor = document.createElement("main");
+                editor.id = "author-studio-workspace";
+                document.body.append(editor);
+                press(link);
+                editor.remove();
+                return warmed;
+            }"""
+            )
+            == []
+        )
+        peer = page.locator('#page-content a[href="/docs/target/"]').last
+        async with page.expect_response(url) as warm:
+            await peer.focus()
+        assert (await warm.value).request.headers["hx-request-type"] == "full"
+        await page.keyboard.press("Enter")
+        await page.wait_for_url(url)
+        await expect(page.get_by_text("Preloaded target response.")).to_be_visible()
+        assert requests.count(url) == 1
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_reduced_data_skips_navigation_intent_but_keeps_clicks(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, _ = author_server
+    page = await browser.new_page()
+    page.set_default_timeout(6000)
+    requests: list[str] = []
+    url = base + "/docs/target/"
+    page.on("request", lambda request: requests.append(request.url))
+    try:
+        await page.add_init_script(
+            "Object.defineProperty(navigator, 'connection', {value: {saveData:true}})"
+        )
+        await page.goto(base + "/docs/page/")
+        target = page.locator('#page-content a[href="/docs/target/"]').first
+        await target.hover()
+        await page.mouse.down()
+        await page.wait_for_timeout(180)
+        assert url not in requests
+        await page.mouse.up()
+        await page.wait_for_url(url)
+        await expect(page.get_by_text("Preloaded target response.")).to_be_visible()
+        assert requests.count(url) == 1
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_full
+async def test_touch_preload_started_just_before_click_still_navigates(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:
     base_url, _ = author_server
@@ -1369,14 +1482,10 @@ async def test_hover_preload_started_just_before_click_still_navigates(
         await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
         target = page.locator('#page-content a[href="/docs/target/"]').first
         await target.wait_for()
-        # Start the hover preload and click before its response arrives.
-        await target.evaluate(
-            """link => {
-                link.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
-                link.click();
-            }"""
-        )
+        # A press starts warming immediately, even with no preceding hover.
+        await target.dispatch_event("pointerdown", {"pointerType": "touch", "button": 0})
         await asyncio.wait_for(navigation_started.wait(), 5)
+        await target.evaluate("link => link.click()")
         allow_navigation.set()
         await page.wait_for_url(target_url, timeout=5_000)
         await page.get_by_text("Preloaded target response.").wait_for()
@@ -1862,6 +1971,8 @@ async def test_reviewed_settings_and_article_starter(
     page.set_default_timeout(5000)
     try:
         await page.goto(url + "/docs/_author/settings")
+        await expect(page.locator("#actions .icon:visible").first).to_have_css("height", "30px")
+        await expect(page.get_by_label("Site name")).to_have_css("height", "32px")
 
         async def click(name: str) -> None:
             await page.get_by_role("button", name=name, exact=True).click()
@@ -1958,6 +2069,39 @@ async def test_reviewed_settings_and_article_starter(
         await click("MCP preview")
         await click("Voice")
         await expect(page.locator("#preview")).to_contain_text("Internal writing guidance.")
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["settings"], indirect=True)
+async def test_narrow_settings_preserve_the_editing_position(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    url, _ = author_server
+    page = await browser.new_page(viewport={"width": 320, "height": 720}, has_touch=True)
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(url + "/docs/_author/dashboard")
+        summary = page.locator(".chirp-theme-author-dashboard__summary")
+        assert await summary.evaluate(
+            "el => el.offsetHeight <= 100 && el.scrollWidth <= el.clientWidth"
+        )
+        await page.goto(url + "/docs/_author/settings")
+        jump = page.get_by_role("button", name="Jump to preview")
+        await expect(jump).to_have_css("height", "40px")
+        await page.get_by_label("Site name").fill("Field notes")
+        before = await page.evaluate("scrollY")
+        await jump.click()
+        await expect(page.locator("#preview .bar")).to_contain_text("Field notes")
+        await page.get_by_role("button", name="Dark mode", exact=True).click()
+        await page.get_by_role("button", name="Back to settings").click()
+        await expect(jump).to_be_focused()
+        assert abs(await page.evaluate("scrollY") - before) <= 1
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await expect(page.get_by_label("Site name")).to_have_value("Field notes")
     finally:
         await page.close()
 
@@ -3107,6 +3251,61 @@ async def test_studio_direct_prose_and_contextual_formatting(
         assert path.read_text() == original.replace("Hello", "**Hello**")
         await page.get_by_title("Return to reading").click()
         await expect(page.locator(".docs-content > p strong").first).to_have_text("Hello")
+        assert not errors
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_command_palette_follows_studio_and_keeps_review_explicit(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page(viewport={"width": 1024, "height": 760})
+    page.set_default_timeout(5500)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        await page.goto(base + "/docs/page/")
+        await page.keyboard.press("Control+k")
+        field = page.locator("#search-modal-input")
+        await field.fill("> pages")
+        await expect(page.locator("#search-modal .is-active")).to_have_text("Pages")
+        await field.fill("> edit")
+        await expect(page.locator("#search-modal .is-active")).to_have_text("Edit page")
+        await field.press("Enter")
+        editor = page.get_by_label("Visual editor")
+        await expect(editor).to_be_visible()
+        await editor.locator("p").first.click()
+        await page.keyboard.press("End")
+        await page.keyboard.type(" Changed")
+        trigger = page.locator("[data-fura-search]:visible, .nav-search-trigger:visible").first
+        await trigger.click()
+        await field.fill("> review")
+        await expect(page.locator("#search-modal [role=option]")).to_have_text(["Review"])
+        await field.press("Enter")
+        await expect(page.locator(".fura-review .fura-popover")).to_be_visible()
+        await expect(page.locator("#search-modal")).to_be_hidden()
+        await page.keyboard.press("Escape")
+        await trigger.click()
+        await field.fill("> insert")
+        await field.press("Enter")
+        await expect(page.locator("#studio-insert")).to_be_visible()
+        await page.keyboard.press("Control+k")
+        await expect(page.locator("#search-modal")).to_be_hidden()
+        await page.keyboard.press("Escape")
+        await expect(editor).to_contain_text("Changed")
+        await trigger.click()
+        await field.fill("> jump")
+        await field.press("Enter")
+        await expect(field).to_have_value("# ")
+        await expect(page.locator("#search-modal .is-active")).to_have_text("Page")
+        await field.press("Enter")
+        await expect(editor).to_be_focused()
+        assert path.read_text() == original
         assert not errors
     finally:
         await page.close()

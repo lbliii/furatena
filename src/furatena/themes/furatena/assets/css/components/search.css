@@ -2256,11 +2256,22 @@
   align-items: center;
 }
 
-.search-workspace__input-icon {
+.search-workspace__submit {
   position: absolute;
-  left: 0.75rem;
-  color: var(--color-text-tertiary);
-  pointer-events: none;
+  inset-inline-start: 2px;
+  display: grid;
+  place-items: center;
+  width: var(--reader-target, 32px);
+  height: var(--reader-target, 32px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.search-workspace__input-wrap:has(.search-workspace__submit) .search-workspace__input {
+  padding-inline-start: calc(var(--reader-target, 32px) + 6px);
 }
 
 .search-workspace__input {

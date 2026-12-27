@@ -55,7 +55,7 @@ def test_package_ships_only_the_pinned_htmx_build() -> None:
 def test_links_use_htmx4_preload_attribute() -> None:
     attrs = shell_link_attrs("/docs/guide/")
 
-    assert attrs["hx-preload"] == "mouseover"
+    assert attrs["hx-preload"] == "fura-intent"
     assert "preload" not in attrs
 
 

@@ -47,7 +47,7 @@ class TestMaturityAssets:
         assert "/docs-vendor/htmx-4.0.2.min.js" in script_sources
         assert "/docs-vendor/hx-preload-4.0.2.min.js" in script_sources
         assert "/docs-vendor/htmx.min.js?v=2.0.10" not in script_sources
-        assert 'hx-preload="mouseover"' in html
+        assert 'hx-preload="fura-intent"' in html
         assert "unpkg.com" not in html
 
     def test_vendor_scripts_are_served(self, docs_client) -> None:

@@ -103,7 +103,7 @@ title = "Author Chrome"
       </div>
       <div class="fura-author-tray__header-actions">
         <div
-          class="fura-author-truth__connection"
+          class="fura-author-truth__connection fura-author-chrome__connection-compact"
           data-author-connection-status
           role="status"
           aria-live="polite"
@@ -154,7 +154,7 @@ title = "Author Chrome"
 
       {% if not author_chrome.publication_connected %}
       <p class="fura-author-truth__planes-note">
-        You can edit, preview, and build locally. Repository and deployment actions appear when a publication workflow is connected.
+        Edit, preview and build locally. Deploy when a publication workflow is connected.
       </p>
       {% end %}
 
@@ -205,10 +205,7 @@ title = "Author Chrome"
 
       <section class="fura-author-truth__workflow" aria-labelledby="fura-author-workflow-title">
         <header>
-          <div>
-            <p>Exact sequence</p>
-            <h2 id="fura-author-workflow-title">State and actions</h2>
-          </div>
+          <h2 id="fura-author-workflow-title">State and actions</h2>
           <p>{{ author_chrome.truth.approval_summary }}</p>
         </header>
         <ol id="fura-author-workflow-steps" class="fura-author-truth__steps">
@@ -220,35 +217,6 @@ title = "Author Chrome"
             data-author-job-state="{{ action.job_state }}"
           >
             <div class="fura-author-truth__step-index" aria-hidden="true">{{ loop.index }}</div>
-            <div class="fura-author-truth__step-body">
-              <header>
-                <span>{{ action.phase }}</span>
-                <h3>{{ action.label }}</h3>
-              </header>
-              <p>{{ action.effect }}</p>
-              <details class="fura-author-truth__step-details">
-                <summary>Step details</summary>
-                <dl>
-                  <div>
-                    <dt>Capability</dt>
-                    <dd>{{ action.reason }}</dd>
-                  </div>
-                  <div>
-                    <dt>Confirmation boundary</dt>
-                    <dd>{{ action.confirmation }}</dd>
-                  </div>
-                  {% if not action.enabled %}
-                  <div id="fura-author-action-{{ action.key }}-recovery">
-                    <dt>Recovery</dt>
-                    <dd>{{ action.remediation }}</dd>
-                  </div>
-                  {% end %}
-                </dl>
-              </details>
-              <span class="fura-author-truth__job" role="status" aria-live="polite">
-                {{ action.job_state | replace('_', ' ') }}
-              </span>
-            </div>
             <div class="fura-author-truth__step-action">
               {% if action.enabled and action.kind == 'get' %}
               <a
@@ -315,8 +283,38 @@ title = "Author Chrome"
                 disabled
                 aria-disabled="true"
                 aria-describedby="fura-author-action-{{ action.key }}-recovery"
-              >{{ action.label }}</button>
+                title="{{ action.remediation }}"
+              >{{ action.label }}
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/>
+                </svg>
+              </button>
               {% end %}
+            </div>
+            <div class="fura-author-truth__step-body">
+              <details class="fura-author-truth__step-details">
+                <summary aria-label="Details for {{ action.label }}" title="Details for {{ action.label }}">{{ docs_icon('caret-down', 16) }}</summary>
+                <p><strong>{{ action.phase }}</strong> · {{ action.effect }}</p>
+                <dl>
+                  <div>
+                    <dt>Capability</dt>
+                    <dd>{{ action.reason }}</dd>
+                  </div>
+                  <div>
+                    <dt>Confirmation boundary</dt>
+                    <dd>{{ action.confirmation }}</dd>
+                  </div>
+                  {% if not action.enabled %}
+                  <div id="fura-author-action-{{ action.key }}-recovery">
+                    <dt>Recovery</dt>
+                    <dd>{{ action.remediation }}</dd>
+                  </div>
+                  {% end %}
+                </dl>
+              </details>
+              <span class="fura-author-truth__job" role="status" aria-live="polite">
+                {{ action.job_state | replace('_', ' ') }}
+              </span>
             </div>
           </li>
           {% end %}
