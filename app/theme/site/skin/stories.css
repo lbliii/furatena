@@ -791,6 +791,8 @@ html:has(.gilded) {
     &:has(.docs-bar .tools .lens) #docs-sidebar .docs-field-guide > .nav-search-trigger { display: none; }
     &:has(.docs-bar .tools .lens) .docs-field-guide .docs-section-card { margin-block-start: 0; }
   }
+  /* The search shortcut already focuses the full-page field. */
+  &:has(#search-page-input) .docs-bar .tools .lens,
   & .docs-bar[data-rail-search] .gilded .top .bar .tools .lens { display: none; }
 }
 #page-root:has(.gilded) .gilded .bar {

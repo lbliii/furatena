@@ -255,7 +255,8 @@ function render() {
       continue;
     button(nav, title, () => go(id)).setAttribute("aria-pressed", page === id);
   }
-  el(editor, "small", state.team + " / " + state.site);
+  if (state.team !== "default" || state.site !== "default")
+    el(editor, "small", state.team + " / " + state.site);
   if (page === "guide" || page === "mcp") {
     readGuidance(editor);
     return;

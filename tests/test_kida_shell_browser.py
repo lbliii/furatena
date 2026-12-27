@@ -842,6 +842,9 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             page = await browser.new_page(viewport={"width": 1440, "height": 900})
             await page.route("**/*", _serve_docs(docs))
             await page.goto(ORIGIN + "/search/")
+            await expect(page.locator(".docs-bar .nav-search-trigger")).to_be_hidden()
+            await page.keyboard.press("Control+k")
+            await expect(page.locator("#search-page-input")).to_be_focused()
             rail = page.locator(".search-shell-scope-rail")
             section = page.locator("#search-page-section")
             await expect(rail).to_be_visible()
@@ -873,6 +876,17 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             await expect(
                 page.locator("form.search-workspace__command input[name=mount]")
             ).to_have_count(0)
+
+            plain = await browser.new_page(
+                viewport={"width": 320, "height": 720}, java_script_enabled=False
+            )
+            await plain.route("**/*", _serve_docs(docs))
+            await plain.goto(ORIGIN + "/search/")
+            await plain.locator("#search-page-input").fill("documentation")
+            await plain.locator("#search-page-section").select_option("about")
+            await plain.locator(".search-workspace__submit").click()
+            await expect(plain).to_have_url(re.compile("section=about"))
+            assert parse_qs(urlsplit(plain.url).query)["q"] == ["documentation"]
         finally:
             await browser.close()
 

@@ -7489,10 +7489,9 @@
 
 .chirp-theme-author-dashboard__summary article {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 4px 8px;
   min-width: 0;
   padding: 8px 12px;
 }
@@ -9293,7 +9292,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-truth__plane[data-author-plane-state="healthy"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="reviewed"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="merged"] .fura-author-truth__state {
-  color: var(--color-success, #22c55e);
+  color: var(--color-text-primary);
   background: color-mix(in srgb, var(--color-success, #22c55e) 12%, transparent);
 }
 
@@ -9301,7 +9300,7 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
 .fura-author-truth__plane[data-author-plane-state="stale"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="degraded"] .fura-author-truth__state,
 .fura-author-truth__plane[data-author-plane-state="rejected"] .fura-author-truth__state {
-  color: var(--color-warning, #f59e0b);
+  color: var(--color-text-primary);
   background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent);
 }
 
