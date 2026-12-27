@@ -936,8 +936,15 @@
       border-color: var(--color-border);
       flex: none;
     }
-    .search-modal__input-wrapper { min-width: 0; }
-    .search-modal__input { min-width: 0; font-family: inherit; }
+    .search-modal__header { gap: 4px; padding: 6px 10px; }
+    .search-modal__input-wrapper {
+      min-width: 0; min-height: var(--reader-row); gap: 6px;
+      padding: 0 9px; border-radius: var(--reader-radius);
+    }
+    .search-modal__input {
+      min-width: 0; padding: 0; font: 400 14px/1.45 var(--interface, system-ui);
+      @media (pointer: coarse), (width < 64rem) { font-size: 16px; }
+    }
     .search-modal__input::placeholder { opacity: 1; }
     .search-modal__input-wrapper:focus-within {
       border-color: var(--color-primary);
@@ -976,9 +983,9 @@
     .docs-section-shortcuts {
       width: 100%;
       & a:not([hidden]) {
-        display: flex; align-items: center; gap: .9rem;
-        min-height: 46px; padding: .65rem .85rem; border-radius: .6rem;
-        color: inherit; font: 500 .95rem/1.4 var(--interface, system-ui);
+        display: flex; align-items: center; gap: 8px;
+        min-height: var(--reader-row); padding: 4px 10px; border-radius: var(--reader-radius);
+        color: inherit; font: 500 13px/1.4 var(--interface, system-ui);
         text-align: start; text-decoration: none; overflow-wrap: anywhere;
         &:is(:focus-visible, :hover) { background: var(--option-fill); }
       }
