@@ -2868,5 +2868,22 @@ async def test_reading_shortcuts_resolve_only_in_the_current_outline() -> None:
             await page.keyboard.press("Control+k")
             await expect(saved).to_have_count(0)
             await expect(resume).to_have_count(0)
+
+            # Saving a nested section leaves its disclosure and line breaks alone.
+            await page.goto(ORIGIN + "/docs/authoring/directives/")
+            group = page.locator("#toc-panel summary:visible > [data-bookmark]").first
+            await group.wait_for()
+            expanded = "button => button.closest('details').open"
+            was_open = await group.evaluate(expanded)
+            await group.click()
+            await expect(group).to_have_attribute("aria-pressed", "true")
+            assert await group.evaluate(expanded) == was_open
+            links = page.locator("#toc-panel a")
+            bounds = "links => links.map(link => [link.offsetWidth, link.offsetHeight])"
+            with_actions = await links.evaluate_all(bounds)
+            await page.locator("#toc-panel [data-bookmark]").evaluate_all(
+                "buttons => buttons.forEach(button => button.remove())"
+            )
+            assert await links.evaluate_all(bounds) == with_actions
         finally:
             await browser.close()

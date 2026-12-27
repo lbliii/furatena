@@ -1914,7 +1914,11 @@
       & [data-reader-guide]:has(#toc-panel [data-bookmark]) {
         margin-inline-end: calc(-1 * var(--reader-target));
       }
-      & #toc-panel .toc-group-header > [data-bookmark] { order: 1; }
+      & #toc-panel:has([data-bookmark]) .toc-group-header {
+        position: relative;
+        padding-inline-end: var(--reader-target);
+        & > [data-bookmark] { position: absolute; inset-inline-end: 0; }
+      }
     }
     @media (hover:hover) and (pointer:fine) {
       & #toc-panel :is(.toc-item,.toc-group-header):not(:hover,:focus-within) > [data-bookmark][aria-pressed=false] {
