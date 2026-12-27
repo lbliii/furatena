@@ -3421,11 +3421,22 @@
       links[(index + (event.key === 'ArrowUp' ? -1 : 1) + links.length) % links.length].focus();
     });
     field.autofocus = true;
+    let invoker;
     sheet.addEventListener('beforetoggle', function (event) {
       if (event.newState === 'open') {
+        invoker = event.source || document.activeElement;
         field.value = '';
         filter();
       }
+    });
+    // Escape in a nested sheet returns to its menu item. A nonempty search
+    // still gets the browser's normal first Escape to clear the query.
+    sheet.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || event.isComposing || (event.target === field && field.value)) return;
+      if (!invoker?.closest('[data-fura-part="page-actions-menu"]:popover-open')) return;
+      event.preventDefault();
+      sheet.hidePopover();
+      invoker.focus({preventScroll: true});
     });
   }
 
@@ -3702,7 +3713,7 @@
   // invokers so live, exported and restored pages always have a single set.
   const compactTools = window.matchMedia('(width < 80rem)');
   function arrangePageTools() {
-    const layout = document.querySelector('.chirp-theme-docs-layout:not([data-reference-layout])');
+    const layout = document.querySelector('.chirp-theme-docs-layout');
     const guide = layout?.querySelector('.docs-guide[data-reader-guide]');
     const actions = layout?.querySelector('.fura-hero__actions [data-chirp-page-actions]');
     const menu = actions?.querySelector('[data-fura-part="page-actions-menu"]');
@@ -3712,24 +3723,25 @@
     const focus = layout.querySelector('[data-reader-focus]');
     const copy = actions.querySelector('[data-action="copy-url"]');
     const sections = layout.querySelector('[data-reader-tools] [popovertarget="reader-sections"]');
-    const spaces = layout.querySelector('[data-reader-tools] .docs-spaces');
+    const siteMenu = document.querySelector('.docs-bar .gilded .tools .menu');
+    const spaces = layout.querySelector('[data-reader-tools] .docs-spaces')
+      || siteMenu?.parentElement.querySelector('.docs-spaces');
     if (!bar || !explore || !focus || !copy || !sections || !spaces) return;
-    if (menu.contains(copy)) actions.prepend(copy);
-    const compact = compactTools.matches;
-    if (guide.hasAttribute('data-compact') === compact) return;
     if (menu.matches(':popover-open')) menu.hidePopover();
-    guide.toggleAttribute('data-compact', compact);
-    if (compact) {
-      actions.prepend(focus);
-      menu.prepend(explore);
-      // Some small catalogs have no section switcher in the drawer.
-      if (!layout.querySelector('#docs-sidebar [popovertarget="reader-sections"]')) explore.append(sections);
-      explore.append(spaces);
-    } else {
-      bar.prepend(sections, spaces);
-      bar.append(focus);
-      guide.querySelector('#reader-formats').before(explore);
-    }
+    guide.toggleAttribute('data-compact', compactTools.matches);
+    guide.setAttribute('data-page-tools', '');
+    if (menu.contains(copy)) actions.prepend(copy);
+    if (!actions.contains(focus)) actions.prepend(focus);
+    if (!menu.contains(explore)) menu.prepend(explore);
+    // CSS follows the live catalog and deferred reference browser. Either may
+    // mount after this menu, including on a restored history entry.
+    if (!explore.contains(sections)) explore.append(sections);
+    if (siteMenu && !compactTools.matches) siteMenu.before(spaces);
+    else explore.append(spaces);
+    const studio = bar.querySelector('[data-reader-studio]');
+    if (studio) explore.append(studio);
+    const info = layout.querySelector('.fura-hero__metadata > [data-reader-byline]');
+    if (info) menu.append(info);
   }
   compactTools.addEventListener('change', arrangePageTools);
 
@@ -3774,7 +3786,6 @@
     var reader = guide.closest('.chirp-theme-docs-layout') || guide;
     var focus = reader.querySelector('[data-reader-focus]');
     readerHints(reader);
-    arrangePageTools();
     var focusLabel = focus?.querySelector('span')?.textContent;
     var focusMode = focus?.getAttribute('aria-label');
     var restore = focus?.dataset.restoreLabel || 'Show navigation';
@@ -3788,9 +3799,9 @@
     if (focus) focus.hidden = false;
     if (!guide.closest('[data-reference-layout]')) {
       const examples = article.querySelectorAll('.code-block-wrapper pre code');
-      const byline = document.querySelector('.fura-hero__metadata .docs-byline');
-      if (examples.length > 1 && byline && !byline.querySelector('[data-examples]')) {
-        const browse = document.createElement('button');
+      const byline = reader.querySelector('.docs-byline');
+      if (examples.length > 1 && byline) {
+        const browse = byline.querySelector('[data-examples]') || document.createElement('button');
         browse.type = 'button';
         browse.dataset.examples = '';
         browse.textContent = examples.length + ' examples';
@@ -3800,6 +3811,7 @@
         byline.append(browse);
       }
     }
+    arrangePageTools();
     sectionFinder(guide);
     previewMarkdown(guide);
     guide.querySelector('#reader-links')?.addEventListener('beforetoggle', function (event) {

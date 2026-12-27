@@ -212,7 +212,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
                 await expect(page.locator("html")).to_have_attribute("data-theme", "light")
                 rail = page.locator("#docs-sidebar .fura-filter-rail").first
                 assert await rail.evaluate("el => el.scrollWidth <= el.clientWidth")
-                # The desktop rail is the only search entry while it is visible.
+                # Opening the rail must not duplicate the header search entry.
                 trigger = page.locator(".nav-search-trigger:visible")
                 await expect(trigger).to_have_count(1)
                 await trigger.click()
@@ -850,6 +850,23 @@ async def test_docs_breadcrumbs_and_search_entry() -> None:
                 assert await crumbs.evaluate("""nav =>
                     [nav, ...nav.querySelectorAll('*')].every(el =>
                         getComputedStyle(el).textShadow === 'none')""")
+                trigger = page.locator(".docs-bar .nav-search-trigger")
+                await expect(trigger).to_be_visible()
+                await expect(page.locator(".nav-search-trigger:visible")).to_have_count(1)
+                await expect(trigger).to_have_css("height", "40px" if width < 1024 else "32px")
+                if width >= 1280:
+                    await expect(trigger).to_have_css("width", "350px")
+                    assert await trigger.evaluate(
+                        "el => Math.abs(el.getBoundingClientRect().left + 175 - innerWidth / 2) < 1"
+                    )
+                    await expect(page.locator(".fura-hero__metadata")).to_be_hidden()
+                    await expect(page.locator(".docs-bar .docs-spaces")).to_be_visible()
+                toggle = page.get_by_role("button", name="Open site menu")
+                await toggle.press("Enter")
+                await expect(page.locator("#gilded-links summary").first).to_be_focused()
+                await expect(page.locator("#gilded-links .smallStart")).to_be_visible()
+                await page.keyboard.press("Escape")
+                await expect(toggle).to_be_focused()
                 # Read layout on the opening frame. Waiting for the dialog to settle
                 # would miss an animation that translates the panel to the left.
                 centers = await page.locator(".nav-search-trigger:visible").evaluate("""async trigger => {
@@ -1239,7 +1256,16 @@ async def test_section_card_and_mobile_journey_labels() -> None:
             # On a short screen the catalog scrolls independently of the article.
             await page.set_viewport_size({"width": 1280, "height": 300})
             catalog = page.locator("#docs-sidebar .chirp-theme-doc-catalog")
+            # Viewport resize can resolve before the catalog's height updates.
+            await page.wait_for_function(
+                """() => {
+                    const rail = document.querySelector('#docs-sidebar .chirp-theme-doc-catalog');
+                    return rail.scrollHeight - rail.clientHeight >= 96;
+                }""",
+                timeout=4000,
+            )
             await catalog.evaluate("el => el.scrollTop = 96")
+            assert await catalog.evaluate("el => el.scrollTop") == 96
             await rail.get_by_role("link", name="Installation", exact=True).click()
             await expect(active).to_have_text("Installation")
             await expect(active).to_be_in_viewport(ratio=1)
@@ -1394,28 +1420,19 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
             }""")
             assert accent != muted
             await page.mouse.move(0, 0)
+            more = page.get_by_role("button", name="Open page actions")
+            await more.press("Enter")
             for name in ("Page formats", "Backlinks", "Agent view"):
                 tool = page.get_by_role("button", name=name, exact=True)
                 assert await tool.get_attribute("title") is None
                 await expect(tool.locator("svg")).to_be_visible()
-                await expect(tool.locator("span")).to_be_hidden()
-                await expect(tool).to_have_css("color", muted)
-                panel = page.locator("[data-reader-guide]")
-                metrics = "el => [el.clientHeight, el.scrollHeight, el.scrollTop]"
-                before = await panel.evaluate(metrics)
+                await expect(tool.locator("span")).to_be_visible()
                 await tool.hover()
-                hint = page.locator("[data-reader-tooltip]")
-                await expect(hint).to_have_text(name)
-                await expect(hint).to_be_in_viewport(ratio=1)
-                assert await panel.evaluate(metrics) == before
-                await expect(tool).to_have_css("color", accent)
+                await expect(page.locator("[data-reader-tooltip]")).to_have_count(0)
                 await tool.click()
-                await expect(hint).to_have_count(0)
-                await page.mouse.move(0, 0)
-                await expect(tool).to_have_css("color", accent)
+                await expect(page.locator("[data-reader-sheet]:popover-open")).to_be_visible()
                 await page.keyboard.press("Escape")
-                await tool.blur()
-                await expect(tool).to_have_css("color", muted)
+                await expect(tool).to_be_focused()
             await page.get_by_role("button", name="Page formats").click()
             await expect(page.locator("[data-reader-markdown]")).to_contain_text(
                 "# Furatena documentation glossary"
@@ -1429,6 +1446,8 @@ async def test_docs_reader_keeps_nested_sections_and_wide_layout_together() -> N
                 "href", "/llms.txt"
             )
             await page.keyboard.press("Escape")
+            await page.keyboard.press("Escape")
+            await expect(more).to_be_focused()
             await page.get_by_role("link", name="Your spaces").click()
             await expect(page.locator("#portal-title")).to_have_text("Your spaces")
             await expect(page.locator("#portal-title")).to_have_css("color", "rgb(255, 253, 247)")
@@ -1716,6 +1735,7 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             # native fallback link goes straight to catalog.json.
             await expect(page.locator(".docs-guide")).to_have_attribute("data-ready", "true")
             await page.route("**/catalog.json", lambda route: route.fulfill(status=503))
+            await page.get_by_role("button", name="Open page actions").click()
             await page.get_by_role("button", name="Agent view", exact=True).click()
             await page.locator("#reader-agent [data-catalog-explorer]").click()
             await expect(explorer.get_by_role("alert")).to_contain_text("catalog.json")
@@ -1726,6 +1746,8 @@ async def test_docs_catalog_explorer_follows_published_records() -> None:
             await expect(explorer).to_contain_text("No indexed passages")
             await page.keyboard.press("Escape")
             await page.unroute("**/semantic.json")
+            if not await page.locator('[data-fura-part="page-actions-menu"]').is_visible():
+                await page.get_by_role("button", name="Open page actions").click()
             await page.get_by_role("button", name="Agent view", exact=True).click()
             await page.locator("#reader-agent [data-catalog-explorer]").click()
             await expect(explorer.locator("pre")).to_contain_text(

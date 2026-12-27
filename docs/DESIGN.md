@@ -22,8 +22,10 @@ This file records Furatena's visual, navigation, and interaction standards for h
 Use the article title and introduction as the main landmark. Keep the current branch in the rail. Put other sections in the section switcher so their links appear only once. Keep section artwork away from the navigation tree.
 
 - Use the same short `nav_title` on live, frozen and exported navigation. Keep the full document title on the page. Wrap longer labels when no short title is available.
-- Use `--reader-target` for compact controls and single-line rows. The default is 28 px for a fine pointer and 40 px for touch. Allow rows to grow with text. Use `--reader-radius` for the active row and control states.
-- In the Furatena docs header, keep Search available when the rail is hidden. With the rail open on desktop, use its search entry. Keep the keyboard shortcut available in either layout.
+- Use `--reader-title` for page titles (34 px on desktop, 29 px on narrow screens) and 23 px for article section headings. Keep the text measure independent of control sizing.
+- Use `--reader-row` for navigation and fields (32 px), `--reader-target` for actions (30 px) and `--reader-code-target` for code tools (24 px). All three use 40 px on narrow screens and coarse pointers. Let rows grow with text and use `--reader-radius` for control states.
+- Give the official header one search entry. Transfer it to the open drawer on phones. Preserve the rail entry when a theme supplies no header search. Keep the keyboard shortcut available in either layout.
+- Keep focus, copy and the page menu together. The menu holds page details and secondary actions. A reference browser that replaces the section tree also keeps section switching in this menu. The desktop outline is for headings only.
 - Keep short, recognizable actions near their content. Use accessible names and hover hints on icon buttons. Keep navigation destinations readable as text and preserve visible keyboard focus.
 - Measure the starting position of the introduction, visible destinations, horizontal overflow and task completion on Quickstart. Check desktop, phone, zoom, keyboard and no-script navigation. Test switching pages in a long rail, pressing Enter immediately after typing a search, and opening and closing the outline.
 

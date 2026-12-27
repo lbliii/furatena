@@ -60,6 +60,17 @@ async def test_find_python_symbol_and_follow_its_types(tmp_path: Path) -> None:
             await expect(page).to_have_url(
                 ORIGIN + "/library/furatena/catalog/freeze/#furatenacatalogfreezefreeze_catalog"
             )
+            # The symbol browser replaces the catalog after the page tools mount.
+            # Keep its section switcher reachable without a viewport change.
+            await expect(page.locator(".fura-py-browser")).to_be_visible()
+            await expect(page.locator("#docs-sidebar")).to_be_hidden()
+            await page.get_by_role("button", name="Open page actions").press("Enter")
+            sections = page.get_by_role("button", name="All sections", exact=True)
+            await sections.press("Enter", timeout=3000)
+            await expect(page.locator("#reader-sections")).to_be_visible()
+            await page.keyboard.press("Escape")
+            await expect(sections).to_be_focused()
+            await page.keyboard.press("Escape")
             intro = page.locator(".fura-module-info")
             await intro.locator("summary").click()
             gap = await intro.evaluate(
