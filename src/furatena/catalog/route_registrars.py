@@ -1445,6 +1445,21 @@ def register_search_routes(docs: Any, app: App) -> None:
     """Register one cohesive route surface."""
     self = docs
 
+    if (
+        docs is not None
+        and os.environ.get("FURA_READER_MCP") == "1"
+        and os.environ.get("FURA_STATIC") != "1"
+        and not self._is_author_mode()
+        and self.preview_environment is None
+    ):
+        from furatena.catalog.mcp_reader import reader_transport, respond
+
+        transport = reader_transport(self)
+
+        @app.route("/mcp/docs", methods=["POST"])
+        async def reader_mcp(request: Request):
+            return await respond(transport, request)
+
     # Static exports and readers without an inbox keep their read-only route set.
     question_box = docs is not None and _studio_questions.enabled(self)
     if question_box:
