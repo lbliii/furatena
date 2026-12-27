@@ -78,6 +78,16 @@ Open **Review** to discard your private draft or select **Update file** to apply
 
 Recovery uses private server state in `studio-recovery` under the runtime state root. Use durable storage outside the content tree and public output. Protect this directory and its backups like the source files. Copies are plaintext, limited to 512 KiB each and 40 active copies per writer and site. They expire after seven days of inactivity and are removed on the next recovery request. Local copies belong to the signed browser session. Losing the session or restarting a local server with an ephemeral secret prevents access. A verified gateway identity can retrieve copies across sessions on the same site and state store. Access is checked again on retrieval.
 
+### Release related pages together
+
+In **Pages → Releases**, select saved drafts or your own pending edits to public pages. A new page needs a draft file first. Studio uses one matching private copy per page. Resolve competing copies in **Recover drafts** before continuing. Publishers can group up to 20 Markdown pages under `/docs/` on the default filesystem mount, up to 512 KiB each and 2 MiB total.
+
+Choose **Review release**. Expand a page to inspect its website, search and AI changes. An internal page link must resolve in the proposed public catalog. Include the linked draft in the group or correct the link. Studio flags unknown heading links, expired pages and `reviewed_at` dates older than 180 days for review. These warnings allow publication.
+
+**Preview site** opens a read-only copy. Switch between the selected pages, follow article links or try phone width. Scripts and forms are disabled. **Publish release** explicitly writes the group to source. It consumes the matching private edits and keeps newer copies. A changed source or copy requires a fresh review. Git review and deployment remain separate.
+
+To undo, open **Releases → Release history**, expand a group, choose **Roll back** and confirm. Every file must still match the published revision. Studio restores the previous source files together. The last 20 releases are available for up to seven days to the same signed local session or verified gateway identity. Protect the plaintext rollback copies in private runtime state as you would the original files.
+
 ## One source per route
 
 A file such as `setup.md` and a section index such as `setup/_index.md`

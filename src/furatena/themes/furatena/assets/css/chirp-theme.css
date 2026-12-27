@@ -8159,7 +8159,7 @@ main#author-dashboard .chirp-theme-author-dashboard__diagnostic a {
   color: var(--fura-text-muted);
 }
 /* Pages keeps release actions within one keyboard-accessible dialog. */
-#author-dashboard [data-open-release], #author-dashboard [data-release] button {
+#author-dashboard [data-open-release], #author-dashboard [data-release] button:not([data-apply]) {
   border: 0; background: transparent; color: var(--fura-text);
   &:enabled:hover { background: var(--studio-tint); color: var(--fura-accent); }
 }
@@ -8177,6 +8177,7 @@ main#author-dashboard .chirp-theme-author-dashboard__diagnostic a {
   & footer { border-top: var(--studio-rule); }
   & strong, & span, & details > div small { min-width: 0; flex: 1; }
   & strong { font-size: var(--studio-icon); }
+  & [data-apply] { border: 0; }
   & [data-apply]:enabled {
     background: var(--kit-button, var(--fura-accent));
     color: var(--kit-label, var(--strong, var(--fura-on-accent)));

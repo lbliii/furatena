@@ -293,7 +293,8 @@
     function action(label, icon, run) {
       window.FuraAuthor.tool(apply, icon, label);
       apply.hidden = false;
-      apply.onclick = run;
+      // A double-click on Review must never carry over to Publish.
+      apply.onclick = event => { if (event.detail < 2) run(); };
     }
 
     async function run(name, fields, then, writing = false) {
@@ -308,6 +309,7 @@
         then(data);
       } catch (error) {
         if (task !== controller) return;
+        if (name === "list") status.textContent = "";
         alert.textContent = error.message;
       } finally {
         if (task === controller) {
@@ -354,7 +356,7 @@
     function review({pages}) {
       const fields = {pages:JSON.stringify(Object.fromEntries(pages.map(p => [p.slug,p.revision])))};
       const blocked = pages.some(p => p.issues.some(i => i.blocking));
-      screen("Review release", blocked ? "Fix unavailable links" : "Publish to source?", choose);
+      screen("Review release", blocked ? "Fix release issues" : "Publish to source?", choose);
       for (const page of pages) {
         const row = el("section");
         const group = folder(page.title);
@@ -366,7 +368,10 @@
         path.append(el("small", page.url), edit);
         group.append(path);
         for (const surface of page.surfaces) {
-          const items = surface.fields.filter(f => f.before !== f.after);
+          const items = surface.fields.filter(f => (f.before || "") !== (f.after || ""));
+          // Start with what readers will see, before less common page settings.
+          const article = items.findIndex(f => f.name === "Page Markdown");
+          if (article > 0) items.unshift(...items.splice(article, 1));
           if (!items.length) {
             group.append(el("small", surface.name + " · " + surface.state));
             continue;

@@ -6,11 +6,11 @@ import json
 import secrets
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin
 
 from furatena.catalog._studio_impact import _page, studio_impact
 from furatena.catalog._studio_pages import _read
@@ -86,30 +86,41 @@ def _issues(app: DocsApp, node: DocNode, group: dict[str, DocNode]) -> list[dict
                 issues.append({"message": f"Last reviewed {days} days ago", "blocking": False})
         except ValueError:
             issues.append({"message": "Invalid review date", "blocking": False})
+    expires = node.meta.get("expires_at")
+    if expires:
+        try:
+            if datetime.fromisoformat(str(expires)).date() < date.today():
+                issues.append({"message": "Past its expiry date", "blocking": False})
+        except ValueError:
+            issues.append({"message": "Invalid expiry date", "blocking": True})
     catalog = app.catalog
     prefixes = tuple(catalog_url_prefixes(catalog))
     table = catalog.rewrite_table
     seen = set()
     for link in _page_links(node, table):
         raw = str(link["href"])
-        if raw.startswith(("#", "?", "//")):
-            continue
         href = normalize_internal_url(urljoin(node.url, raw), table)
-        if not href or not href.startswith(prefixes) or href in seen:
+        fragment = unquote(raw.partition("#")[2])
+        if not href or not href.startswith(prefixes) or (href, fragment) in seen:
             continue
-        seen.add(href)
+        seen.add((href, fragment))
         target = _resolve_catalog_target(catalog, href, source=node)
         if target is None and href.endswith(".md/"):
             target = _resolve_catalog_target(catalog, href[:-4] + "/", source=node)
         target = group.get(target.url, target) if target else group.get(href)
         if not target or not catalog.can_access_node(target, AccessSubject.anonymous()):
             issues.append({"message": f"Unavailable link · {raw}", "blocking": True})
+        elif fragment and not any(section.id == fragment for section in target.sections):
+            # A custom component may supply an id outside the heading index.
+            issues.append({"message": f"Check section · {raw}", "blocking": False})
     return issues
 
 
 def _copies(app: DocsApp) -> dict[str, dict[str, str]]:
     # Never choose between competing copies or consume another editor's draft.
-    data, _ = recovery(app, {"recovery": "list"})
+    data, status = recovery(app, {"recovery": "list"})
+    if status != 200:
+        raise OSError
     copies = {}
     for row in data.get("copies", []):
         slug = row["slug"]
@@ -166,6 +177,9 @@ def _plan(app: DocsApp, slug: str, copy: dict[str, str] | None) -> _Change:
     if state == "draft":
         updated, _ = _transition_metadata(meta, "publish")
         source = _compose_source(updated, body)
+    # The post-write snapshot must fit the same bound as the rollback reader.
+    if len(source.encode()) > 512 * 1024:
+        raise OverflowError
     after = _page(app, node, source)
     if not is_public_meta(after.meta) or not app.catalog.can_access_node(
         after, AccessSubject.anonymous()
@@ -185,12 +199,20 @@ def _list(app: DocsApp, db: sqlite3.Connection, owner: str) -> dict[str, Any]:
         if (state == "draft" or (state == "public" and node.slug in copies)) and _eligible(
             app, node
         ):
+            copy = copies.get(node.slug)
+            conflict = copy == {}
+            if copy:
+                try:
+                    _, snap = _snapshot(app, node.slug)
+                    conflict = snap.revision != copy["source_revision"]
+                except AuthorStoreError, OSError, OverflowError:
+                    continue
             pages.append(
                 {
                     "title": node.title,
                     "slug": node.slug,
                     "edit": state == "public",
-                    "conflict": copies.get(node.slug) == {},
+                    "conflict": conflict,
                 }
             )
     history = []
@@ -290,7 +312,7 @@ def _release(
     if action == "review":
         return {"ok": True, "pages": pages}, 200
     if any(i["blocking"] for p in pages for i in p["issues"]):
-        return {"error": "Fix unavailable links before publishing."}, 422
+        return {"error": "Resolve the blocking issues before publishing."}, 422
     receipt = secrets.token_hex(16)
     changes = [[p.node.slug, source_revision(p.source), p.snapshot.source] for p in plans]
     # Persist the recovery data before touching any file. A stale receipt cannot
@@ -333,7 +355,10 @@ def release(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]:
                 owner TEXT, id TEXT PRIMARY KEY, created INTEGER, slugs TEXT, changes TEXT)""")
             db.execute("DELETE FROM releases WHERE created <= ?", (time.time() - _TTL,))
             db.commit()
-            with _directory_lock(app.catalog.default_mount.content_root.resolve()):
+            # Keep read-only preview rendering out of the writer critical section.
+            writing = fields["release"] in {"publish", "rollback"}
+            root = app.catalog.default_mount.content_root.resolve()
+            with _directory_lock(root) if writing else nullcontext():
                 app.catalog.refresh_if_stale()
                 return _release(app, fields, db, store)
     except PermissionError:

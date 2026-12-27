@@ -147,7 +147,7 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
     if getattr(request, "param", None) == "release":
         for slug in ("first", "second"):
             (page.parent / f"{slug}.md").write_text(
-                f"---\ntitle: {slug.title()}\nvisibility: draft\ndraft: true\n---\n\n{slug} page\n"
+                f"---\ntitle: {slug.title()}\nvisibility: draft\ndraft: true\n---\n\n{slug} page\n\n[Other article](/docs/target/)\n"
             )
     if getattr(request, "param", None) == "siblings":
         # Put these leaves in one rail. Independent sections live in the switcher.
@@ -3610,6 +3610,18 @@ async def test_studio_group_release(browser: Browser, author_server: tuple[str, 
         await panel.get_by_role("checkbox", name="Second").check()
         await panel.get_by_role("button", name="Review release").click()
         await expect(panel.get_by_role("button", name="Preview site")).to_be_visible()
+        await panel.get_by_role("button", name="Preview site").click()
+        preview = page.get_by_role("dialog", name="Site preview")
+        frame = page.frame_locator('iframe[title="Proposed site"]')
+        await expect(frame.locator("body")).to_contain_text("first page")
+        await preview.get_by_label("Preview page").select_option("/docs/second/")
+        await expect(frame.locator("body")).to_contain_text("second page")
+        await frame.get_by_text("Other article", exact=True).click()
+        await expect(frame.locator("body")).to_contain_text("Preloaded target response.")
+        await preview.get_by_role("button", name="Back in preview").click()
+        await expect(frame.locator("body")).to_contain_text("second page")
+        await preview.get_by_role("button", name="Close preview").click()
+        await expect(panel.get_by_role("button", name="Preview site")).to_be_focused()
         await panel.locator("section > details > summary").first.click()
         for name in ("Website", "Search", "AI"):
             await expect(panel.locator("summary").filter(has_text=name).first).to_be_visible()
