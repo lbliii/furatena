@@ -20,7 +20,8 @@ VIEWS = (
 )
 THEME = Path("src/furatena/themes/furatena/assets/css/chirp-theme.css")
 READER = THEME.parent / "components/docs-reader.css"
-FILES = (SOURCE, *VIEWS, THEME, READER)
+AUTHOR = THEME.parent / "components/studio.css"
+FILES = (SOURCE, *VIEWS, THEME, AUTHOR, READER)
 
 
 class Toolbar(HTMLParser):
@@ -124,7 +125,7 @@ def _literal_size(tokens):
     return False
 
 
-def check_css(css: str, reader: str) -> list[str]:
+def check_css(css: str, reader: str, path: Path = AUTHOR) -> list[str]:
     rules = list(_declarations(tinycss2.parse_stylesheet(css)))
     tokens = {prop.name for _, prop in rules if prop.name.startswith("--")}
     tokens.update(prop.name for _, prop in _declarations(tinycss2.parse_stylesheet(reader)))
@@ -136,7 +137,7 @@ def check_css(css: str, reader: str) -> list[str]:
         ):
             continue
         value = tinycss2.serialize(prop.value).strip()
-        where = f"{THEME}:{prop.source_line}: {prop.name}"
+        where = f"{path}:{prop.source_line}: {prop.name}"
         refs = re.findall(r"var\(\s*(--[\w-]+)", value)
         for token in refs:
             if token not in tokens:
@@ -162,7 +163,11 @@ def check(root: Path) -> list[str]:
         for view in VIEWS:
             if header.group() not in (root / view).read_text():
                 errors.append(f"{view}: stale Studio header. Run sh app/site_templates/render.sh.")
-    errors.extend(check_css((root / THEME).read_text(), (root / READER).read_text()))
+    theme = (root / THEME).read_text()
+    author = (root / AUTHOR).read_text()
+    reader = (root / READER).read_text()
+    errors.extend(check_css(theme, author + reader, THEME))
+    errors.extend(check_css(author, theme + reader, AUTHOR))
     return errors
 
 

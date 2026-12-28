@@ -81,7 +81,7 @@ def _compact_css(source: str) -> str:
     return _CSS_TRIVIA.sub(compact, source).strip() + "\n"
 
 
-def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]:
+def bundle_css(entry: Path, *, cache_dir: Path, author: bool = False) -> tuple[Path, str]:
     """Resolve local imports, keeping packaged view styles separately cacheable."""
     entry = entry.resolve()
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -99,7 +99,12 @@ def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]:
         pos = 0
         for match in _IMPORT_RE.finditer(text):
             chunks.append(text[pos : match.start()])
+            pos = match.end()
             rel = match.group(1).strip()
+            # Only the packaged author shell needs Studio. Keep it in cascade order
+            # and fingerprint the actual bytes so preview and author can share a cache.
+            if packaged and path == entry and rel == "components/studio.css" and not author:
+                continue
             if packaged and path == entry and rel in _SURFACE_IMPORTS:
                 component = (path.parent / rel).read_text(encoding="utf-8")
                 surfaces.setdefault(_SURFACE_IMPORTS[rel], []).append(component)
@@ -107,7 +112,6 @@ def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]:
                 chunks.append(match.group(0))
             else:
                 _collect((path.parent / rel).resolve())
-            pos = match.end()
         chunks.append(text[pos:])
 
     _collect(entry)

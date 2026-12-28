@@ -965,6 +965,7 @@
         },
         {
           "annotations": {
+            "author": "bool",
             "cache_dir": "Path",
             "entry": "Path",
             "return": "tuple[Path, str]"
@@ -972,7 +973,7 @@
           "description": "Resolve local imports, keeping packaged view styles separately cacheable.",
           "kind": "function",
           "qualified_name": "furatena.catalog.assets.bundle_css",
-          "signature": "def bundle_css(entry: Path, *, cache_dir: Path) -> tuple[Path, str]",
+          "signature": "def bundle_css(entry: Path, *, cache_dir: Path, author: bool = False) -> tuple[Path, str]",
           "url": "/api/furatena/catalog/assets/#furatenacatalogassetsbundle_css"
         },
         {
@@ -33598,6 +33599,7 @@
         },
         {
           "annotations": {
+            "author": "bool",
             "docs": "DocsConfig",
             "frozen_dir": "Path | None",
             "platform_root": "Path | None",
@@ -33607,7 +33609,7 @@
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.theme.DocsTheme.from_docs_config",
-          "signature": "def from_docs_config(cls, docs: DocsConfig, *, frozen_dir: Path | None = None, platform_root: Path | None = None, state_root: Path | None = None) -> DocsTheme",
+          "signature": "def from_docs_config(cls, docs: DocsConfig, *, frozen_dir: Path | None = None, platform_root: Path | None = None, state_root: Path | None = None, author: bool = False) -> DocsTheme",
           "url": "/api/furatena/catalog/theme/#furatenacatalogthemedocsthemefrom_docs_config"
         }
       ],
