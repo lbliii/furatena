@@ -12,7 +12,17 @@ The [capability inventory](capabilities.csv) rates 56 product capabilities and r
 | 1 · Design | 2 | Contracts or enabling pieces exist and an end-to-end adopter journey remains to be demonstrated | Hosted reviewer identity, self-serve managed hosting |
 | 0 · Gap | 9 | No shipping end-to-end implementation found in the assessed source | Visual co-editing, cited reader assistant, SDK generation, team analytics |
 
-Filter `roadmap_use` in the CSV to find work behind each milestone. **1-publishing**, **2-answers** and **3-api** identify the primary milestone a capability supports. A milestone can use a narrow part of a larger capability, such as one deployment path in managed hosting or one existing SDK in the API pilot. **Preserve** identifies behavior to protect as those workflows change. **Cutover** covers one-time adoption work. **Demand-led** items warrant investment when an adopter requires them. The `next_proof` column describes what would strengthen a rating. It carries no delivery commitment.
+Filter `roadmap_use` for the [current build order](../ROADMAP.md#build-order). The priorities describe the adoption pilot. They do not change the historical maturity ratings.
+
+| Filter | Decision |
+| --- | --- |
+| `p0-check` | Can a team catch a regression before changing hosts? |
+| `p0-compare` | Do readers and agents succeed more often or at lower cost on the same releases? |
+| `p1-correction` | Can a team publish and verify a second correction independently? |
+| `p1-cutover` | Can the team preserve critical links and reverse the move? |
+| `p2-api` | Can a committed API adopter complete an authenticated request and use its current SDK? |
+| `preserve` | Keep existing behavior working through the pilot. |
+| `demand-led` | Invest when a team identifies a switching blocker. |
 
 ## Scope and provenance
 
