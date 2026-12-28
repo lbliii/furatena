@@ -103,11 +103,12 @@
           </section>
           {% end %}
           <div data-draft-actions>
-            <small title="{{ author_studio.source_path }}"><bdi>{{ author_studio.file_label }}</bdi></small>
-            <small>{{ author_studio.visibility | title }}</small>
+            <small id="studio-file-path" title="{{ author_studio.source_path }}"><bdi>{{ author_studio.file_label }}</bdi></small>
+            <small id="studio-file-visibility">{{ author_studio.visibility | title }}</small>
             <button type="button" data-discard-draft hidden aria-label="Discard private draft" title="Discard private draft">{{ docs_icon('trash') }}</button>
+            {% let file_action = "Create file" if author_studio.mode == "create" else "Update file" %}
             <button class="chirp-theme-author-studio__button chirp-theme-author-studio__button--primary" form="author-studio-form" type="submit"
-              {% if author_studio.mode == "create" %}aria-label="Create draft file" title="Create draft file">Create file{% else %}aria-label="Update file" title="Apply changes to file">Update file{% end %}</button>
+              aria-describedby="studio-file-path studio-file-visibility" title="{{ file_action }}">{{ file_action }}</button>
           </div>
           {% if author_studio.review.available %}
           <form

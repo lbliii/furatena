@@ -2649,8 +2649,11 @@ async def test_pages_finds_and_creates_a_draft(
                 "bar => bar.offsetHeight <= 48 && bar.scrollWidth <= bar.clientWidth"
             )
         await review.press("Enter")
-        create = page.get_by_role("button", name="Create draft file")
+        create = page.get_by_role("button", name="Create file", exact=True)
         await expect(create).to_be_visible()
+        await expect(create).to_have_text("Create file")
+        await expect(create).to_have_attribute("title", "Create file")
+        await expect(create).to_have_accessible_description("docs/getting-started.md Draft")
         destination = page.locator("[data-draft-actions] small").first
         await expect(destination).to_have_text("docs/getting-started.md")
         assert await destination.evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -3553,6 +3556,10 @@ async def test_studio_autosave_retries_and_discards_without_applying(
         assert posts and all(url.endswith("/studio/save?recovery=1") for url in posts)
         page.once("dialog", lambda dialog: dialog.accept())
         await page.locator(".fura-review summary").click()
+        update = page.get_by_role("button", name="Update file", exact=True)
+        await expect(update).to_have_text("Update file")
+        await expect(update).to_have_attribute("title", "Update file")
+        assert path.read_text() == original
         await page.get_by_title("Discard private draft").click()
         await expect(body).to_have_value(initial)
         await expect(status).to_have_text("")
