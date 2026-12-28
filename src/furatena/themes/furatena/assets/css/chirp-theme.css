@@ -8811,11 +8811,6 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
   }
 }
 @container studio (width <= 26rem) {
-  .fura-review > summary span {
-    max-inline-size: 4em;
-    white-space: normal;
-    text-wrap: balance;
-  }
   /* An open section has an extra control and already belongs to a file. */
   .fura-writing-bar:has([data-whole-page]:not([hidden])) .fura-review > summary {
     & svg { display: block; }

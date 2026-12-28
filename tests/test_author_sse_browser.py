@@ -354,6 +354,30 @@ async def _studio_command(page: Page, name: str) -> None:
     await expect(page.locator(f"{menu} .fura-popover")).to_be_hidden()
 
 
+async def _expect_review_toolbar(page: Page) -> None:
+    """Private drafts autosave. Review opens choices without applying a file change."""
+    toolbar = page.locator(".fura-writing-bar")
+    review = toolbar.locator(".fura-review > summary")
+    await expect(review).to_have_accessible_name("Review")
+    await expect(review).to_have_attribute("title", "Review")
+    await expect(review).to_have_text("Review")
+    await expect(toolbar.get_by_role("button", name=re.compile(r"\bsave\b", re.I))).to_have_count(0)
+    # A two-line label can fit inside a 40px touch target. Measure the text itself.
+    label = review.locator("span")
+    await expect(label).to_be_visible()
+    assert await label.evaluate(
+        """label => {
+            const text = document.createRange();
+            text.selectNodeContents(label);
+            const box = label.closest("summary").getBoundingClientRect();
+            const line = text.getBoundingClientRect();
+            return text.getClientRects().length === 1 && line.left >= box.left &&
+                line.right <= box.right && label.scrollWidth <= label.clientWidth &&
+                (innerWidth > 480 || (box.height >= 40 && box.width >= 40));
+        }"""
+    ), "Review must fit on one line inside its target"
+
+
 async def _expect_private_backup(page: Page) -> None:
     await page.locator(".fura-page-options summary").click()
     await expect(page.get_by_text("Private draft saved · kept for 7 days")).to_be_visible()
@@ -2501,6 +2525,7 @@ async def test_studio_preview_links_keep_the_editor_open(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
@@ -2525,6 +2550,7 @@ async def test_new_draft_preview_link_on_touch(
         preview = page.get_by_label("Rendered preview")
         link = preview.get_by_role("link", name="Read next")
         await expect(link).to_have_css("text-decoration-line", "underline")
+        await _expect_review_toolbar(page)
         await expect(page.get_by_role("heading", name="Guide", exact=True)).to_have_count(1)
         await expect(page.get_by_text("Start from an outline")).to_be_hidden()
         # Only the writing toolbar sits between the site header and the reading column.
@@ -2554,7 +2580,9 @@ async def test_new_draft_preview_link_on_touch(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
 @pytest.mark.browser_full
 async def test_pages_finds_and_creates_a_draft(
     browser: Browser,
@@ -2604,11 +2632,11 @@ async def test_pages_finds_and_creates_a_draft(
         await expect(page.locator("#author-studio-workspace h1:visible")).to_have_count(1)
         await _expect_private_backup(page)
         review = page.locator(".fura-review > summary")
-        await expect(review).to_have_attribute("aria-label", "Review & save")
+        assert not draft.exists()
         toolbar = page.locator(".fura-writing-bar")
         for width in (1280, 430, 320, 360, 390):
             await page.set_viewport_size({"width": width, "height": 844})
-            await expect(review.get_by_text("Review & save", exact=True)).to_be_visible()
+            await _expect_review_toolbar(page)
             await expect(toolbar.locator("[data-studio-view=preview]")).to_be_visible(
                 visible=width not in (320, 360)
             )
@@ -3479,6 +3507,7 @@ async def test_studio_fits_its_pane(browser: Browser, author_server: tuple[str, 
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 async def test_studio_autosave_retries_and_discards_without_applying(
@@ -3520,6 +3549,7 @@ async def test_studio_autosave_retries_and_discards_without_applying(
         await expect(
             page.locator('.fura-writing-bar > button[form="author-studio-form"]')
         ).to_have_count(0)
+        await _expect_review_toolbar(page)
         assert posts and all(url.endswith("/studio/save?recovery=1") for url in posts)
         page.once("dialog", lambda dialog: dialog.accept())
         await page.locator(".fura-review summary").click()
