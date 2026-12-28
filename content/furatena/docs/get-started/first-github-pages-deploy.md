@@ -17,6 +17,11 @@ GitHub Actions** and push to the default branch. When the deploy job finishes,
 open its URL and search for `checkpoint` if you followed the
 [first guide](/docs/get-started/one-edit/).
 
+New starters include a [guide check](/docs/operations/check-and-lint/#test-a-guide-you-already-have)
+in `questions.json`. Replace the sample destination when you replace the
+starter guide. If copying the workflow to an existing site, add the file
+next to `docs.yaml` before enabling the check.
+
 To check the project URL locally before pushing, run these commands from
 the project root. Replace `OWNER` and `REPOSITORY` with your GitHub names.
 
@@ -133,6 +138,8 @@ jobs:
             fi
           fi
           uv run fura --app-root app build
+      - name: Check guide destinations before publishing
+        run: uv run fura --app-root app evals --questions app/questions.json --public-dir app/public
       - uses: actions/upload-pages-artifact@v5
         with:
           path: app/public

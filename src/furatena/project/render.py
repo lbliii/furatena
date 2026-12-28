@@ -68,6 +68,10 @@ def base_values(spec: ProjectSpec, layout: Layout) -> dict[str, str]:
         "SERVE": spec.command(Step.SERVE, layout),
         "CHECK": spec.command(Step.CHECK, layout),
         "BUILD": spec.command(Step.BUILD, layout),
+        "SITE_EVALS": spec.run(
+            f"evals --questions {layout.output('questions.json')} --public-dir {layout.output('public')}",
+            layout,
+        ),
         "APP_ROOT": layout.app_root.as_posix(),
         "PUBLIC_DIR": layout.output("public"),
     }

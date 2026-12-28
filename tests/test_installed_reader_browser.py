@@ -106,6 +106,7 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
         "---\ntitle: Reader\n---\n" + _BODY + "\nMore details.\n" * 90
     )
     run(*cli, "--app-root", "manual", "build", "--full")
+    run(*cli, "evals", "--questions", "manual/questions.json", "--public-dir", "manual/public")
     custom = work / "custom"
     run(*cli, "init", "custom", "--name", "Independent manual")
     for kind in ("skin", "override"):

@@ -52,6 +52,17 @@ def test_starter_runs_from_init_through_static_export(
     assert checked is not None and checked.ok
     assert (app_root / "frozen/channels.json").is_file()
     assert (app_root / "public/channels.json").is_file()
+    gate = run_command(
+        [
+            "evals",
+            "--questions",
+            str(app_root / "questions.json"),
+            "--public-dir",
+            str(app_root / "public"),
+        ]
+    )
+    assert gate and gate.ok, gate
+    assert gate.data["coverage"]["example"]["skipped"] == 1
     catalog = (app_root / "frozen/catalog.json").read_text(encoding="utf-8")
     assert expected_marker in catalog
 
@@ -72,7 +83,12 @@ def test_starter_dependencies_ci_and_audience_stay_release_aligned(
     workflow = (app_root / ".github/workflows/docs.yml").read_text(encoding="utf-8")
     assert "astral-sh/setup-uv@v8.2.0" in workflow
     assert "uv sync --python 3.14t" in workflow
-    assert "uv run fura build" in workflow
+    assert (
+        workflow.index("uv run fura build")
+        < workflow.index("uv run fura evals --questions questions.json --public-dir public")
+        < workflow.index("actions/upload-pages-artifact")
+    )
+    assert "--run-reviewed" not in workflow
     assert "actions/deploy-pages@v5" in workflow
     assert "fura check --content-only --warnings-as-errors" in workflow
     readme = (app_root / "README.md").read_text(encoding="utf-8")
