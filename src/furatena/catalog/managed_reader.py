@@ -75,7 +75,7 @@ class ManagedReader(App):
 
         with self.lock:
             if self.loop is None:
-                raise ContentDeploymentError("Reader is shutting down.")
+                raise ContentDeploymentError("The reader is shutting down. Retry when it is ready.")
             self.readers.add(reader)
         reader.task = asyncio.create_task(serve())
         try:
@@ -106,7 +106,7 @@ class ManagedReader(App):
         """Start before mutating selectors. Retire only after the last response."""
         loop = self.loop
         if loop is None:
-            raise ContentDeploymentError("Reader is shutting down.")
+            raise ContentDeploymentError("The reader is shutting down. Retry when it is ready.")
         try:
             app = self.build(selection)
             app.freeze()
@@ -114,7 +114,9 @@ class ManagedReader(App):
             startup = asyncio.run_coroutine_threadsafe(self._start_reader(candidate), loop)
             startup.result()
         except (Exception, SystemExit) as exc:
-            raise ContentDeploymentError("Could not start the selected reader.") from exc
+            raise ContentDeploymentError(
+                "Could not start the selected reader. The previous revision remains active."
+            ) from exc
         try:
             yield
         except BaseException:
