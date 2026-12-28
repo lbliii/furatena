@@ -1,5 +1,7 @@
 # Submit Studio changes for review
 
+New team? Start with the [first reviewed release](STUDIO_ONBOARDING.md) for setup, read-only checks and the staging handoff.
+
 A trusted Studio writer can send **one saved Markdown page** to a draft GitHub pull request. The reviewer gets the commit and a protected preview. Connect a [full-site preview host](#host-full-site-reviewer-previews) to review public changes in context. A release operator can verify the merged file before selecting a deployment. Submitting, merging and deploying are separate actions.
 
 ## Publish from Studio

@@ -203,3 +203,117 @@ def test_full_site_and_revocation(tmp_path, monkeypatch):
             assert len(builds) == 1
 
     asyncio.run(exercise())
+
+
+def test_initial_setup_is_read_only_and_fails_closed(tmp_path, monkeypatch, capsys):
+    from email.message import Message
+    from types import SimpleNamespace
+
+    from furatena.catalog import studio_preflight as check
+
+    repo = Repository(tmp_path / "repo")
+    repo.env.update(
+        FURA_STUDIO_PREVIEW_ORIGIN=ORIGIN,
+        FURA_STUDIO_PREVIEW_SECRET=KEY,
+        FURA_STUDIO_REVIEW_LIVE_ORIGIN="https://docs.example.com",
+        FURA_STUDIO_DELIVERY_TOKEN="independent-delivery-test-credential",
+        FURA_STUDIO_REVIEWER_IDS="2",
+    )
+    service = repo.service()
+    monkeypatch.chdir(repo.path)
+    monkeypatch.setattr(check, "author_review_from_environment", lambda: service)
+    policy = {
+        "required_pull_request_reviews": {
+            "dismiss_stale_reviews": True,
+            "required_approving_review_count": 1,
+        },
+        "enforce_admins": {"enabled": True},
+    }
+    repo.repo.update(archived=False, delete_branch_on_merge=True)
+    original = repo.request
+
+    def github(method, path):
+        assert method == "GET"
+        if path == "/branches/main/protection":
+            return policy
+        return original(method, path)
+
+    monkeypatch.setattr(repo, "request", github)
+    state = {
+        "configured": True,
+        "conditional_rollback": True,
+        "refresh_on_start": False,
+        "active_generation": "a",
+        "receipt": {"resolved_ref": repo.base},
+        "lifecycle_state": "active",
+        "rollback_hold": False,
+    }
+    content = {
+        "status": "active",
+        "generation": "a",
+        "selected_generation": "a",
+        "activation_pending_restart": False,
+        "resolved_ref": repo.base,
+    }
+    responses = {
+        "/_fura/content/status": state,
+        "/meta.json": {"build": {"content": content}},
+        "/readyz": {
+            "ok": True,
+            "checks": [
+                {"id": "content:generation_identity", "ok": True, "lifecycle_state": "active"}
+            ],
+        },
+    }
+    anonymous = 401
+
+    class Connection:
+        def __init__(self, host, timeout):
+            self.host = host
+
+        def request(self, method, path, *, headers=None):
+            assert method == "GET" and "Authorization" not in (headers or {})
+            self.path = path
+
+        def getresponse(self):
+            headers = Message()
+            headers["Content-Type"] = "application/json"
+            headers["Cache-Control"] = "private, no-store"
+            headers["X-Robots-Tag"] = "noindex"
+            if self.host == "preview.example.com":
+                return SimpleNamespace(
+                    status=200 if self.path == "/readyz" else anonymous, getheader=headers.get
+                )
+            assert self.host == "docs.example.com"
+            return SimpleNamespace(
+                status=200,
+                headers=headers,
+                read=lambda n: json.dumps(responses[self.path]).encode(),
+            )
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(check.http.client, "HTTPSConnection", Connection)
+    monkeypatch.setattr(check.sys, "argv", ["preflight"])
+    assert check._main() == 2
+    check.sys.argv.append("--check")
+    assert check._main() == 0
+    anonymous = 200
+    assert "anonymous" in check._problem()
+    state["rollback_hold"] = True
+    assert "reader" in check._problem()
+    policy["enforce_admins"]["enabled"] = False
+    assert "branch protection" in check._problem()
+    repo.repo["private"] = False
+    assert "private repository" in check._problem()
+    monkeypatch.setattr(check, "_checkout", lambda: "0" * 40)
+    assert "checkout" in check._problem()
+
+    def error():
+        raise ValueError(SECRET)
+
+    monkeypatch.setattr(check, "author_review_from_environment", error)
+    assert check._main() == 1
+    captured = capsys.readouterr()
+    assert SECRET not in captured.out + captured.err

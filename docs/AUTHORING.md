@@ -10,6 +10,8 @@ Template and rendered-content trust boundaries are inventoried in
 
 ## Write in Studio
 
+For team publishing, [set up a first reviewed release](STUDIO_ONBOARDING.md) with an independent reviewer and a recovery owner.
+
 In the Docs layout, choose **Edit page** in the author bar or **Pages** to search the default source by title, path and visibility. The list shows recent private drafts above saved Markdown pages. Use **Site health** for import and validation issues across sources. A public reader or static export has no author controls.
 
 Choose **New page** and type a title. Check **Page path** below the title and change the suggested address if needed. Press Enter to start writing below the title. If that address is taken, correct the path without retyping the title. Use **Start from an outline** to choose a content profile. Choose **Review → Create file** to write the draft file. An existing page opens with its saved visibility.

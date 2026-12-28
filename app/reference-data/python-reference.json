@@ -33279,6 +33279,13 @@
       "url": "/api/furatena/catalog/structure_index/"
     },
     {
+      "description": "Read-only first-run checks from the trusted Studio checkout.",
+      "name": "furatena.catalog.studio_preflight",
+      "source_path": "src/furatena/catalog/studio_preflight.py",
+      "symbols": [],
+      "url": "/api/furatena/catalog/studio_preflight/"
+    },
+    {
       "description": "Read-only, on-demand Studio preview host. Deploy separately from Studio and the live site.",
       "name": "furatena.catalog.studio_preview",
       "source_path": "src/furatena/catalog/studio_preview.py",

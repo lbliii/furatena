@@ -582,19 +582,22 @@ class GitHubReviewTransport:
             submission, pull["number"], head, observed=False, prior_head=prior_head
         )
 
+    def _protected_at(self, commit: str) -> bool:
+        branch = self.target.base_ref
+        policy = self.api.request("GET", "/branches/" + quote(branch, safe="") + "/protection")
+        rules = policy["required_pull_request_reviews"]
+        return (
+            rules["dismiss_stale_reviews"] is True
+            and rules["required_approving_review_count"] >= 1
+            and policy["enforce_admins"]["enabled"] is True
+            and not any(rules.get("bypass_pull_request_allowances", {}).values())
+            and self._ref(branch) == commit
+        )
+
     def can_deliver(self, head: str, merge: str, base: str) -> bool:
         """Require protected GitHub review and exactly the tree that was approved."""
         try:
-            branch = self.target.base_ref
-            policy = self.api.request("GET", "/branches/" + quote(branch, safe="") + "/protection")
-            rules = policy["required_pull_request_reviews"]
-            if not (
-                rules["dismiss_stale_reviews"] is True
-                and rules["required_approving_review_count"] >= 1
-                and policy["enforce_admins"]["enabled"] is True
-                and not any(rules.get("bypass_pull_request_allowances", {}).values())
-                and self._ref(branch) == merge
-            ):
+            if not self._protected_at(merge):
                 return False
             approved = self.api.request("GET", "/git/commits/" + _sha(head))
             merged = self.api.request("GET", "/git/commits/" + _sha(merge))
