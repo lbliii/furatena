@@ -271,6 +271,7 @@ ci-fast: format-check design-lint hygiene plume-check import-contracts
 		tests/test_access_isolation.py \
 		tests/test_reader_export.py \
 		tests/test_reader_auth.py \
+		tests/test_managed_reader.py \
 		tests/test_reader_retention.py \
 		tests/test_support_policy.py \
 		tests/test_agent_verify_plugin.py \
