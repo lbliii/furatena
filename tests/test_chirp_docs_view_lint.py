@@ -605,9 +605,9 @@ class TestAuthorStaleRoute:
         assert 'id="fura-author-chrome"' in response.text
         assert response.text.count("Copy source path") >= 2
 
-        css = (REPO / "src/furatena/themes/furatena/assets/css/chirp-theme.css").read_text(
-            encoding="utf-8"
-        )
+        css_root = REPO / "src/furatena/themes/furatena/assets/css"
+        css = (css_root / "chirp-theme.css").read_text(encoding="utf-8")
+        css += (css_root / "components/studio.css").read_text(encoding="utf-8")
         assert "width: min(22rem, calc(100vw - 1rem));" in css
         assert ".fura-author-truth__planes" in css
         assert "grid-template-columns: repeat(4, minmax(0, 1fr));" in css

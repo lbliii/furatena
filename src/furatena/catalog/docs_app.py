@@ -413,6 +413,7 @@ class DocsApp:
             frozen_dir=frozen if self.serve.mode != ServeMode.AUTHOR else None,
             platform_root=self.roots.platform,
             state_root=self.roots.state / "theme",
+            author=self._is_author_mode(),
         )
         if self.serve.mode != ServeMode.AUTHOR:
             self.theme.presentation.validate_artwork(config.brand)

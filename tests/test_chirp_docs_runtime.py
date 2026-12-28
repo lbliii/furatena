@@ -273,6 +273,8 @@ class TestServeDebugAndCache:
             if css_path is None:
                 return None
             asset = await docs_client_author.get(css_path)
+            assert ".chirp-theme-author-dashboard__workspace" in asset.text
+            assert ".chirp-theme-author-studio__workspace" in asset.text
             for name, value in asset.headers:
                 if name == "cache-control":
                     return value

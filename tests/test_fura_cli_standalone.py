@@ -2179,9 +2179,10 @@ def test_author_dashboard_lists_mount_status_and_lint_drilldown(tmp_path: Path) 
 
     assert dashboard.status == 200
     assert 'id="author-dashboard"' in dashboard.text
-    assert (
-        'class="chirp-theme-button chirp-theme-button--secondary" href="/docs/_author/dashboard?json=1"'
-    ) in dashboard.text
+    links = re.findall(r"<a\s[^>]*>", dashboard.text)
+    (health_link,) = [link for link in links if 'aria-label="Site health JSON"' in link]
+    assert 'href="/docs/_author/dashboard?json=1"' in health_link
+    assert 'class="fura-tool"' in health_link
     assert (
         "fura-btn" not in dashboard.text.split('id="author-dashboard"', 1)[1].split("</main>", 1)[0]
     )
@@ -2191,7 +2192,7 @@ def test_author_dashboard_lists_mount_status_and_lint_drilldown(tmp_path: Path) 
     assert "broken internal link" in dashboard.text
     assert "/docs/_author/studio?slug=docs/broken" in dashboard.text
     assert author_payload["page"].status == 200
-    assert "Dashboard" in author_payload["page"].text
+    assert 'href="/docs/_author/dashboard"' in author_payload["page"].text
     assert data_payload["ok"] is True
     summary = data_payload["data"]["summary"]
     assert summary["mount_count"] == 1
@@ -4104,7 +4105,11 @@ def test_init_app_freezes_and_exports_static_site(tmp_path: Path, capsys, monkey
     public = app_root / "public"
     (shared,) = (public / "docs-assets").glob("theme.*.css")
     assert shared.stat().st_size < 530_000
-    assert ".search-workspace__command-row" not in shared.read_text()
+    shared_css = shared.read_text()
+    assert ".search-workspace__command-row" not in shared_css
+    assert ".chirp-theme-author-dashboard__workspace" not in shared_css
+    assert ".chirp-theme-author-studio__workspace" not in shared_css
+    assert ".chirp-theme-button--primary" in shared_css
     assert "/docs-assets/surfaces/" not in (public / "index.html").read_text()
     for route, sheet in [("docs/get-started", "reader"), ("search", "search")]:
         html = (public / route / "index.html").read_text()

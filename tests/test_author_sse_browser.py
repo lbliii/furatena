@@ -2149,6 +2149,9 @@ async def test_narrow_settings_preserve_the_editing_position(
         await expect(summary).to_be_hidden()
         await page.get_by_role("link", name="Site health", exact=True).click()
         await expect(summary).to_be_visible()
+        health = page.get_by_role("link", name="Site health JSON", exact=True)
+        await expect(health).to_be_visible()
+        await expect(health).to_have_attribute("href", "/docs/_author/dashboard?json=1")
         assert await summary.evaluate(
             "el => el.offsetHeight <= 100 && el.scrollWidth <= el.clientWidth"
         )

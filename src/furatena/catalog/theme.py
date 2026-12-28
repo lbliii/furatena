@@ -42,6 +42,7 @@ class DocsTheme:
         frozen_dir: Path | None = None,
         platform_root: Path | None = None,
         state_root: Path | None = None,
+        author: bool = False,
     ) -> DocsTheme:
         theme_cfg = docs.theme
         theme_dir = docs.theme_dir
@@ -93,7 +94,7 @@ class DocsTheme:
         elif packaged is not None:
             css_dir, fonts_dir, branding_dir = packaged
             entry = css_dir / "style.css"
-            bundle_path, digest = bundle_css(entry, cache_dir=cache_dir)
+            bundle_path, digest = bundle_css(entry, cache_dir=cache_dir, author=author)
             static_mounts.append(
                 ThemeAssets(
                     url_prefix="/docs-assets", directory=cache_dir, export_file=bundle_path.name
