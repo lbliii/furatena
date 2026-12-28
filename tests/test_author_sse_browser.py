@@ -2580,11 +2580,16 @@ async def test_pages_finds_and_creates_a_draft(
         review = page.locator(".fura-review > summary")
         await expect(review).to_have_attribute("aria-label", "Review & save")
         toolbar = page.locator(".fura-writing-bar")
-        for width in (1280, 430, 320, 390):
+        for width in (1280, 430, 320, 360, 390):
             await page.set_viewport_size({"width": width, "height": 844})
             await expect(review.get_by_text("Review & save", exact=True)).to_be_visible()
             await expect(toolbar.locator("[data-studio-view=preview]")).to_be_visible(
-                visible=width != 320
+                visible=width not in (320, 360)
+            )
+            status = toolbar.locator(".fura-save-state")
+            await expect(status).to_have_text("Private draft saved")
+            assert await status.evaluate(
+                "el => parseFloat(getComputedStyle(el).fontSize) >= 12 && el.offsetHeight <= 40"
             )
             assert await toolbar.evaluate(
                 "bar => bar.offsetHeight <= 48 && bar.scrollWidth <= bar.clientWidth"
@@ -3472,8 +3477,16 @@ async def test_studio_autosave_retries_and_discards_without_applying(
         await expect(page.locator("[data-recovery-state]")).to_have_text("Draft not saved")
         guard = """() => !window.dispatchEvent(new Event("beforeunload", {cancelable:true}))"""
         assert await page.evaluate(guard)
-        await page.get_by_role("button", name="Retry autosave").click()
+        retry = page.get_by_role("button", name="Retry autosave")
+        await expect(retry).to_have_text("Retry autosave")
+        assert await retry.evaluate("""button => {
+            const review = document.querySelector(".fura-review > summary");
+            return button.getBoundingClientRect().top > review.getBoundingClientRect().bottom;
+        }""")
+        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        await retry.tap()
         await expect(status).to_have_text("Private draft saved")
+        await expect(retry).to_be_hidden()
         assert not await page.evaluate(guard)
         await page.reload()
         await expect(body).to_have_value("Private work")
@@ -3526,7 +3539,9 @@ async def test_studio_autosave_keeps_later_edits_and_parallel_drafts(
         await source.fill("Second")
         await source.press("Meta+s")
         status = page.locator(".fura-save-state")
+        await page.set_viewport_size({"width": 320, "height": 760})
         await expect(status).to_have_text("Saving…")
+        assert await status.evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 12")
         release.set()
         await expect(status).to_have_text("Private draft saved")
         other = await context.new_page()

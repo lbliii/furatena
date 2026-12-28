@@ -26,8 +26,8 @@ existing page in Author Studio with
 `/docs/_author/studio?new=1&slug=docs/proposed-page&title=Proposed%20page`.
 
 Studio autosaves private drafts on the author server for seven days after the
-last edit. Before leaving, wait for **Private draft saved** or the toolbar
-checkmark on narrow screens. To resume, search **Pages** by title or path
+last edit. Before leaving, wait for **Private draft saved** in the toolbar.
+To resume, search **Pages** by title or path
 and choose **Resume** under **Private drafts**.
 
 For a new page, choose **Review & save → Create file**. For an existing page,
