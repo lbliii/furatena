@@ -65,6 +65,8 @@
     "tests/test_signin.py",
     "src/furatena/catalog/edition_*.py",
     "src/furatena/catalog/preview_*.py",
+    "src/furatena/catalog/studio_preview.py",
+    "src/furatena/catalog/studio_preflight.py",
     "src/furatena/catalog/public*.py",
     "src/furatena/catalog/visibility_audit.py",
     "tests/*support.py",
