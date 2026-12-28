@@ -25,6 +25,7 @@ CORE_COVERAGE_TESTS = \
 	tests/test_chirp_docs_link_and_inventory_contracts.py \
 	tests/test_remote_shards.py
 BROWSER_TESTS = \
+	tests/test_site_evals.py \
 	tests/test_reader_visuals_browser.py \
 	tests/test_cli_reference_browser.py \
 	tests/test_python_reference_browser.py \
@@ -351,6 +352,7 @@ ci-fast: format-check design-lint hygiene plume-check import-contracts
 		tests/test_retrieval_conformance.py \
 		tests/test_retrieval_feedback.py \
 		tests/test_retrieval_metrics.py \
+		tests/test_site_trials.py \
 		tests/test_search_hot_paths.py \
 		tests/test_safe_html_boundaries.py \
 		tests/test_homepage_layouts.py \
@@ -365,6 +367,7 @@ ci-fast: format-check design-lint hygiene plume-check import-contracts
 		tests/stewards
 
 ci-contract:
+	$(PYTEST) -m "not browser" tests/test_site_evals.py
 	$(PYTHON) scripts/generate_furatena_openapi.py --check
 	$(PYTHON) scripts/generate_furatena_references.py --check
 	$(PYTEST) tests/test_furatena_openapi.py tests/test_furatena_references.py
