@@ -482,17 +482,58 @@ adds latency, availability, identity, and evidence checks.
 
 - Content-only change: POST a v1 refresh request containing the current active
   commit, exact requested commit, and idempotency key. HTTP 202 identifies the
-  durable status operation; promotion remains distinct from restart and
-  readiness. The image digest remains unchanged.
+  durable status operation. Wait for readiness and verify the running content
+  revision in `/meta.json`. The image digest remains unchanged.
   Poll `GET /_fura/content/operations/{operation_id}` with the same bearer for
   the versioned operation state and sanitized verification result.
 - Content rollback: call the rollback endpoint; it selects last-known-good and
   revalidates that recorded generation's manifest, artifact hashes, and
-  image/build compatibility, then restarts without fetching or rebuilding.
+  image/build compatibility. Supply a nonempty `reason` and the live and
+  recovery generation names in `expected_generations` for a conditional
+  rollback. Recovery uses the existing files without fetching or rebuilding.
 - Application change: build one candidate image, scan/attest/smoke the digest,
   promote that digest, canary it, then update production.
 - Image rollback: select the prior stable digest from its durable release
   record. Do not rebuild the old commit.
+
+### Publish while serving requests
+
+Use the managed startup script with one replica, `FURA_SERVER_WORKERS=1` and
+`FURA_CONTENT_RESTART_AFTER_PROMOTION=1` (the default). The script supplies
+the initial generation and frozen paths. Give the service enough memory for
+both readers during a change. Supply the exact runtime image digest and
+`FURA_BUILD_GIT_SHA` for readiness verification.
+
+For HTTP refresh and rollback, the server loads the verified candidate and
+starts its application before switching traffic. If startup fails, the prior
+reader remains selected. Requests already in progress finish on their original
+revision. The process keeps its listening socket and reports
+`restart_scheduled=false` after a successful handoff. Confirm that
+`/readyz` succeeds and that the running and selected generations in
+`/meta.json` agree. Use `FURA_CONTENT_REFRESH_ON_START=0` for Studio so
+process startup cannot publish an unreviewed change.
+
+Setting `FURA_CONTENT_RESTART_AFTER_PROMOTION=0` retains manual activation.
+Offline CLI changes, application upgrades and deployments outside the managed
+single-worker launch path still require separate restart planning.
+
+### Railway rehearsal on December 28, 2026
+
+A disposable project in an existing account served the public Acme starter
+from a candidate wheel. With the released 0.9.1 reader, publication and
+recovery had interrupted service for roughly 45–50 seconds each. With
+in-process activation, the same deployment served the original Quickstart,
+its update and the restored page without restarting. Continuous requests
+to readiness, HTML, Markdown, search and the full agent export returned
+HTTP 200 throughout, both with connection reuse and with fresh connections.
+Search and MCP cited the matching revision after each change. A repeated
+rollback with stale generation names returned 409.
+
+This small-site rehearsal leaves production load and clean-account setup
+untested. The [reader regression](../tests/test_managed_reader.py) also
+covers a slow request across publication and a failed reader startup.
+
+### Image updates
 
 Railway Docker-image templates do not receive repository-based update
 notifications. Discover stable, deprecated, and revoked image records through

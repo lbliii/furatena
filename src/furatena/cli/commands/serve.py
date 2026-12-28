@@ -23,7 +23,11 @@ from furatena.cli.commands._shared import (
 from furatena.cli.contracts import CommandResult, Diagnostic, ExitCode, command_name
 
 if TYPE_CHECKING:
+    from chirp.app import App
+
+    from furatena.catalog.content_deployment import GenerationSelection
     from furatena.catalog.dev_banner import ServeStartupResult
+    from furatena.catalog.docs_app import DocsApp
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -62,6 +66,7 @@ def _run_serve(args: argparse.Namespace) -> None:
     frozen_dir = (
         Path(configured_frozen).expanduser().resolve() if configured_frozen else app_root / "frozen"
     )
+    selection = None
     if os.environ.get("FURA_CONTENT_REPOSITORY", "").strip():
         from furatena.catalog.application_roots import ApplicationRoots
         from furatena.catalog.content_deployment import (
@@ -79,7 +84,8 @@ def _run_serve(args: argparse.Namespace) -> None:
                 "The managed content repository is not configured for generation selection."
             )
         try:
-            ContentDeploymentStore(deployment).active_selection().require_runtime(
+            selection = ContentDeploymentStore(deployment).active_selection()
+            selection.require_runtime(
                 site_root=app_root,
                 frozen_root=frozen_dir,
             )
@@ -114,20 +120,7 @@ def _run_serve(args: argparse.Namespace) -> None:
         else:
             os.environ["CHIRP_SKIP_CONTRACT_CHECKS"] = contract_setting
 
-    playground_config = os.environ.get("FURA_PLAYGROUND_CONFIG")
-    if playground_config and serve.mode == ServeMode.PREVIEW and docs.preview_environment is None:
-        from dataclasses import replace
-
-        from furatena.catalog.export import api_operations_json
-        from furatena.catalog.playground import Playground
-        from furatena.catalog.playground_policy import ROUTE
-
-        if docs.app.config.workers != 1:
-            raise SystemExit("Set FURA_SERVER_WORKERS=1 to keep sandbox sessions in one process.")
-        service = Playground.load(Path(playground_config), api_operations_json(docs.catalog))
-        service.register(docs.app)
-        docs.render_context = replace(docs.render_context, playground_url=ROUTE)
-
+    _register_playground(docs)
     port = args.port or int(os.environ.get("FURA_PORT", "8001"))
     url = f"http://{host}:{port}/"
     startup = _compose_serve_preflight(
@@ -142,7 +135,59 @@ def _run_serve(args: argparse.Namespace) -> None:
         _write_human_preflight(startup, structured=docs.app.config.log_format == "json")
     if not startup.ok:
         raise SystemExit(int(ExitCode.VALIDATION_ERROR))
+    if (
+        selection is not None
+        and serve.mode == ServeMode.PREVIEW
+        and docs.app.config.workers == 1
+        and os.environ.get("FURA_ACTIVE_CONTENT_GENERATION") == selection.generation
+        and os.environ.get("FURA_CONTENT_RESTART_AFTER_PROMOTION", "1").strip().lower()
+        in {"1", "true", "yes", "on"}
+    ):
+        from furatena.catalog.managed_reader import ManagedReader
+
+        def build(next_selection: GenerationSelection) -> App:
+            site = next_selection.site_root
+            repo = _repo_for_app(site)
+            candidate = DocsApp.from_paths(
+                site / "docs.yaml",
+                repo_root=repo,
+                autodoc_config=_autodoc_config(args, repo),
+                autodoc=False if args.no_autodoc else None,
+                serve=resolve_serve_config(
+                    ServeMode.PREVIEW, frozen_dir=next_selection.frozen_root
+                ),
+                workers=args.workers,
+            )
+            _register_playground(candidate)
+            return candidate.app
+
+        reader = ManagedReader(selection.generation, docs.app, build)
+        del docs
+        reader.run(host=host, port=port)
+        return
     docs.run_serve(port=port, host=host)
+
+
+def _register_playground(docs: DocsApp) -> None:
+    from furatena.catalog.runtime import ServeMode
+
+    playground_config = os.environ.get("FURA_PLAYGROUND_CONFIG")
+    if (
+        playground_config
+        and docs.serve.mode == ServeMode.PREVIEW
+        and docs.preview_environment is None
+    ):
+        from dataclasses import replace
+
+        from furatena.catalog.export import api_operations_json
+        from furatena.catalog.playground import Playground
+        from furatena.catalog.playground_policy import ROUTE
+
+        if docs.app.config.workers != 1:
+            raise SystemExit("Set FURA_SERVER_WORKERS=1 to keep sandbox sessions in one process.")
+        service = Playground.load(Path(playground_config), api_operations_json(docs.catalog))
+        service.register(docs.app)
+        docs.render_context = replace(docs.render_context, playground_url=ROUTE)
 
 
 def _compose_serve_preflight(

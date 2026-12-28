@@ -727,6 +727,24 @@ class ContentRefreshService:
     ) -> ContentRefreshReceipt:
         resolved = str(result.get("resolved_ref") or "") or None
         generation = str(result.get("generation") or "") or None
+        if result.get("activated_in_process"):
+            receipt = self._transition(
+                receipt,
+                ContentRefreshState.PROMOTED,
+                resolved_commit=resolved,
+                generation=generation,
+            )
+            return self._transition(
+                receipt,
+                ContentRefreshState.READY,
+                readiness={
+                    "ready": True,
+                    "active_generation": generation,
+                    "resolved_commit": resolved,
+                    "image_digest": result["image_digest"],
+                    "build_commit": result["build_commit"],
+                },
+            )
         if result.get("operation") == "no_change":
             readiness = {
                 "ready": True,

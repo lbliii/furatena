@@ -63,6 +63,7 @@ from furatena.catalog.content_deployment import (
     ContentDeploymentConflict,
     ContentDeploymentError,
     ContentDeploymentStore,
+    live_reader,
 )
 from furatena.catalog.content_ir_diff import (
     DEFAULT_CONTENT_IR_DIFF_LIMIT,
@@ -179,7 +180,11 @@ def _mapping_bool(params: Mapping[str, Any], name: str) -> bool:
 
 def _content_store() -> ContentDeploymentStore | None:
     config = ContentDeploymentConfig.from_environment()
-    return ContentDeploymentStore(config) if config is not None else None
+    if config is None:
+        return None
+    store = ContentDeploymentStore(config)
+    store.handoff = live_reader.get()
+    return store
 
 
 def _schedule_content_restart() -> bool:
@@ -485,12 +490,14 @@ def register_public_routes(docs: Any, app: App) -> None:
         service = ContentRefreshService(store, restart_scheduler=_schedule_content_restart)
         try:
             if not body.strip():
-                receipt = service.submit_compatibility(actor=actor)
+                receipt = await asyncio.to_thread(service.submit_compatibility, actor=actor)
             else:
                 raw = json.loads(body)
                 if not isinstance(raw, dict):
                     raise ValueError("The content refresh request body must be a JSON object.")
-                receipt = service.submit(ContentRefreshRequest.from_dict(raw), actor=actor)
+                receipt = await asyncio.to_thread(
+                    service.submit, ContentRefreshRequest.from_dict(raw), actor=actor
+                )
         except (json.JSONDecodeError, ValueError) as exc:
             return _content_json(
                 {"error": {"code": "invalid_refresh_request", "message": str(exc)}},
@@ -541,8 +548,11 @@ def register_public_routes(docs: Any, app: App) -> None:
                         raise ValueError("Specify both the live and recovery generation names.")
                     expected = (pair[0], pair[1])
                 reason = str(raw.get("reason") or "").strip()
-            receipt = ContentRefreshService(store).rollback(
-                actor=actor.actor, reason=reason, expected_generations=expected
+            receipt = await asyncio.to_thread(
+                ContentRefreshService(store).rollback,
+                actor=actor.actor,
+                reason=reason,
+                expected_generations=expected,
             )
         except (json.JSONDecodeError, ValueError) as exc:
             return _content_json(
@@ -556,7 +566,7 @@ def register_public_routes(docs: Any, app: App) -> None:
             )
         except ContentDeploymentError as exc:
             return _content_json({"status": "failed", "error": str(exc)}, status=409)
-        restart_scheduled = _schedule_content_restart()
+        restart_scheduled = False if live_reader.get() else _schedule_content_restart()
         return _content_json({**receipt, "restart_scheduled": restart_scheduled})
 
     @app.route("/preview-manifest.json", referenced=True)

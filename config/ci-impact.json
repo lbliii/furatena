@@ -49,6 +49,7 @@
     "src/furatena/catalog/standards.py",
     "src/furatena/catalog/access.py",
     "src/furatena/catalog/capability_policy.py",
+    "src/furatena/catalog/managed_reader.py",
     "src/furatena/catalog/reader_teams.py",
     "src/furatena/reader_retention.py",
     "src/furatena/cli/commands/reader_audit.py",

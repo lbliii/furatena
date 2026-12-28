@@ -13,6 +13,7 @@ from furatena.catalog.content_deployment import (
     ContentDeploymentConfig,
     ContentDeploymentError,
     ContentDeploymentStore,
+    current_generation,
 )
 from furatena.catalog.deployment_manifest import read_deployment_manifest
 from furatena.catalog.runtime import ServeMode
@@ -170,7 +171,7 @@ def _managed_content_readiness() -> dict[str, Any] | None:
         verification = status.get("generation_verification")
         if not isinstance(receipt, dict):
             return _check("content:generation_identity", False, "", remediation)
-        running_generation = os.environ.get("FURA_ACTIVE_CONTENT_GENERATION", "").strip()
+        running_generation = current_generation()
         image_digest = os.environ.get("FURA_IMAGE_DIGEST", "").strip()
         build_commit = (
             os.environ.get("FURA_BUILD_GIT_SHA") or os.environ.get("RAILWAY_GIT_COMMIT_SHA") or ""
