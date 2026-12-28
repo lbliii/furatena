@@ -1,19 +1,67 @@
 # Furatena roadmap
 
-**Prove that a developer and an agent can find the same correct instructions for the product they use.** Start with independently released products sharing one dependency. A support team needs one searchable collection, each product team needs control of its own schedule, and a reader needs a trustworthy citation. The [enterprise strategy](ENTERPRISE_STRATEGY.md) defines the buyer, release model, readiness evidence and commercial boundaries.
+**Catch a documentation error on the team’s current site before asking it to move.** Start with teams maintaining public Python guides for two supported releases. A release lead needs to know which instructions still work, a writer needs to fix a miss, and a developer needs the right command for the installed version.
 
-## Enterprise delivery order
+## Build order
 
-| Stage | Deliverable | Exit evidence |
+| Priority | Outcome | Decision to advance |
 | --- | --- | --- |
-| Now · Local diagnostics | [Release preview and MCP evidence check](ENTERPRISE_STRATEGY.md#run-the-pilots). Use the synthetic policy inventory and separately exercise the actual local catalog. | Reproduce a failed nightly, an old pinned guide and incomplete collection. Keep the release history discoverable and reject weak matches for an unavailable billing console. |
-| Now · Public federation pilot | [Named scopes](RETRIEVAL_ARCHITECTURE.md#search-across-product-boundaries) let the live reader and MCP search the same product, family, group or collection. [Run the Bengal example](AGENT_WORKFLOWS.md#search-the-bengal-libraries). | The test portal exercises duplicate membership, independent pins, incomplete coverage and rollback. [Follow-up fetches](RETRIEVAL_ARCHITECTURE.md#fetch-the-publication-cited-by-search) with a remote fingerprint return the cited publication or abstain. The [Patitas pilot](PUBLIC_FEDERATION_PILOT.md) verified independent deployment. Rollout still needs production signature verification and signed cross-request receipts. |
-| Then · Release automation | [Bengal candidates](AGENT_WORKFLOWS.md#verify-a-bengal-release) refresh selected sources and check citations before review. Next, preview policy changes against live references, run scheduled checks and support reviewed channel promotion. Keep retention decisions separate. | A failed build holds the previous channel. Replay one month of builds, inspect the dependency impact and prove old copies leave default discovery across search, exports and agents while immutable links still work. |
-| Then · Hosted read-only MCP | Extend the optional public page citation check to one immutable context across products and follow-ups. Add task reports and privacy-controlled feedback. | Replay the local retrieval regressions through the hosted transport. Meet the [held-out pilot criteria](ENTERPRISE_STRATEGY.md#what-counts-as-agent-ready) and test real model answers against executable product examples. |
-| Parallel prerequisite · Identity | Follow the [open, private and mixed access design](CONTRIBUTOR_ACCESS.md). Connect verified organizations to teams, scopes, provisioning and reviewed publication. Exercise recovery and audit export. | Onboard, transfer and offboard a team. Prove revocation across links, cached responses, exports, search and MCP before any restricted federation. |
-| Expansion · Enterprise service | Add managed branding, usage budgets, customer-owned configuration and supported integrations. | An administrator can operate the service, restore a product and export its history without maintainer intervention. |
+| P0 · Check existing docs | A maintainer catches and fixes a real regression with the installed package. | The team can repeat the check on its own repository and host. |
+| P0 · Compare outcomes | Readers and agents try the same tasks on the current site and a Furatena preview. | Meet the evidence and safety criteria below and achieve the team’s agreed improvement. |
+| P1 · Publish a correction | A writer turns a missed question into a permanent check. | The team reviews, publishes, restores and ships a second correction independently. |
+| P1 · Move one section | Preserve links, appearance, editions and access during a reversible cutover. | The operator rehearses switching back and the team accepts the measured cost. |
+| P2 · Expand | Address a recurring blocker for a team ready to adopt. | Fund the specific hosting, federation or API workflow that team needs. |
 
-These stages are proposals. The pilots leave production defaults unchanged. Track improvements against the [feature inventory](feature-inventory/README.md) and the [competitive research](COMPETITIVE_RESEARCH.md).
+These are investment priorities. Keep current reliability, accessibility and visibility protections throughout. Record adoption evidence in the [real-repository pilot](https://github.com/lbliii/furatena/issues/123). Its packaging and beta criteria still apply separately.
+
+## P0 · Check a guide before migration
+
+[Documentation contracts](../content/furatena/docs/operations/documentation-contracts.md) can already check reviewed Python examples outside a Furatena project. The [browser walkthrough](../content/furatena/use-cases/release-checks/_index.md) checks a static search destination. The [packaged evaluations](AGENT_WORKFLOWS.md#versioned-known-answer-corpus) can be inapplicable on a new site. A successful general check alone tells the maintainer nothing about their own questions.
+
+| Work in order | Deliverable |
+| --- | --- |
+| [Define site questions](https://github.com/lbliii/furatena/issues/987) | Let a team record an edition, acceptable sections or expected refusal, and optional reviewed examples. Name skipped checks and fail a required check with no cases. |
+| [Check an existing preview](https://github.com/lbliii/furatena/issues/988) | Check the first search result and heading. When only a direct link is available, show that search remains untested. |
+| [Report agent evidence and example outcomes](https://github.com/lbliii/furatena/issues/989) | Combine the results while keeping browser destination, cited passage and command outcome distinct. Never run unreviewed examples automatically. |
+| [Ship the starter and workflow](https://github.com/lbliii/furatena/issues/990) | Show a broken heading and an incorrect output under a valid heading. Explain how to repair each and block publication on required failures. |
+
+Start the browser and agent work in parallel once the question format is ready. Time an outside maintainer from opening an existing repository to a useful finding. **Target 15 minutes** without cloning Furatena or changing hosts. Record any help needed and verify that the correction clears the failure.
+
+## P0 · Compare outcomes on two releases
+
+Start [reserving questions and agreeing on outcomes](https://github.com/lbliii/furatena/issues/991) alongside the question format. Three independent teams contribute 30 held-out support questions in total. Include paraphrases, incompatible commands, obsolete guides, unsupported features and controlled restricted sources. Keep tuning examples separate. Agree on the minimum improvement in task completion or staff time before running the trial.
+
+[Compare both systems](https://github.com/lbliii/furatena/issues/992) on the same revisions and access scopes. Record the first browser link, ranked evidence, edition, citation and appropriate refusals. Score the actual agent answer separately. Have a reader try the instructions and assess useful alternate destinations. Measure resolution time and the effort to maintain each workflow.
+
+**Decision.** Require [at least 27 of 30](ENTERPRISE_STRATEGY.md#what-counts-as-agent-ready) correct top-three evidence selections or justified refusals, with zero unauthorized disclosures, silent version switches or broken permanent links. Missing checks never count as refusals. Keep the existing [adoption gates](../content/furatena/docs/concepts/adoption-readiness-scorecard.md), including at least 80% recall at three and zero private leaks. Publish only approved aggregates. Advance with teams that also meet their agreed improvement. If the incumbent performs as well for less work, keep the standalone checker and pause expansion.
+
+## Adoption workflows
+
+### P1 · Publish a reviewed correction
+
+The [question inbox](AUTHORING.md#answer-a-reader-question) supports assignment and local replay by edition. [Public reader tools](AGENT_WORKFLOWS.md#hosted-reader-answers) and browser search share a passage selector. Carry a consented, redacted question and its edition through review, save it as a recurring check and show the deployed result alongside the local one. Let the writer decide whether the instructions solve the problem.
+
+[Studio Releases](STUDIO_REVIEW.md#publish-from-studio) can promote one to twenty Markdown pages on a configured managed reader after checking independent GitHub approval, branch policy and the exact merged tree. The [offline rehearsal](../tests/test_studio_delivery.py) covers repeat publication, citations, recovery and a corrected release. The [live rehearsal](STUDIO_REVIEW.md#live-rehearsal-on-december-27-2026) exercised protected full-site previews, stale approval dismissal, publication, cited answers, rollback and a corrected release with separate GitHub accounts under automation on temporary HTTPS domains. Remaining evidence includes clean-account setup and a customer team completing the workflow on its own domain. [Authoring](AUTHORING.md) · [Publication workflow](PUBLICATION_WORKFLOW_SERVICE.md) · [Governed previews](GOVERNED_PR_PREVIEWS.md)
+
+**Advance when** a writer and a separate reviewer complete the flow in their browsers on a team-controlled domain. Retrying submission creates one PR. A stale approval cannot publish a newer edit, an unauthorized reader cannot see the preview, and a failed submission leaves the source recoverable. For the pilot release, connect merge to publication on the team's domain, verify the approved revision and visibility in web and agent output, and restore the prior revision. Have the team ship a second correction without maintainer help. A clean-account deployment and working rollback are prerequisites for calling this a hosted replacement. [Projection inspection](PUBLIC_PROJECTION_INSPECTION.md) · [Preview evidence still needed](RAILWAY_PR_PREVIEW_EVIDENCE.md)
+
+### P1 · Move one section and rehearse the return
+
+Inventory the current site during the trial. Preview a high-traffic section with a difficult component and two editions alongside the existing site. Compare navigation, branding, mobile layout, search, fragments and visibility. Measure reviewer time and estimate when recurring savings repay the move. Keep the original host available through the next release. Rehearse returning traffic within the team's recovery window. Restoring a Studio generation only changes the managed reader.
+
+Check important URLs and redirects, navigation, samples and access before moving traffic. The historical MDX pilot measured eligibility for deterministic conversion. Measure actual labor with the team’s chosen tools and invest in importer work when the same blocker recurs across sites. [Migration evidence](MIGRATION_PILOTS.md) · [Real-repository pilots](https://github.com/lbliii/furatena/issues/123)
+
+## P2 · Expand when a team needs it
+
+If setup consumes the team's savings, simplify one deployment profile before adding more hosting options. If multiple products depend on different revisions of one guide, use the [enterprise delivery order](#enterprise-delivery-order). If teams return only for the checks, test demand for that standalone workflow.
+
+### Complete the API reader’s first successful call
+
+Start with one versioned OpenAPI operation, an authenticated sandbox request and an executable example from the team's existing SDK. Furatena already preserved 1,194 operations through reference generation and export in a public pilot. The remaining work is to get a reader from the reference page to a successful request and keep the sample in sync on the next release. For an API-first adopter that needs this workflow, demonstrate it before cutover. [OpenAPI pilot](PLATFORM_PILOTS.md) · [Try-it contract](../src/furatena/catalog/autodoc/__init__.py)
+
+**The pilot succeeds when** a new developer selects an edition, makes an authorized request, understands a failed request and runs the equivalent SDK example. Change the operation in the next release and verify the reference, sample and agent inventory agree in both editions. Static export must retain a useful example with no credentials. A team whose release process requires native SDK generation or an unsupported protocol needs a verified integration before cutover.
+
+Full visual co-editing, native SDK generators, additional API protocols, hosted reviewer sign-in, automatic docs PRs and a broad connector catalog need a named adopter dependency or repeated evidence of lost use. A requirement can rule a buyer out today even if it ranks lower for the first cohort. The inventory records each capability's rating, evidence and next proof. [Filterable inventory](feature-inventory/capabilities.csv)
 
 ## What a team needs to switch
 
@@ -22,33 +70,18 @@ These stages are proposals. The pilots leave production defaults unchanged. Trac
 | Mintlify team with writers and engineers | A browser editor with shared review, a managed site on its own domain, and visibility into searches and assistant conversations. Teams that rely on simultaneous editing also need a credible co-editing path. | A writer can ship a reviewed correction without an engineer. The team can see which reader question failed, fix the right edition, and verify that the correction reached the site and agent output. [Mintlify editor](https://www.mintlify.com/docs/editor) · [Mintlify analytics](https://www.mintlify.com/docs/analytics) |
 | Fern team publishing a versioned API | An authenticated API Explorer, working examples aligned with generated SDKs, and cited answers scoped to the reader. Some teams also depend on a particular spec format or on Fern operating their SDK releases. | A developer can make a successful call and run a matching SDK example for the chosen release. The team can keep its current SDK pipeline while moving the docs. A shared catalog can then expose the same version, visibility and change history across outputs. [Fern API Explorer](https://buildwithfern.com/learn/docs/api-references/api-explorer) · [Fern SDKs](https://buildwithfern.com/learn/sdks/overview/introduction) · [Ask Fern](https://buildwithfern.com/learn/docs/ai-features/ask-fern/overview) |
 
-## Adoption workflows
+## Enterprise delivery order
 
-These proposed workflows complement the enterprise stages. Their order reflects how often the customer needs the workflow, the consequence of failure, and how much of it Furatena can deliver with the catalog it already has.
+| Stage | Deliverable | Exit evidence |
+| --- | --- | --- |
+| Existing · Local diagnostics | [Release preview and MCP evidence check](ENTERPRISE_STRATEGY.md#run-the-pilots). Use the synthetic policy inventory and separately exercise the actual local catalog. | Reproduce a failed nightly, an old pinned guide and incomplete collection. Keep the release history discoverable and reject weak matches for an unavailable billing console. |
+| Existing · Public federation pilot | [Named scopes](RETRIEVAL_ARCHITECTURE.md#search-across-product-boundaries) let the live reader and MCP search the same product, family, group or collection. [Run the Bengal example](AGENT_WORKFLOWS.md#search-the-bengal-libraries). | The test portal exercises duplicate membership, independent pins, incomplete coverage and rollback. [Follow-up fetches](RETRIEVAL_ARCHITECTURE.md#fetch-the-publication-cited-by-search) with a remote fingerprint return the cited publication or abstain. The [Patitas pilot](PUBLIC_FEDERATION_PILOT.md) verified independent deployment. Rollout still needs production signature verification and signed cross-request receipts. |
+| Then · Release automation | [Bengal candidates](AGENT_WORKFLOWS.md#verify-a-bengal-release) refresh selected sources and check citations before review. Next, preview policy changes against live references, run scheduled checks and support reviewed channel promotion. Keep retention decisions separate. | A failed build holds the previous channel. Replay one month of builds, inspect the dependency impact and prove old copies leave default discovery across search, exports and agents while immutable links still work. |
+| Then · Hosted read-only MCP | Extend the optional public page citation check to one immutable context across products and follow-ups. Add task reports and privacy-controlled feedback. | Replay the local retrieval regressions through the hosted transport. Meet the [held-out pilot criteria](ENTERPRISE_STRATEGY.md#what-counts-as-agent-ready) and test real model answers against executable product examples. |
+| Parallel prerequisite · Identity | Follow the [open, private and mixed access design](CONTRIBUTOR_ACCESS.md). Connect verified organizations to teams, scopes, provisioning and reviewed publication. Exercise recovery and audit export. | Onboard, transfer and offboard a team. Prove revocation across links, cached responses, exports, search and MCP before any restricted federation. |
+| Expansion · Enterprise service | Add managed branding, usage budgets, customer-owned configuration and supported integrations. | An administrator can operate the service, restore a product and export its history without maintainer intervention. |
 
-### 1. Publish a reviewed change
-
-[Studio Releases](STUDIO_REVIEW.md#publish-from-studio) can promote one to twenty Markdown pages on a configured managed reader after checking independent GitHub approval, branch policy and the exact merged tree. The [offline rehearsal](../tests/test_studio_delivery.py) covers repeat publication, citations, recovery and a corrected release. The [live rehearsal](STUDIO_REVIEW.md#live-rehearsal-on-december-27-2026) exercised protected full-site previews, stale approval dismissal, publication, cited answers, rollback and a corrected release with separate GitHub accounts under automation on temporary HTTPS domains. Remaining evidence includes clean-account setup and a customer team completing the workflow on its own domain. [Authoring](AUTHORING.md) · [Publication workflow](PUBLICATION_WORKFLOW_SERVICE.md) · [Governed previews](GOVERNED_PR_PREVIEWS.md)
-
-**The increment passes when** a writer and a different reviewer complete the flow in their browsers. Retrying submission creates one PR. A stale approval cannot publish a newer edit, an unauthorized reader cannot see the preview, and a failed submission leaves the source recoverable. For the pilot release, connect merge to publication on the team's domain, verify the approved revision and visibility in web and agent output, and restore the prior revision. Have the team ship a second correction without maintainer help. A clean-account deployment and working rollback are prerequisites for calling this a hosted replacement. [Projection inspection](PUBLIC_PROJECTION_INSPECTION.md) · [Preview evidence still needed](RAILWAY_PR_PREVIEW_EVIDENCE.md)
-
-### 2. Answer a reader’s question and close the gap
-
-[Public reader tools](AGENT_WORKFLOWS.md#hosted-reader-answers) and browser search share a passage selector. The [question inbox](AUTHORING.md#answer-a-reader-question) ranks explicit submissions by edition and lets editors claim and replay them. Next, take a shared question through a real team release and verify the improved answer in both clients. [Retrieval benchmarks](PERFORMANCE.md) · [Feedback events](../src/furatena/catalog/retrieval_feedback.py)
-
-**Use the same corpus** to compare Furatena and the incumbent on held-out reader tasks. Record correct answer, correct edition, valid citation, time to resolution and appropriate abstention. Include restricted sources and an obsolete release with a plausible wrong answer. Keep the existing retrieval gates of at least 80% recall at three and zero private leaks. Verify that publishing a correction resolves a previously unanswered question. [Adoption gates](../content/furatena/docs/concepts/adoption-readiness-scorecard.md)
-
-### 3. Complete the API reader’s first successful call
-
-Start with one versioned OpenAPI operation, an authenticated sandbox request and an executable example from the team's existing SDK. Furatena already preserved 1,194 operations through reference generation and export in a public pilot. The remaining work is to get a reader from the reference page to a successful request and keep the sample in sync on the next release. **For an API-first Fern pilot, move this milestone directly after milestone 1.** [OpenAPI pilot](PLATFORM_PILOTS.md) · [Try-it contract](../src/furatena/catalog/autodoc/__init__.py)
-
-**The pilot succeeds when** a new developer selects an edition, makes an authorized request, understands a failed request and runs the equivalent SDK example. Change the operation in the next release and verify the reference, sample and agent inventory agree in both editions. Static export must retain a useful example with no credentials. A team whose release process requires native SDK generation or an unsupported protocol needs a verified integration before cutover.
-
-## Migration and later investments
-
-Treat migration as a one-time cutover cost for each adopter. AI assistance can accelerate component conversion and content cleanup. The historical MDX pilot measured eligibility for a deterministic converter, so its manual-review count does not estimate AI-assisted labor. During a pilot, use the customer's preferred tools, measure actual reviewer time, and check important URLs and redirects, navigation, code samples, versions and access boundaries before moving traffic. Invest in importer tooling when the same blocker recurs across independent sites. [Migration evidence](MIGRATION_PILOTS.md) · [Real-repository pilots](https://github.com/lbliii/furatena/issues/123)
-
-Full visual co-editing, native SDK generators, additional API protocols, hosted reviewer sign-in, automatic docs PRs and a broad connector catalog need a named adopter dependency or repeated evidence of lost use. A requirement can rule a buyer out today even if it ranks lower for the first cohort. The inventory records each capability's rating, evidence and next proof. [Filterable inventory](feature-inventory/capabilities.csv)
+These stages are proposals. The pilots leave production defaults unchanged. Track improvements against the [feature inventory](feature-inventory/README.md) and the [competitive research](COMPETITIVE_RESEARCH.md).
 
 ## Engineering work supporting these milestones
 
