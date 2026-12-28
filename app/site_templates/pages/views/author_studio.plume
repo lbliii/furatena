@@ -132,11 +132,13 @@ input = true
           </div>
         </details>
       </div>
-      <div class="fura-document-state" role="status">
-        <span data-recovery-state></span>
-        <span class="fura-save-state"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>{% if author_studio.saved %}{{ 'Draft file saved' if author_studio.visibility == 'draft' else 'File updated' }}{% end %}</span>
+      <div class="fura-document-state">
+        <div role="status">
+          <span data-recovery-state></span>
+          <span class="fura-save-state"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>{% if author_studio.saved %}{{ 'Draft file saved' if author_studio.visibility == 'draft' else 'File updated' }}{% end %}</span>
+        </div>
+        <button type="button" data-draft-retry hidden>{{ docs_icon('restore') }}Retry autosave</button>
       </div>
-      <button type="button" data-draft-retry hidden title="Retry autosave" aria-label="Retry autosave">{{ docs_icon('restore') }}</button>
       <button type="button" data-open-recovery hidden aria-haspopup="dialog" aria-label="Recover drafts" title="Recover drafts">
         {{ docs_icon('restore') }}
       </button>
