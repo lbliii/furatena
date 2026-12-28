@@ -143,6 +143,7 @@ from furatena.catalog.registry import CatalogRegistry, nav_section_key
 from furatena.catalog.render_context import RenderContextService
 from furatena.catalog.retrieval_feedback import RetrievalFeedbackCollector
 from furatena.catalog.runtime import ServeConfig, ServeMode
+from furatena.catalog.safe_html import trusted_renderer_fragment
 from furatena.catalog.search_experience import (
     build_search_workspace_context,
     highlight_search_terms,
@@ -1913,7 +1914,8 @@ class DocsApp:
             slug = node.slug
             page_title = node.title
             source_info = self._author_source_info(node)
-            preview_html = self._boost_doc_links(self.body_html(node))
+            # Studio opens destinations separately. Reader boosts would replace the editor.
+            preview_html = trusted_renderer_fragment(self.body_html(node))
             visibility = visibility_state(getattr(node, "meta", {}) or {})
             source_path = source_info["path"]
             mode = "edit"
