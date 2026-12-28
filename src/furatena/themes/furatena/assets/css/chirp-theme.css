@@ -8811,6 +8811,9 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
   }
 }
 @container studio (width <= 26rem) {
+  /* The menu target already provides inset. Let wider system fonts fit the
+     autosave message on two lines beside the Visual editor controls. */
+  .fura-writing-bar .fura-document-state { padding-inline-end: 0; }
   /* An open section has an extra control and already belongs to a file. */
   .fura-writing-bar:has([data-whole-page]:not([hidden])) .fura-review > summary {
     & svg { display: block; }

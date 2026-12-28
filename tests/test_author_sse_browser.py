@@ -378,7 +378,9 @@ async def _expect_review_toolbar(page: Page) -> None:
             const issues = [];
             if (bar.scrollWidth > bar.clientWidth || document.documentElement.scrollWidth > innerWidth)
                 issues.push("horizontal overflow");
-            if (bar.offsetHeight > 48) issues.push("writing controls wrapped onto another row");
+            const status = bar.querySelector(".fura-save-state");
+            if (status.offsetHeight > 40) issues.push("autosave status exceeds two lines");
+            if (bar.offsetHeight > 48) issues.push("toolbar exceeds one control row");
             for (const tool of bar.querySelectorAll("summary, button, a")) {
                 if (!tool.getClientRects().length || tool.closest(".fura-popover")) continue;
                 const name = tool.getAttribute("aria-label") || tool.innerText;
@@ -2630,6 +2632,10 @@ async def test_studio_design_preflight(browser: Browser, author_server: tuple[st
             await page.reload()
             await expect(body).to_have_value(edit)
             await expect(status).to_have_text("Private draft saved")
+            # Visual adds the Insert control, leaving less room for the save status.
+            if action == "Create file":
+                await _studio_command(page, "Visual")
+                await expect(page.get_by_label("Visual editor")).to_contain_text("A private edit.")
             await page.evaluate("document.fonts.ready")
             for width in (1280, 320, 390):
                 await page.set_viewport_size({"width": width, "height": 844})
