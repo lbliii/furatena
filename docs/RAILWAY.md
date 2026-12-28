@@ -517,6 +517,24 @@ Setting `FURA_CONTENT_RESTART_AFTER_PROMOTION=0` retains manual activation.
 Offline CLI changes, application upgrades and deployments outside the managed
 single-worker launch path still require separate restart planning.
 
+### Railway rehearsal on December 28, 2026
+
+A disposable project in an existing account served the public Acme starter
+from a candidate wheel. With the released 0.9.1 reader, publication and
+recovery had interrupted service for roughly 45–50 seconds each. With
+in-process activation, the same deployment served the original Quickstart,
+its update and the restored page without restarting. Continuous requests
+to readiness, HTML, Markdown, search and the full agent export returned
+HTTP 200 throughout, both with connection reuse and with fresh connections.
+Search and MCP cited the matching revision after each change. A repeated
+rollback with stale generation names returned 409.
+
+This small-site rehearsal leaves production load and clean-account setup
+untested. The [reader regression](../tests/test_managed_reader.py) also
+covers a slow request across publication and a failed reader startup.
+
+### Image updates
+
 Railway Docker-image templates do not receive repository-based update
 notifications. Discover stable, deprecated, and revoked image records through
 the public `https://github.com/lbliii/furatena/releases.atom` feed, download the
