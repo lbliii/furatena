@@ -458,7 +458,8 @@
 
   function setView(view) {
     mode = view;
-    const active = view === "split" && narrow() ? "write" : view;
+    const single = narrow();
+    const active = view === "split" && single ? "write" : view;
     const previous = studio.dataset.view;
     if (active === "preview" && previous !== "preview") writingPosition = writerPosition();
     studio.dataset.view = active;
@@ -471,7 +472,12 @@
     studio.querySelectorAll("[data-studio-view]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.studioView === active));
     });
-    studio.querySelector('[data-studio-view="split"]').hidden = narrow();
+    studio.querySelector('[data-studio-view="split"]').hidden = single;
+    // Keep a single checkbox and its keyboard order when the pane changes size.
+    const toggle = studio.querySelector("[data-live-preview]").parentElement;
+    const host = studio.querySelector(active === "preview" && single
+      ? ".fura-page-options .fura-writing-footer" : ".chirp-theme-author-studio__preview .fura-panel-bar");
+    if (toggle.parentElement !== host) host.append(toggle);
     if (active !== "write") schedulePreview();
   }
 
@@ -555,10 +561,12 @@
     if (!live || (!section && !composing && !window.FuraAuthor.studioHasDraft(sourceField))) {
       if (savedBody) body.replaceChildren(savedBody);
       savedBody = null;
+      label.dataset.previewState = live ? "current" : "saved";
       label.textContent = composing ? "Title only" : "Saved preview";
       return;
     }
     if (studio.dataset.view === "write") return;
+    label.dataset.previewState = "updating";
     label.textContent = "Updating…";
     timer = setTimeout(async () => {
       const controller = new AbortController();
@@ -581,11 +589,13 @@
           savedBody.append(...body.childNodes);
         }
         body.replaceChildren(fragment);
+        label.dataset.previewState = "current";
         if (position) viewport.scrollTop = follow ?
           position.ratio * (viewport.scrollHeight - viewport.clientHeight) : previousTop;
         label.textContent = section ? "Section preview" : "Draft preview";
       } catch (error) {
         if (!controller.signal.aborted) {
+          label.dataset.previewState = "error";
           label.textContent = error.message === "413" ? "Preview limit exceeded · 512 KiB" : "Preview out of date · edit to retry";
         }
       }

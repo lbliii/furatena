@@ -21,6 +21,15 @@ Load the persona skill matching the surface you changed (or all affected persona
 
 Feature map index: [`features/README.md`](features/README.md).
 
+## Check the intended interaction
+
+For each UI change apply [the design review](../../../docs/DESIGN.md#review-each-ui-change)
+before editing and again during verification. Give the independent reviewer the actual task,
+the governing rule, a working reference and evidence from the affected live surface.
+Ask them to identify what the control does and which effects require confirmation.
+A conflict with a documented requirement blocks handoff even when the baseline has it too.
+Static reader screenshots alone cannot verify an author interaction.
+
 ## Merge bar and standing QA rule
 
 - **BLOCKER (holds merge):** broken or missing page (HTTP 4xx/5xx except intentional 404), dead internal link, broken or unusable navigation/sidebar/drawer, uncaught JS or console error, content loss or truncated/mangled labels, visibility leak, or a clear functional/visual regression against `origin/main`.

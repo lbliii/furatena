@@ -25,7 +25,7 @@ Preconditions:
 
 - **Run diagnostics.** Run `PYTHON_GIL=0 .venv/bin/fura --app-root app check --content-only --warnings-as-errors`. Expect exit code `0`.
 - **Start live preview.** Run `PYTHON_GIL=0 .venv/bin/fura --app-root app serve --host 127.0.0.1 --port 8785 > .verify-artifacts/writer/serve.log 2>&1 & echo $!`. Wait until `curl -sf http://127.0.0.1:8785/readyz` returns HTTP 200.
-- **Verify author-only UI.** Fetch `/docs/_author/dashboard`, `/docs/_author/studio`, and `/docs/_author/page.json?path=/docs/get-started/quickstart/`. Expect HTTP 200 on each and non-empty HTML/JSON.
+- **Verify author-only UI.** Fetch `/docs/_author/dashboard`, `/docs/_author/studio?slug=docs/get-started/quickstart`, and `/docs/_author/page.json?slug=docs/get-started/quickstart`. Expect HTTP 200 on each and non-empty HTML/JSON.
 - **Measure warm fetch & edit-to-render latency.** Time `curl -sf -o /dev/null -w '%{time_total}' http://127.0.0.1:8785/docs/get-started/quickstart/` (expect < 0.1s), or run `PYTHON_GIL=0 .venv/bin/python scripts/benchmark_author_preview.py`.
 - **Verify directives page.** Load `http://127.0.0.1:8785/docs/authoring/directives/` in Playwright Chromium; expect HTTP 200, 0 console/page errors, and visible callout/card elements.
 - **Proof & cleanup.** Save status codes, timing, and screenshot to `.verify-artifacts/writer/<run-id>/`, then `kill "$SERVER_PID"`.

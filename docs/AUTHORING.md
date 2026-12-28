@@ -14,7 +14,7 @@ For team publishing, [set up a first reviewed release](STUDIO_ONBOARDING.md) wit
 
 In the Docs layout, choose **Edit page** in the author bar or **Pages** to search the default source by title, path and visibility. The list shows recent private drafts above saved Markdown pages. Use **Site health** for import and validation issues across sources. A public reader or static export has no author controls.
 
-Choose **New page** and type a title. Check **Page path** below the title and change the suggested address if needed. Press Enter to start writing below the title. If that address is taken, correct the path without retyping the title. Use **Start from an outline** to choose a content profile. Choose **Review & save → Create file** to write the draft file. Once the file exists, the control reads **Review**. An existing page opens with its saved visibility.
+Choose **New page** and type a title. Check **Page path** below the title and change the suggested address if needed. Press Enter to start writing below the title. If that address is taken, correct the path without retyping the title. Use **Start from an outline** to choose a content profile. Studio saves your work privately as you type. To create a draft file, open **Review**, check the path and choose **Create file**. An existing page opens with its saved visibility.
 
 Click a plain paragraph on an editable page to write in the reading column. Escape returns to reading. Links and text selection retain their usual behavior. **Edit page** and **Pages** open a focused writing column in **Visual**. Select text for formatting controls, open **Formatting** from the toolbar, or press Ctrl/⌘ K to add a link. Studio autosaves privately. Press Ctrl/⌘ S to send the draft immediately. Use the eye icon to preview and the pencil to return. Open **Page options** (•••) for **Split** on wider screens, **Jump to heading**, word count, visibility and the source path.
 
@@ -68,7 +68,7 @@ The import requires publisher access on a writable filesystem site. Choose a sti
 
 Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 
-Opening **Split** turns on **Live preview**. Using **Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. Clear **Live preview** to see the saved rendering.
+Opening **Preview** or **Split** turns on **Live preview** and sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. To see the saved version, clear **Live preview**. On a phone, find it in **Page options** (•••) while previewing.
 
 In **Preview** or **Split**, follow a web link to check its destination in a new tab. Close that tab to return to the draft. A link like `#setup` jumps to the matching heading inside the preview. Relative paths start at the page’s reader address. Links in the Visual editor stay inactive so you can edit their text.
 
@@ -82,7 +82,7 @@ Only unique top-level Markdown headings with verified source positions get links
 
 ### Recover interrupted work
 
-With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Before leaving, wait for **Private draft saved**. The file stays unchanged until you confirm in **Review** or **Review & save**. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
+With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Before leaving, wait for **Private draft saved**. The file stays unchanged until you confirm in **Review**. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
 
 Search **Pages** by title or path and choose **Resume** under **Private drafts**, even before you create a file. With session storage available, the same tab remembers the editing mode, selection and scroll position for that draft revision.
 

@@ -2,6 +2,26 @@
 
 This file records Furatena's visual, navigation, and interaction standards for humans and coding agents. Grounded in `app/docs.yaml`, `docs/THEMING.md`, `docs/THEME_CONTRACT_2027.md`, `docs/BRAND_AND_STANDARDS.md`, and `docs/MOTION.md`.
 
+## Review each UI change
+
+Before each change, including follow-up fixes, check the user's requirements against the
+[product priorities](PRODUCT.md), the relevant design rules and the affected workflow.
+Record the following in the working notes or test case for the next reviewer.
+
+1. Name the user's immediate action. What happens automatically, what happens on activation,
+   and what still requires confirmation?
+2. Identify a matching control or flow in the product and the design rule it demonstrates.
+   Compare its wording, placement, sizing tokens and narrow-screen behavior. If the reference
+   conflicts with an explicit requirement, follow the requirement and flag the mismatch.
+3. Turn the rule into an observable assertion. For a regression, demonstrate that the check
+   catches the old behavior. Extend the relevant browser smoke test for recurring failures.
+
+Before handoff, exercise the changed path and a neighboring path in the live UI on desktop
+and a narrow phone. Check visible and accessible labels, target size, overflow, focus and
+what actually changed. Give the independent reviewer the rule and reference alongside the
+screenshots. A matching baseline can reproduce the same mistake. Resolve a violated rule
+before calling the change ready.
+
 ## Visual craft and theme contract
 
 - **Typography & measure:** Inter for body (`--sans`), Outfit for display (`--display`); comfortable reading measure (`76ch` reading, `80ch` prose/docs, `90rem` container).
@@ -57,11 +77,27 @@ screens. Keep the same title, section heading, body size and line height when en
 visual editor. Replace reader actions with writing actions in place. At narrow widths, move
 Preview into Page options before shrinking a target. Keep errors visible and publishing explicit.
 
+Use the [Studio writing flow](AUTHORING.md#write-in-studio) for both new and existing pages.
+The existing page's **Review** menu is the reference for a new draft.
+
+- Studio saves private drafts automatically while the author writes. Show **Private draft
+  saved** as status. Keep **Save** out of the toolbar when autosave is active. Offer
+  **Retry autosave** only after a failure.
+- **Review** opens file actions. Keep the visible text, accessible name and tooltip consistent.
+  Keep toolbar action labels on one line and preserve touch target sizes. Move secondary
+  actions into **Page options** as space runs out. Status and recovery messages can wrap.
+- **Create file** and **Update file** require confirmation inside Review. Opening or closing
+  Review leaves the source and publication state unchanged.
+- **Preview** gives the narrow reading column to the article. Keep the title in the content,
+  outline setup in Write and **Live preview** in Page options. Keep errors visible.
+
 Count intentional actions after the starting page loads. Exclude typing and selecting text.
 Keep these paths covered in `tests/test_author_sse_browser.py`.
 
 | Task | Expected path |
 | --- | --- |
+| Keep a private draft | Type and pause. Verify the saved status and recover the edit after reload without changing the source file. |
+| Create a draft file | Open Review, check the destination and choose Create file. Verify draft visibility. |
 | Correct prose from the reader | Click or tap one paragraph to place the caret. |
 | Format selected text | Choose one tool beside the selection. |
 | Resume a matching private draft in Studio | Reload in the same tab. No restore prompt or manual scroll. |
