@@ -399,8 +399,10 @@
     const preview = studio?.querySelector('[data-studio-view="preview"]');
     if (!preview) return;
     // Leave room for a compact draft status beside the 40px touch targets.
-    const width = studio.querySelector(".fura-writing-bar").clientWidth;
-    const anchor = studio.querySelector(width < (section ? 336 : 296)
+    const bar = studio.querySelector(".fura-writing-bar");
+    const review = bar.querySelector(".fura-review > summary");
+    const labelWidth = Math.max(0, (review?.offsetWidth || 0) - 40);
+    const anchor = studio.querySelector(bar.clientWidth < (section ? 336 : 296) + labelWidth
       ? '[data-studio-view="split"]' : '[data-studio-view="write"]');
     if (preview.nextElementSibling !== anchor) anchor.before(preview);
   }
