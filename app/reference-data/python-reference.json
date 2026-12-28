@@ -1636,6 +1636,19 @@
         },
         {
           "annotations": {
+            "base": "str",
+            "head": "str",
+            "merge": "str",
+            "return": "bool"
+          },
+          "description": "Require protected GitHub review and exactly the tree that was approved.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.author_github.GitHubReviewTransport.can_deliver",
+          "signature": "def can_deliver(self, head: str, merge: str, base: str) -> bool",
+          "url": "/api/furatena/catalog/author_github/#furatenacatalogauthor_githubgithubreviewtransportcan_deliver"
+        },
+        {
+          "annotations": {
             "number": "int",
             "return": "PreviewRead",
             "revision": "str",
@@ -5633,13 +5646,14 @@
           "annotations": {
             "actor": "str",
             "completion": "Callable[[Mapping[str, Any]], None] | None",
+            "expected_generations": "tuple[str, str] | None",
             "reason": "str",
             "return": "dict[str, Any]"
           },
           "description": "Atomically select last-known-good and retain the prior active generation.\n\n``completion`` runs after selection while this operation still owns the\nrefresh lease so callers can durably supersede pending refresh receipts.",
           "kind": "method",
           "qualified_name": "furatena.catalog.content_deployment.ContentDeploymentStore.rollback",
-          "signature": "def rollback(self, *, actor: str = 'legacy-local', reason: str = 'Legacy rollback request.', completion: Callable[[Mapping[str, Any]], None] | None = None) -> dict[str, Any]",
+          "signature": "def rollback(self, *, actor: str = 'legacy-local', reason: str = 'Legacy rollback request.', expected_generations: tuple[str, str] | None = None, completion: Callable[[Mapping[str, Any]], None] | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/content_deployment/#furatenacatalogcontent_deploymentcontentdeploymentstorerollback"
         },
         {
@@ -6508,13 +6522,14 @@
         {
           "annotations": {
             "actor": "str",
+            "expected_generations": "tuple[str, str] | None",
             "reason": "str",
             "return": "dict[str, Any]"
           },
           "description": "Roll back content and terminalize refreshes superseded by that selection.",
           "kind": "method",
           "qualified_name": "furatena.catalog.content_refresh.ContentRefreshService.rollback",
-          "signature": "def rollback(self, *, actor: str, reason: str) -> dict[str, Any]",
+          "signature": "def rollback(self, *, actor: str, reason: str, expected_generations: tuple[str, str] | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/content_refresh/#furatenacatalogcontent_refreshcontentrefreshservicerollback"
         },
         {

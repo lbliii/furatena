@@ -463,6 +463,8 @@ def register_public_routes(docs: Any, app: App) -> None:
                 "generation_verification": verification,
                 "generation_quarantine": raw_status.get("generation_quarantine"),
                 "replica_contract": "single_replica_v1",
+                "conditional_rollback": True,
+                "refresh_on_start": store.config.refresh_on_start,
                 "latest_refresh_operation": (
                     latest.public_dict(
                         status_url=f"/_fura/content/operations/{latest.operation_id}",
@@ -521,13 +523,27 @@ def register_public_routes(docs: Any, app: App) -> None:
             return authorized
         store, body, actor = authorized
         try:
+            expected = None
             reason = "Operator requested content rollback."
             if body.strip():
                 raw = json.loads(body)
-                if not isinstance(raw, dict) or set(raw) - {"reason"}:
-                    raise ValueError("The content rollback request body may contain only reason.")
+                if not isinstance(raw, dict) or set(raw) - {"reason", "expected_generations"}:
+                    raise ValueError(
+                        "Use only reason and optionally expected_generations for rollback."
+                    )
+                if "expected_generations" in raw:
+                    pair = raw["expected_generations"]
+                    if (
+                        not isinstance(pair, list)
+                        or len(pair) != 2
+                        or not all(isinstance(v, str) and v for v in pair)
+                    ):
+                        raise ValueError("Specify both the live and recovery generation names.")
+                    expected = (pair[0], pair[1])
                 reason = str(raw.get("reason") or "").strip()
-            receipt = ContentRefreshService(store).rollback(actor=actor.actor, reason=reason)
+            receipt = ContentRefreshService(store).rollback(
+                actor=actor.actor, reason=reason, expected_generations=expected
+            )
         except (json.JSONDecodeError, ValueError) as exc:
             return _content_json(
                 {"error": {"code": "invalid_rollback_request", "message": str(exc)}},
@@ -1299,7 +1315,15 @@ def register_author_routes(docs: Any, app: App) -> None:
         if form.get("release"):
             fields = {
                 key: str(form.get(key) or "")
-                for key in ("release", "confirmed", "receipt", "pages", "path")
+                for key in (
+                    "release",
+                    "confirmed",
+                    "receipt",
+                    "pages",
+                    "path",
+                    "question",
+                    "edition",
+                )
             }
             data, status = await asyncio.to_thread(_studio_release.release, self, fields)
             return _json_response(data, status=status).with_header(

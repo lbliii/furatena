@@ -574,7 +574,9 @@ class ContentRefreshService:
                 )
         return tuple(updated)
 
-    def rollback(self, *, actor: str, reason: str) -> dict[str, Any]:
+    def rollback(
+        self, *, actor: str, reason: str, expected_generations: tuple[str, str] | None = None
+    ) -> dict[str, Any]:
         """Roll back content and terminalize refreshes superseded by that selection."""
 
         def supersede_selected(result: Mapping[str, Any]) -> None:
@@ -598,7 +600,12 @@ class ContentRefreshService:
                 )
 
         with self._submission_lease():
-            return self.store.rollback(actor=actor, reason=reason, completion=supersede_selected)
+            return self.store.rollback(
+                actor=actor,
+                reason=reason,
+                completion=supersede_selected,
+                expected_generations=expected_generations,
+            )
 
     def _run_with_lease(
         self,

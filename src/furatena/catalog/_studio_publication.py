@@ -20,6 +20,10 @@ _LIMIT = 2_000_000
 _SEARCH_LIMIT = 8_000_000
 
 
+class MissingPage(ValueError):
+    """An explicit HTTP 404, distinct from an unavailable reader."""
+
+
 def _read(origin: str, path: str, media: str, deadline: float) -> str:
     """Use the configured HTTPS authority only. Never follow redirects or accept cookies."""
     remaining = deadline - time.monotonic()
@@ -40,6 +44,8 @@ def _read(origin: str, path: str, media: str, deadline: float) -> str:
             if response.status not in (301, 302, 307, 308):
                 raise ValueError
             return response.headers["Location"]
+        if response.status == 404:
+            raise MissingPage
         if response.status != 200 or response.headers.get_content_type() != media:
             raise ValueError
         limit = _SEARCH_LIMIT if path == "/search.json" and media == "application/json" else _LIMIT
@@ -74,7 +80,9 @@ def _identity(origin: str, deadline: float) -> dict[str, Any]:
     return build
 
 
-def _ready(origin: str, commit: str, before: dict[str, Any], deadline: float) -> str:
+def _ready(
+    origin: str, commit: str, before: dict[str, Any], deadline: float, *, retry_failed: bool = False
+) -> str:
     ready = json.loads(_read(origin, "/readyz", "application/json", deadline))
     if ready["ok"] is not True:
         return "unavailable"
@@ -88,7 +96,9 @@ def _ready(origin: str, commit: str, before: dict[str, Any], deadline: float) ->
             return "unavailable"
         if checks[0]["lifecycle_state"] == "rollback":
             return "rollback"
-        if checks[0]["lifecycle_state"] != "active":
+        if checks[0]["lifecycle_state"] != "active" and not (
+            retry_failed and checks[0]["lifecycle_state"] == "degraded"
+        ):
             return "unavailable"
     if content["resolved_ref"] != commit:
         return "different_revision"
@@ -213,7 +223,7 @@ def _compare_deployment(
     from furatena.catalog.node_text import node_document
     from furatena.catalog.rewrites import is_doc_path, redirect_paths
 
-    if not 2 <= len(pages) <= 20 or any(
+    if not 1 <= len(pages) <= 20 or any(
         not is_public_node(p) or p.layout != "doc" or not is_doc_path(p.url) for p in pages
     ):
         return "restricted", []

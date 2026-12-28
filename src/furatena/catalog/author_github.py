@@ -106,7 +106,12 @@ class GitHubAPI:
 
 
 def _review_status(
-    reviews: object, head: str, author: object, *, merged_at: datetime | None = None
+    reviews: object,
+    head: str,
+    author: object,
+    *,
+    merged_at: datetime | None = None,
+    reviewers: frozenset[int] = frozenset(),
 ) -> str:
     """Summarize submitted feedback only. GitHub enforces the actual merge rules."""
     # The endpoint returns oldest first. A full page can omit newer decisions.
@@ -154,7 +159,7 @@ def _review_status(
             older = True
     if "CHANGES_REQUESTED" in decisions.values():
         return "changes_requested"
-    if decisions:
+    if decisions and (not reviewers or reviewers.intersection(decisions)):
         return "approval_recorded"
     return "outdated" if older else "waiting"
 
@@ -217,6 +222,23 @@ class GitHubReviewTransport:
                 "(at least 32 bytes), FURA_STUDIO_REVIEW_PREFIX and FURA_STUDIO_REVIEW_BASE_SHA. "
                 "Use memory without credentials for local review."
             )
+        self.delivery_token = env.get("FURA_STUDIO_DELIVERY_TOKEN", "").strip()
+        reviewers = env.get("FURA_STUDIO_REVIEWER_IDS", "").strip()
+        self.reviewers: frozenset[int] = frozenset()
+        if self.delivery_token:
+            if (
+                not self.live_origin
+                or self.public_path
+                or not re.fullmatch(r"[!-~]{32,}", self.delivery_token)
+                or self.delivery_token == token
+                or self.delivery_token.encode() == self._key
+                or not re.fullmatch(r"[1-9][0-9]{0,18}(,[1-9][0-9]{0,18})*", reviewers)
+            ):
+                raise AuthorReviewConfigError(
+                    "Studio delivery requires a private repository, HTTPS live origin, independent operator token and comma-separated GitHub reviewer IDs."
+                )
+            self.reviewers = frozenset(map(int, reviewers.split(",")))
+        self.source_base = self.base
         self.api = GitHubAPI(target.repository, token)
 
     def _sign(self, *fields: object) -> str:
@@ -326,8 +348,8 @@ class GitHubReviewTransport:
         note: int = 0,
     ) -> str:
         # Always derive the tree from the exact source base. Never include another local edit.
-        base = self.api.request("GET", "/git/commits/" + self.base)
-        _require(base["sha"] == self.base)
+        base = self.api.request("GET", "/git/commits/" + self.source_base)
+        _require(base["sha"] == self.source_base)
         tree = _sha(base["tree"]["sha"])
         new = self.api.request(
             "POST",
@@ -409,7 +431,7 @@ class GitHubReviewTransport:
     def _update_branch(
         self, path: str, revision: str, branch: str, head: str | None, updated: str, note: int
     ) -> str:
-        parent = head or self.base
+        parent = head or self.source_base
         metadata = json.dumps(
             {
                 "path": path,
@@ -511,7 +533,7 @@ class GitHubReviewTransport:
         # draft after unrelated base changes. New source always requires the pin.
         base = self._ref(self.target.base_ref)
         _require(base is not None)
-        if base != self.base:
+        if base != self.source_base:
             _require(
                 bool(
                     pull
@@ -546,6 +568,32 @@ class GitHubReviewTransport:
             submission, pull["number"], head, observed=False, prior_head=prior_head
         )
 
+    def can_deliver(self, head: str, merge: str, base: str) -> bool:
+        """Require protected GitHub review and exactly the tree that was approved."""
+        try:
+            branch = self.target.base_ref
+            policy = self.api.request("GET", "/branches/" + quote(branch, safe="") + "/protection")
+            rules = policy["required_pull_request_reviews"]
+            if not (
+                rules["dismiss_stale_reviews"] is True
+                and rules["required_approving_review_count"] >= 1
+                and policy["enforce_admins"]["enabled"] is True
+                and not any(rules.get("bypass_pull_request_allowances", {}).values())
+                and self._ref(branch) == merge
+            ):
+                return False
+            approved = self.api.request("GET", "/git/commits/" + _sha(head))
+            merged = self.api.request("GET", "/git/commits/" + _sha(merge))
+            parents = [row["sha"] for row in merged["parents"]]
+            return bool(
+                approved["sha"] == head
+                and merged["sha"] == merge
+                and parents in ([base], [base, head])
+                and _sha(approved["tree"]["sha"]) == merged["tree"]["sha"]
+            )
+        except AuthorReviewError, KeyError, ValueError, TypeError, AttributeError:
+            return False
+
     def _feedback(self, current: dict[str, Any], head: str) -> str:
         number = current["number"]
         user = current.get("user")
@@ -560,7 +608,7 @@ class GitHubReviewTransport:
         except AuthorReviewError, ValueError:
             # A failed lookup does not invalidate the saved page or the merge receipt.
             return "unavailable"
-        return _review_status(reviews, head, author, merged_at=merged_at)
+        return _review_status(reviews, head, author, merged_at=merged_at, reviewers=self.reviewers)
 
     def _receipt(
         self,

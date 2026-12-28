@@ -313,7 +313,7 @@ to installations using a promoted image and separately managed content.
 - runtime: CPython 3.14t with `PYTHON_GIL=0`, UID/GID 65532, one worker, one replica;
 - persistence: one volume mounted for `/data/furatena`;
 - admission: `/readyz` with five-second overlap and 15-second drain;
-- content: HTTPS public Git URL, exact resolved commit, bounded checkout;
+- content: HTTPS Git URL, exact resolved commit, bounded checkout;
 - activation: immutable generations plus atomic `active` and
   `last-known-good` selectors.
 
@@ -354,7 +354,9 @@ Local applications may continue to use explicit external mounts; an external
 | Variable | Purpose |
 | --- | --- |
 | `FURA_BASE_URL` | Public HTTPS origin |
-| `FURA_CONTENT_REPOSITORY` | Adopter-owned public HTTPS Git URL |
+| `FURA_CONTENT_REPOSITORY` | Adopter-owned HTTPS Git URL |
+| `FURA_CONTENT_GITHUB_TOKEN` | Optional read-only credential for a dedicated private GitHub docs repository. Use the exact HTTPS repository URL ending in `.git`. |
+| `FURA_CONTENT_REFRESH_ON_START` | Set to `0` for [publication from Studio](STUDIO_REVIEW.md#connect-a-managed-reader). First activation still requires an initial checkout. |
 | `FURA_CONTENT_REF` | Branch, tag, or exact commit policy input |
 | `FURA_CONTENT_SUBDIRECTORY` | App root within the repository; default `app` |
 | `FURA_CONTENT_REFRESH_TOKEN` | Independent 32+ character refresh/rollback bearer |
