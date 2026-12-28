@@ -66,8 +66,7 @@
       <input type="hidden" name="view" value="visual">
       {% if library.retry %}<small role="alert">That path is unavailable. Choose a different page path.</small>{% end %}
       <label class="fura-new-title"><input aria-label="Title" name="title" value="{{ library.title }}" required placeholder="Your first project" maxlength="180"></label>
-      <button type="button" hidden class="fura-tool" data-path-toggle title="Edit page path" aria-label="Edit page path" aria-controls="new-page-path" aria-expanded="false">{{ docs_icon('link') }}</button>
-      <label id="new-page-path"><input aria-label="Page path" name="slug" value="{{ library.slug }}" required placeholder="docs/first-project" pattern="[a-zA-Z0-9_\-]+(/[a-zA-Z0-9_\-]+)*" title="Use letters, numbers, dashes or underscores. Separate folders with a slash and omit .md."></label>
+      <label id="new-page-path"><span>Page path</span><input aria-label="Page path" name="slug" value="{{ library.slug }}" required placeholder="docs/first-project" pattern="[a-zA-Z0-9_\-]+(/[a-zA-Z0-9_\-]+)*" title="Use letters, numbers, dashes or underscores. Separate folders with a slash and omit .md."></label>
       <button type="submit" class="chirp-theme-button chirp-theme-button--primary fura-tool" aria-label="Start writing" title="Start writing">{{ docs_icon('pencil') }}</button>
       <noscript>Omit .md. Create the file from Review.</noscript>
     </form>
@@ -123,7 +122,12 @@
       </button>
       {% if library.query or library.visibility %}<a href="/docs/_author/dashboard" hx-boost="false" class="fura-tool" aria-label="Clear" title="Clear filters">{{ docs_icon('close') }}</a>{% end %}
     </form>
+    <section hidden data-private-drafts aria-label="Private drafts">
+      <h2>Private drafts</h2>
+      <ul></ul>
+    </section>
     {% if library.pages %}
+    <h2 hidden data-saved-pages>Saved pages</h2>
     <ul>
       {% for item in library.pages %}
       <li>
@@ -148,9 +152,9 @@
       {% if library.next %}<a href="{{ library.next }}" class="fura-tool" aria-label="Next" title="Next">{{ docs_icon('arrow-right') }}</a>{% end %}
     </nav>
     {% elif library.query or library.visibility %}
-    <p>No matching pages.</p>
+    <p data-no-pages>No matching pages.</p>
     {% else %}
-    <p>No editable Markdown pages in this source.</p>
+    <p data-no-pages>No editable Markdown pages in this source.</p>
     {% end %}
   </section>
 

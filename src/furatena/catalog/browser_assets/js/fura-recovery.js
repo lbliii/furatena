@@ -47,8 +47,8 @@
     root.querySelector("[data-draft-retry]").hidden = !state.error || !dirty;
     root.querySelector("[data-recovery-state]").textContent = state.error || "";
     if (status.hasAttribute("data-error") || field.readOnly || field.disabled) return;
-    let message = status.hasAttribute("data-author-studio-saved") ? "Applied" : "";
-    if (dirty) message = saved ? "Draft saved" : state.error ? "" : "Saving…";
+    let message = state.receipt || "";
+    if (dirty) message = saved ? "Private draft saved" : state.error ? "" : "Saving…";
     status.toggleAttribute("data-draft-saved", dirty && saved);
     const hint = label || message;
     if (status.title !== hint) status.title = hint;
@@ -128,6 +128,7 @@
 
   function changed(state) {
     state.touched = true;
+    state.receipt = "";
     state.error = "";
     const field = state.field;
     delete state.root.querySelector(".fura-save-state").dataset.error;
@@ -185,6 +186,63 @@
     }
   }
 
+  function draftLink(draft, action) {
+    let view = "visual";
+    try {
+      const last = sessionStorage.getItem("fura-area:" + draft.id);
+      if (["body", "source", "visual"].includes(last)) view = last;
+    } catch { /* Session storage is optional. */ }
+    const params = new URLSearchParams({slug: draft.slug, view});
+    if (!draft.revision) {
+      params.set("new", "1");
+      params.set("title", draft.title);
+    }
+    const link = element("a", "");
+    link.href = "/docs/_author/studio?" + params + "#" + action;
+    link.setAttribute("hx-boost", "false");
+    return link;
+  }
+
+  // Only the signed writer's recovery list belongs here. Never put private
+  // copies into the shared page index or include their text in search.
+  function showDrafts(root, copies) {
+    const section = root.querySelector("[data-private-drafts]");
+    if (!section) return;
+    const library = section.closest(".fura-library");
+    const {q, visibility} = library.querySelector("form").elements;
+    const terms = q.defaultValue.trim().toLowerCase().split(/\s+/);
+    const list = section.querySelector("ul");
+    list.replaceChildren();
+    const seen = new Set();
+    if (!visibility.value || visibility.value === "draft") {
+      for (const draft of copies) {
+        const title = draft.title || draft.slug;
+        const text = (title + " " + draft.slug + ".md").toLowerCase();
+        if (seen.has(draft.slug) || !terms.every(term => text.includes(term))) continue;
+        seen.add(draft.slug);
+        const multiple = copies.some(other => other !== draft && other.slug === draft.slug);
+        const link = draftLink(draft, multiple ? "drafts" : "resume");
+        link.className = "fura-page-row";
+        const name = element("span", "");
+        const heading = element("strong", title);
+        heading.title = title;
+        const path = element("small", draft.slug);
+        path.title = draft.slug;
+        name.append(heading, path);
+        link.append(name, element("span", multiple ? "Compare" : "Resume"));
+        const row = element("li", "");
+        row.append(link);
+        list.append(row);
+        if (!q.defaultValue && !visibility.value && seen.size === 3) break;
+      }
+    }
+    section.hidden = !list.childElementCount;
+    const empty = library.querySelector("[data-no-pages]");
+    if (empty) empty.hidden = !section.hidden;
+    const files = library.querySelector("[data-saved-pages]");
+    if (files) files.hidden = section.hidden;
+  }
+
   function showCopy(state, panel, draft, restore) {
     const info = identity(draft);
     const row = element("div", "");
@@ -201,6 +259,10 @@
     message.setAttribute("role", "status");
     function removeCopy() {
       row.remove();
+      if (!state.field) {
+        state.copies = state.copies.filter(item => item.id !== draft.id);
+        showDrafts(state.root, state.copies);
+      }
       const remaining = panel.querySelector("[data-copy]");
       if (!remaining) {
         panel.close();
@@ -219,15 +281,9 @@
     discard.dataset.discard = "";
     row.dataset.copy = "";
     if (!state.field) {
-      const link = element("a", draft.slug);
+      const link = draftLink(draft, "drafts");
       link.className = "fura-studio-link";
-      const params = new URLSearchParams({slug: draft.slug, view: "body"});
-      if (!draft.revision) {
-        params.set("new", "1");
-        params.set("title", draft.title);
-      }
-      link.href = "/docs/_author/studio?" + params + "#drafts";
-      link.setAttribute("hx-boost", "false");
+      link.append(element("strong", draft.title || draft.slug), element("small", draft.slug));
       row.append(link, when, discard, message);
     } else {
       const stale = draft.revision !== state.revision;
@@ -289,6 +345,12 @@
         const previous = active;
         const wasOpen = previous?.root.querySelector("[data-recovery-panel]")?.open;
         const saved = root.querySelector("[data-author-studio-saved]");
+        // The file watcher can refresh the workspace just after a successful
+        // save. Preserve its message only while the exact revision is current.
+        if (saved) state.receipt = saved.textContent;
+        else if (revision && previous?.slug === slug && previous.revision === revision) {
+          state.receipt = previous.receipt;
+        }
         if (previous?.slug === slug && !saved && previous.revision === revision &&
             (field === previous.field || window.FuraAuthor.studioHasDraft(field))) {
           state = Object.assign(previous, {root, token, field});
@@ -327,6 +389,10 @@
       }
       const {copies} = await send(token, "list", {slug});
       if (!root.isConnected) return;
+      if (!field) {
+        state.copies = copies;
+        showDrafts(root, copies);
+      }
       const trigger = root.querySelector("[data-open-recovery]");
       const header = element("header", "");
       const closeButton = button("close", "Close", () => panel.close());
@@ -358,9 +424,13 @@
           showCopy(state, panel, draft, restore);
         }
       }
-      if (field && location.hash === "#drafts") {
+      if (field && ["#drafts", "#resume"].includes(location.hash)) {
+        // A newer revision or a competing copy needs an explicit choice.
+        reopen = location.hash === "#drafts" || !state.copy;
         history.replaceState(history.state, "", location.pathname + location.search);
-        reopen = true;
+        if (reopen && trigger.hidden) {
+          root.querySelector("[data-recovery-state]").textContent = "Private draft no longer available.";
+        }
       }
       if (reopen && !trigger.hidden) panel.showModal();
     } catch {

@@ -503,7 +503,7 @@
     if (!live || (!section && !composing && !window.FuraAuthor.studioHasDraft(sourceField))) {
       if (savedBody) body.replaceChildren(savedBody);
       savedBody = null;
-      label.textContent = composing ? "Draft title" : "Saved preview";
+      label.textContent = composing ? "Title only" : "Saved preview";
       return;
     }
     if (studio.dataset.view === "write") return;
@@ -1071,7 +1071,7 @@
       const area = inline ? "visual" : new URLSearchParams(location.search).get("view");
       visual = area === "visual" && !!studio.querySelector("#studio-visual");
       bodyOnly = visual || area === "body";
-      live = false;
+      live = !bodyOnly;
       // Reader and library entry favors prose. Existing source links keep
       // their side-by-side view, including on a workspace refresh.
       mode = bodyOnly ? "write" : "split";
@@ -1114,8 +1114,10 @@
         } else format(button.dataset.format);
       }
       if (button?.dataset.studioView) {
-        if (button.dataset.studioView === "preview") live = toggle.checked = true;
         const target = button.dataset.studioView;
+        if (target === "preview" || (target === "split" && mode !== "split")) {
+          live = toggle.checked = true;
+        }
         setView(target === "split" && mode === "split" ? "write" : target);
         if (mode === "preview") studio.querySelector('[data-studio-view="write"]').focus();
         if (mode === "split") studio.querySelector(".fura-page-options summary").focus();
@@ -1313,6 +1315,7 @@
     try {
       const area = editArea();
       const key = positionKey(copy.id, area);
+      sessionStorage.setItem("fura-area:" + copy.id, area);
       sessionStorage.setItem(key, JSON.stringify([copy.version, from, to,
         writingPosition?.top ?? top, editor.selectionDirection]));
       // The area belongs to this history entry. A new URL with an explicit
