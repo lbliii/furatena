@@ -2416,6 +2416,119 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
+async def test_studio_preview_links_keep_the_editor_open(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    context = await browser.new_context()
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    url = base + "/docs/_author/studio?slug=docs/page"
+    preview = page.get_by_label("Rendered preview")
+    source = page.locator("#author-studio-source")
+    draft = (
+        original
+        + """
+[Relative](../target/?test=yes#target) [[docs/target|Wiki]]
+[External](https://example.org/guide) [Skip](#more)
+
+<a href="/docs/target/" target="_self" ping="/track" hx-get="/other" download>Raw</a>
+<a href="data:text/plain,no">Blocked</a> [Mail](mailto:docs@example.org)
+![Illustration](/no-preview-fetch.png)
+"""
+        + "\nParagraph.\n" * 60
+        + "\n## More\n\nLast line."
+    )
+    requests = []
+    context.on("request", lambda request: requests.append(request.url))
+    try:
+        await page.goto(url)
+        saved_link = preview.get_by_role("link", name="Target", exact=True)
+        await expect(saved_link).to_have_attribute("target", "_blank")
+        await source.fill(draft)
+        relative = preview.get_by_role("link", name="Relative")
+        await expect(relative).to_have_attribute("href", base + "/docs/target/?test=yes#target")
+        await expect(preview.get_by_role("link", name="Wiki")).to_have_attribute(
+            "href", base + "/docs/target/"
+        )
+        external = preview.get_by_role("link", name="External")
+        await expect(external).to_have_attribute("rel", "noopener noreferrer")
+        await expect(external).to_have_attribute("target", "_blank")
+        raw = preview.get_by_role("link", name="Raw")
+        await expect(raw).to_have_attribute("target", "_blank")
+        await expect(preview.locator("[ping], [hx-get], [download], img")).to_have_count(0)
+        for text in ("Blocked", "Mail"):
+            await expect(preview.get_by_role("link", name=text)).to_have_count(0)
+        await source.evaluate("el => el.setSelectionRange(6, 10)")
+        async with context.expect_page() as opened:
+            await relative.press("Enter")
+        target = await opened.value
+        await expect(target).to_have_url(base + "/docs/target/?test=yes#target")
+        await expect(target.get_by_text("Preloaded target response.")).to_be_visible()
+        assert await target.evaluate("!window.opener && !document.referrer")
+        await target.close()
+        await expect(source).to_have_value(draft)
+        assert await source.evaluate("el => [el.selectionStart, el.selectionEnd]") == [6, 10]
+        await preview.get_by_role("link", name="Skip").click()
+        more = preview.get_by_role("heading", name="More")
+        await expect(more).to_be_focused()
+        await expect(more).to_be_in_viewport()
+        await expect(page).to_have_url(url)
+        await page.get_by_label("Live preview").uncheck()
+        async with context.expect_page() as opened:
+            await saved_link.click()
+        target = await opened.value
+        await expect(target).to_have_url(base + "/docs/target/")
+        await target.close()
+        await expect(page).to_have_url(url)
+        await expect(source).to_have_value(draft)
+        assert path.read_text() == original
+        assert not any("example.org" in u or "/no-preview-fetch.png" in u for u in requests)
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_new_draft_preview_link_on_touch(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    context = await browser.new_context(viewport={"width": 390, "height": 700}, has_touch=True)
+    page = await context.new_page()
+    page.set_default_timeout(6000)
+    try:
+        await page.goto(base + "/docs/_author/studio?new=1&slug=docs/guide&title=Guide&view=body")
+        body = page.get_by_label("Page body")
+        draft = "# Guide\n\n" + "A long draft.\n\n" * 50 + "[Read next](../target/)"
+        await body.fill(draft)
+        await body.press("Control+End")
+        await expect(page.locator(".fura-save-state")).to_have_text("Private draft saved")
+        position = "el => [el.scrollTop, el.selectionStart, el.selectionEnd]"
+        before = await body.evaluate(position)
+        assert before[0] > 0
+        await page.get_by_role("button", name="Preview", exact=True).tap()
+        link = page.get_by_label("Rendered preview").get_by_role("link", name="Read next")
+        async with context.expect_page() as opened:
+            await link.tap()
+        reader = await opened.value
+        await expect(reader).to_have_url(base + "/docs/target/")
+        await reader.close()
+        await expect(link).to_be_in_viewport()
+        await page.get_by_role("button", name="Write", exact=True).tap()
+        await expect(body).to_have_value(draft)
+        assert await body.evaluate(position) == before
+        assert not (path.parent / "guide.md").exists()
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 async def test_pages_finds_and_creates_a_draft(
     browser: Browser,
     author_server: tuple[str, Path],
@@ -3912,6 +4025,8 @@ async def test_studio_shared_feedback(browser: Browser, author_server: tuple[str
         shared = reviewer.get_by_role("dialog", name="Comments")
         await expect(shared.locator("[data-notes]")).to_contain_text("Keep it concise.")
         await expect(shared.locator("[data-notes] strong")).to_have_text("Draft owner")
+        await expect(shared.locator("[data-excerpt]")).to_contain_text("Target")
+        await expect(shared.locator("[data-excerpt] a[href]")).to_have_count(0)
         await expect(shared.get_by_title("Approve snapshot")).to_be_hidden()
         await expect(shared.get_by_title("Resolve comment")).to_have_count(0)
         toggle = shared.get_by_role("button", name="Snapshot Markdown")

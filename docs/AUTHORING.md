@@ -68,7 +68,11 @@ The import requires publisher access on a writable filesystem site. Choose a sti
 
 Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 
-Opening **Split** turns on **Live preview**. Using **Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Use [review](STUDIO_REVIEW.md) to submit the file or the current draft.
+Opening **Split** turns on **Live preview**. Using **Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. Clear **Live preview** to see the saved rendering.
+
+In **Preview** or **Split**, follow a web link to check its destination in a new tab. Close that tab to return to the draft. A link like `#setup` jumps to the matching heading inside the preview. Relative paths start at the page’s reader address. Links in the Visual editor stay inactive so you can edit their text.
+
+Use [review](STUDIO_REVIEW.md) to submit the file or the current draft.
 
 ### Edit one section
 

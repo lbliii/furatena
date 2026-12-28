@@ -474,9 +474,53 @@
     if (active !== "write") schedulePreview();
   }
 
-  // Never activate links, resource loads, form controls or htmx attributes
-  // from a draft. Keep the original saved preview intact for comparison.
-  function previewBody(html) {
+  // Resolve relative links against the reader page, never the author route.
+  function previewLinks(root) {
+    const base = new URL(location.origin);
+    base.pathname = studio.querySelector("[data-return-page]")?.pathname ||
+      (studio.closest(".fura-inline-editor") ? location.pathname : "/" + studio.dataset.authorStudioSlug + "/");
+    const targets = new Map();
+    for (const el of root.querySelectorAll("[id], [data-preview-anchor]")) {
+      targets.set(el.id || el.dataset.previewAnchor, el);
+    }
+    for (const link of root.querySelectorAll("a[href]")) {
+      const href = link.getAttribute("href").trim();
+      link.removeAttribute("href");
+      link.removeAttribute("ping");
+      link.removeAttribute("download");
+      if (!href) continue;
+      let url;
+      try { url = new URL(href, base); } catch { continue; }
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) continue;
+      link.setAttribute("hx-boost", "false");
+      if (href.startsWith("#")) {
+        let id;
+        try { id = decodeURIComponent(href.slice(1)); } catch { continue; }
+        const target = targets.get(id);
+        if (id && !target) continue;
+        link.setAttribute("href", href);
+        link.addEventListener("click", event => {
+          event.preventDefault();
+          const body = link.closest(".docs-content");
+          const destination = target || body;
+          const pane = body.parentElement;
+          pane.scrollTop += destination.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+          destination.tabIndex = -1;
+          destination.focus({preventScroll: true});
+        });
+      } else {
+        link.href = url.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.setAttribute("aria-description", "Opens in a new tab");
+        link.title = url.href + " · Opens in a new tab";
+      }
+    }
+  }
+
+  // Draft HTML stays inert while rebuilding. Preserve only link destinations
+  // and local jump targets, never resource loads, controls or author attributes.
+  function previewBody(html, {links = false} = {}) {
     const template = document.createElement("template");
     template.innerHTML = html;
     template.content.querySelectorAll(".code-header-inline, button").forEach(el => el.remove());
@@ -486,8 +530,13 @@
         el.replaceWith(el.textContent || el.getAttribute("alt") || "");
         continue;
       }
+      const id = el.id;
+      const href = el.tagName === "A" && el.getAttribute("href");
       for (const attr of el.getAttributeNames()) el.removeAttribute(attr);
+      if (links && id) el.dataset.previewAnchor = id;
+      if (links && href) el.setAttribute("href", href);
     }
+    if (links) previewLinks(template.content);
     return template.content;
   }
 
@@ -523,7 +572,7 @@
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
         if (controller.signal.aborted || !body.isConnected) return;
-        const fragment = previewBody(data.html);
+        const fragment = previewBody(data.html, {links:true});
         const previousTop = viewport.scrollTop;
         const follow = position && previousTop === initial;
         if (!savedBody) {
@@ -1044,6 +1093,7 @@
     savedBody = null;
     writingPosition = null;
     if (!sourceField?.form || !studio.querySelector("[data-live-preview]")) return;
+    previewLinks(studio.querySelector(".chirp-theme-author-studio__preview .docs-content"));
     layout.observe(studio.parentElement);
     const inline = studio.parentElement.classList.contains("fura-inline-editor");
     if (inline) {
