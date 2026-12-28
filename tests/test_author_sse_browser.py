@@ -2512,6 +2512,7 @@ async def test_new_draft_preview_link_on_touch(
         assert before[0] > 0
         await page.get_by_role("button", name="Preview", exact=True).tap()
         link = page.get_by_label("Rendered preview").get_by_role("link", name="Read next")
+        await expect(link).to_have_css("text-decoration-line", "underline")
         async with context.expect_page() as opened:
             await link.tap()
         reader = await opened.value

@@ -9321,6 +9321,10 @@ main#author-studio-workspace .docs-content :is(h1,h2,h3,h4,h5,h6) {
   font-family: var(--head, var(--interface));
   letter-spacing: -.03em;
 }
+main#author-studio-workspace .docs-content a[href] {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 main#author-studio-workspace .docs-content > :first-child { margin-block-start: 0; }
 main#author-studio-workspace .docs-content :not(pre) > code { background: var(--studio-tint); color: var(--fura-text); }
 main#author-studio-workspace .docs-content pre code { background: transparent; }
