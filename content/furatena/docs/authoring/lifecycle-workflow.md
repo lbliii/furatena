@@ -30,8 +30,9 @@ last edit. Before leaving, wait for **Private draft saved** in the toolbar.
 To resume, search **Pages** by title or path
 and choose **Resume** under **Private drafts**.
 
-For a new page, choose **Review & save → Create file**. For an existing page,
-choose **Review → Update file**. Studio writes and reindexes the file.
+Open **Review** to check the path and visibility. Choose **Create file** for
+a new page or **Update file** for an existing page. Studio writes and
+reindexes the file.
 
 Writes require a POST with the signed session and CSRF proof rendered by the app. Keep author mode loopback-only unless
 an authenticated role and deployment boundary protect it.

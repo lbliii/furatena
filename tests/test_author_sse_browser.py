@@ -131,6 +131,10 @@ async def browser() -> AsyncIterator[Browser]:
         try:
             browser = await playwright.chromium.launch()
         except PlaywrightError as exc:
+            if os.environ.get("FURA_REQUIRE_CHROMIUM"):
+                pytest.fail(
+                    f"Studio preflight needs Chromium. Run uv run playwright install chromium. {exc}"
+                )
             if os.environ.get("CI"):
                 raise
             pytest.skip(f"Playwright Chromium is not installed: {exc}")
@@ -352,6 +356,53 @@ async def _studio_command(page: Page, name: str) -> None:
     await page.locator(f"{menu} summary").click()
     await page.get_by_role("button", name=name, exact=True).click()
     await expect(page.locator(f"{menu} .fura-popover")).to_be_hidden()
+
+
+async def _expect_review_toolbar(page: Page) -> None:
+    """Private drafts autosave. Review opens choices without applying a file change."""
+    toolbar = page.locator(".fura-writing-bar")
+    review = toolbar.locator(".fura-review > summary")
+    await expect(review).to_have_accessible_name("Review")
+    await expect(review).to_have_attribute("title", "Review")
+    await expect(review).to_have_text("Review")
+    await expect(toolbar.get_by_role("button", name=re.compile(r"\bsave\b", re.I))).to_have_count(0)
+    await expect(review.locator("span")).to_be_visible()
+    # Check actual text lines, since even a wrapped label can fit in a 40px target.
+    problems = await toolbar.evaluate(
+        """async bar => {
+            // The resize event precedes the observer that moves Preview to Page options.
+            // Measure the following frame, after the toolbar has been laid out again.
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const minimum = matchMedia("(pointer: coarse), (width < 64rem)").matches ? 40 : 30;
+            const bounds = bar.getBoundingClientRect();
+            const issues = [];
+            if (bar.scrollWidth > bar.clientWidth || document.documentElement.scrollWidth > innerWidth)
+                issues.push("horizontal overflow");
+            const status = bar.querySelector(".fura-save-state");
+            if (status.offsetHeight > 40) issues.push("autosave status exceeds two lines");
+            if (bar.offsetHeight > 48) issues.push("toolbar exceeds one control row");
+            for (const tool of bar.querySelectorAll("summary, button, a")) {
+                if (!tool.getClientRects().length || tool.closest(".fura-popover")) continue;
+                const name = tool.getAttribute("aria-label") || tool.innerText;
+                const box = tool.getBoundingClientRect();
+                if (box.width < minimum || box.height < minimum)
+                    issues.push(name + " target below " + minimum + "px");
+                if (box.left < bounds.left - 1 || box.right > bounds.right + 1)
+                    issues.push(name + " outside toolbar");
+                if (!tool.innerText.trim()) continue;
+                const text = document.createRange();
+                const label = tool.querySelector("span") || tool;
+                text.selectNodeContents(label);
+                const line = text.getBoundingClientRect();
+                if (text.getClientRects().length !== 1 || line.left < box.left ||
+                    line.right > box.right || label.scrollWidth > label.clientWidth ||
+                    tool.scrollWidth > tool.clientWidth)
+                    issues.push(name + " wraps or clips");
+            }
+            return issues;
+        }"""
+    )
+    assert not problems, f"Studio toolbar at {page.viewport_size}: {problems}"
 
 
 async def _expect_private_backup(page: Page) -> None:
@@ -2397,10 +2448,21 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
         await body.fill("## Updated on mobile")
         await page.route("**/studio/save", lambda route: route.fulfill(status=413), times=1)
         await page.get_by_role("button", name="Preview", exact=True).click()
-        await expect(preview).to_contain_text("512 KiB")
-        await page.get_by_label("Live preview").uncheck()
-        await page.get_by_label("Live preview").check()
+        await expect(preview.get_by_text("512 KiB", exact=False)).to_be_in_viewport()
+        options = page.locator(".fura-page-options")
+        await options.locator("summary").click()
+        await options.get_by_label("Live preview").uncheck()
+        await options.locator("summary").click()
+        await expect(preview.get_by_text("Saved preview")).to_be_in_viewport()
+        await options.locator("summary").click()
+        await options.get_by_label("Live preview").check()
+        await options.locator("summary").click()
         await expect(preview).to_contain_text("Updated on mobile")
+        await page.set_viewport_size({"width": 1024, "height": 844})
+        await expect(preview.get_by_label("Live preview")).to_be_visible()
+        await expect(preview.get_by_label("Live preview")).to_be_checked()
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await expect(options.get_by_label("Live preview")).to_be_attached()
         await expect(body).to_be_hidden()
         await page.get_by_role("button", name="Write", exact=True).click()
         await expect(body).to_have_value("## Updated on mobile")
@@ -2490,6 +2552,7 @@ async def test_studio_preview_links_keep_the_editor_open(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_responsive
 @pytest.mark.browser_full
@@ -2511,8 +2574,22 @@ async def test_new_draft_preview_link_on_touch(
         before = await body.evaluate(position)
         assert before[0] > 0
         await page.get_by_role("button", name="Preview", exact=True).tap()
-        link = page.get_by_label("Rendered preview").get_by_role("link", name="Read next")
+        preview = page.get_by_label("Rendered preview")
+        link = preview.get_by_role("link", name="Read next")
         await expect(link).to_have_css("text-decoration-line", "underline")
+        await _expect_review_toolbar(page)
+        await expect(page.get_by_role("heading", name="Guide", exact=True)).to_have_count(1)
+        await expect(page.get_by_text("Start from an outline")).to_be_hidden()
+        # Only the writing toolbar sits between the site header and the reading column.
+        assert await preview.locator("article").evaluate(
+            """article => {
+                const bar = document.querySelector(".fura-writing-bar").getBoundingClientRect();
+                const pane = article.getBoundingClientRect();
+                const text = article.querySelector(".docs-content").getBoundingClientRect();
+                return pane.top - bar.bottom <= 12 && innerHeight - pane.bottom <= 16 &&
+                  text.width >= bar.width - 2;
+            }"""
+        )
         async with context.expect_page() as opened:
             await link.tap()
         reader = await opened.value
@@ -2521,6 +2598,8 @@ async def test_new_draft_preview_link_on_touch(
         await expect(link).to_be_in_viewport()
         await page.get_by_role("button", name="Write", exact=True).tap()
         await expect(body).to_have_value(draft)
+        await expect(page.get_by_role("heading", name="Guide", exact=True)).to_be_visible()
+        await expect(page.get_by_text("Start from an outline")).to_be_visible()
         assert await body.evaluate(position) == before
         assert not (path.parent / "guide.md").exists()
     finally:
@@ -2528,7 +2607,59 @@ async def test_new_draft_preview_link_on_touch(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_studio_design_preflight(browser: Browser, author_server: tuple[str, Path]) -> None:
+    """Exercise real autosave and toolbar geometry in one disposable Studio session."""
+    base, source = author_server
+    original = source.read_bytes()
+    draft = source.with_name("guide.md")
+    page = await browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(6000)
+    try:
+        for query, action in [
+            ("new=1&slug=docs/guide&title=Guide", "Create file"),
+            ("slug=docs/page", "Update file"),
+        ]:
+            await page.goto(f"{base}/docs/_author/studio?{query}&view=body")
+            body = page.get_by_label("Page body", exact=True)
+            edit = f"# {'Guide' if 'new=1' in query else 'Page'}\n\nA private edit."
+            await body.fill(edit)
+            status = page.locator(".fura-save-state")
+            await expect(status).to_have_text("Private draft saved")
+            await page.reload()
+            await expect(body).to_have_value(edit)
+            await expect(status).to_have_text("Private draft saved")
+            # Visual adds the Insert control, leaving less room for the save status.
+            if action == "Create file":
+                await _studio_command(page, "Visual")
+                await expect(page.get_by_label("Visual editor")).to_contain_text("A private edit.")
+            await page.evaluate("document.fonts.ready")
+            for width in (1280, 320, 390):
+                await page.set_viewport_size({"width": width, "height": 844})
+                await _expect_review_toolbar(page)
+                await expect(status).to_be_in_viewport()
+            await page.get_by_role("button", name="Preview", exact=True).click()
+            await expect(page.get_by_label("Rendered preview")).to_contain_text("A private edit.")
+            await _expect_review_toolbar(page)
+            await page.locator(".fura-review > summary").click()
+            apply = page.get_by_role("button", name=action, exact=True)
+            await expect(apply).to_be_in_viewport()
+            await expect(apply).to_have_text(action)
+            await page.keyboard.press("Escape")
+            await expect(apply).to_be_hidden()
+            assert not draft.exists()
+            assert source.read_bytes() == original
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
 @pytest.mark.browser_full
 async def test_pages_finds_and_creates_a_draft(
     browser: Browser,
@@ -2578,11 +2709,11 @@ async def test_pages_finds_and_creates_a_draft(
         await expect(page.locator("#author-studio-workspace h1:visible")).to_have_count(1)
         await _expect_private_backup(page)
         review = page.locator(".fura-review > summary")
-        await expect(review).to_have_attribute("aria-label", "Review & save")
+        assert not draft.exists()
         toolbar = page.locator(".fura-writing-bar")
         for width in (1280, 430, 320, 360, 390):
             await page.set_viewport_size({"width": width, "height": 844})
-            await expect(review.get_by_text("Review & save", exact=True)).to_be_visible()
+            await _expect_review_toolbar(page)
             await expect(toolbar.locator("[data-studio-view=preview]")).to_be_visible(
                 visible=width not in (320, 360)
             )
@@ -2595,8 +2726,11 @@ async def test_pages_finds_and_creates_a_draft(
                 "bar => bar.offsetHeight <= 48 && bar.scrollWidth <= bar.clientWidth"
             )
         await review.press("Enter")
-        create = page.get_by_role("button", name="Create draft file")
+        create = page.get_by_role("button", name="Create file", exact=True)
         await expect(create).to_be_visible()
+        await expect(create).to_have_text("Create file")
+        await expect(create).to_have_attribute("title", "Create file")
+        await expect(create).to_have_accessible_description("docs/getting-started.md Draft")
         destination = page.locator("[data-draft-actions] small").first
         await expect(destination).to_have_text("docs/getting-started.md")
         assert await destination.evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -3453,6 +3587,7 @@ async def test_studio_fits_its_pane(browser: Browser, author_server: tuple[str, 
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 async def test_studio_autosave_retries_and_discards_without_applying(
@@ -3494,9 +3629,14 @@ async def test_studio_autosave_retries_and_discards_without_applying(
         await expect(
             page.locator('.fura-writing-bar > button[form="author-studio-form"]')
         ).to_have_count(0)
+        await _expect_review_toolbar(page)
         assert posts and all(url.endswith("/studio/save?recovery=1") for url in posts)
         page.once("dialog", lambda dialog: dialog.accept())
         await page.locator(".fura-review summary").click()
+        update = page.get_by_role("button", name="Update file", exact=True)
+        await expect(update).to_have_text("Update file")
+        await expect(update).to_have_attribute("title", "Update file")
+        assert path.read_text() == original
         await page.get_by_title("Discard private draft").click()
         await expect(body).to_have_value(initial)
         await expect(status).to_have_text("")

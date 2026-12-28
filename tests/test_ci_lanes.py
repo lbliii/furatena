@@ -28,7 +28,15 @@ def test_ci_lanes_use_shared_project_commands() -> None:
     assert "format-check:" in makefile
     assert "$(UV_RUN) ruff format --check ." in makefile
     assert "ci-fast: format-check" in makefile
-    assert "preflight: format-check" in makefile
+    assert "preflight: format-check design-check preflight-static" in makefile
+    assert "preflight-static: format-check design-lint import-contracts" in makefile
+    assert "design-check: design-lint" in makefile
+    assert "ci-fast: format-check design-lint" in makefile
+    assert "scripts/check_studio_design.py --watch" in makefile
+    assert (
+        "FURA_REQUIRE_CHROMIUM=1 $(PYTEST) tests/test_author_sse_browser.py::test_studio_design_preflight"
+        in makefile
+    )
     assert "$(UV_RUN) ruff check src tests app" in makefile
     assert "$(UV_RUN) fura check" in makefile
     assert "$(COVERAGE) run --branch" in makefile

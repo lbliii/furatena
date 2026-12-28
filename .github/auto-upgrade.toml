@@ -4,9 +4,8 @@ sync = "uv sync --locked --group dev"
 min_release_age_minutes = 60      # ignore releases younger than this (PyPI propagation, fast yanks)
 allow_cap_bump = true             # may rewrite a pin or upper bound; the PR is flagged when it does
 
-# Gate order: make preflight when the Makefile has it, otherwise the fallback.
-# make preflight exists on main since #662 (37f0269); the fallback only matters if it is ever removed.
-preflight = ["make preflight"]
+# The dependency runner has no Chromium. Keep all static preflight checks here.
+preflight = ["make preflight-static"]
 preflight_fallback = ["make ci-fast"]
 
 # Cheap pre-signal borrowed from kida's downstream-canaries job (same tests, released kida instead of kida main).
