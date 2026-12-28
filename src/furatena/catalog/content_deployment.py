@@ -12,11 +12,12 @@ import subprocess
 import time
 import uuid
 from collections.abc import Callable, Mapping
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from furatena.catalog.content_generation import (
@@ -246,6 +247,19 @@ class GenerationSelection:
             )
 
 
+class ReaderHandoff(Protocol):
+    def prepare(self, selection: GenerationSelection) -> AbstractContextManager[None]: ...
+    def pinned(self) -> set[str]: ...
+
+
+live_reader: ContextVar[ReaderHandoff | None] = ContextVar("live_reader", default=None)
+served_generation: ContextVar[str | None] = ContextVar("served_generation", default=None)
+
+
+def current_generation() -> str:
+    return served_generation.get() or os.environ.get("FURA_ACTIVE_CONTENT_GENERATION", "").strip()
+
+
 class ContentDeploymentStore:
     """Stage, validate, freeze, promote, reconcile, and roll back generations."""
 
@@ -256,6 +270,7 @@ class ContentDeploymentStore:
         freezer: Callable[[Path, Path], Mapping[str, Any]] | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
+        self.handoff: ReaderHandoff | None = None
         self.config = config
         self.root = config.state_root
         self.generations = self.root / "generations"
@@ -445,26 +460,29 @@ class ContentDeploymentStore:
                     raise ContentDeploymentValidationError(exc.code, str(exc)) from exc
                 selection = GenerationSelection.from_generation(generation)
                 _make_tree_read_only(generation)
-                previous = self._link_target(self.active)
-                self.receipts.mkdir(parents=True, exist_ok=True)
-                _write_json(self.receipts / f"{generation_id}.json", receipt)
-                self.state.mkdir(parents=True, exist_ok=True)
-                _write_json(
-                    self.state / "current.json",
-                    {
-                        "schema_version": 1,
-                        "active_generation": generation_id,
-                        "last_known_good_generation": previous.name if previous else None,
-                        "rollback_hold": False,
-                        "updated_at": receipt["promoted_at"],
-                    },
-                )
-                self._prune_generations(keep=5)
-                if previous is not None:
-                    self._replace_link(self.last_known_good, previous)
-                self._replace_link(self.active, generation)
+                self._prune_generations(keep=5, candidate=generation)
+                with self.handoff.prepare(selection) if self.handoff else nullcontext():
+                    previous = self._link_target(self.active)
+                    self.receipts.mkdir(parents=True, exist_ok=True)
+                    _write_json(self.receipts / f"{generation_id}.json", receipt)
+                    self.state.mkdir(parents=True, exist_ok=True)
+                    _write_json(
+                        self.state / "current.json",
+                        {
+                            "schema_version": 1,
+                            "active_generation": generation_id,
+                            "last_known_good_generation": previous.name if previous else None,
+                            "rollback_hold": False,
+                            "updated_at": receipt["promoted_at"],
+                        },
+                    )
+                    if previous is not None:
+                        self._replace_link(self.last_known_good, previous)
+                    self._replace_link(self.active, generation)
                 promoted = True
                 result = {**receipt, "generation_selection": selection.to_dict()}
+                if self.handoff:
+                    result["activated_in_process"] = True
                 if completion is not None:
                     completion(result)
                 return result
@@ -556,6 +574,8 @@ class ContentDeploymentStore:
         ``completion`` runs after selection while this operation still owns the
         refresh lease so callers can durably supersede pending refresh receipts.
         """
+        actor = _required_text(actor, "rollback actor")
+        reason = _required_text(reason, "rollback reason")
         with self._content_refresh_lease():
             active, active_quarantine = self._reconcile_link(self.active)
             lkg, lkg_quarantine = self._reconcile_link(self.last_known_good)
@@ -606,7 +626,12 @@ class ContentDeploymentStore:
                         f"was quarantined as {quarantine['generation'] if quarantine else 'unknown'}."
                     ),
                 ) from exc
-            self._replace_link(self.active, lkg)
+            with (
+                self.handoff.prepare(GenerationSelection.from_generation(lkg))
+                if self.handoff
+                else nullcontext()
+            ):
+                self._replace_link(self.active, lkg)
             if active is not None:
                 self._replace_link(self.last_known_good, active)
             receipt = {
@@ -615,8 +640,8 @@ class ContentDeploymentStore:
                 "status": "active",
                 "active_generation": lkg.name,
                 "last_known_good_generation": active.name if active else None,
-                "actor": _required_text(actor, "rollback actor"),
-                "reason": _required_text(reason, "rollback reason"),
+                "actor": actor,
+                "reason": reason,
                 "generation_verification": verification,
                 "recorded_at": _iso(self._clock()),
             }
@@ -1073,12 +1098,15 @@ class ContentDeploymentStore:
         state["updated_at"] = _iso(self._clock())
         _write_json(self.state / "current.json", state)
 
-    def _prune_generations(self, *, keep: int) -> None:
+    def _prune_generations(self, *, keep: int, candidate: Path) -> None:
         protected = {
             target
             for link in (self.active, self.last_known_good)
             if (target := self._link_target(link)) is not None
         }
+        protected.add(candidate)
+        if self.handoff:
+            protected.update(self.generations / name for name in self.handoff.pinned())
         generations = sorted(
             (path for path in self.generations.iterdir() if path.is_dir()),
             key=lambda path: path.stat().st_mtime,

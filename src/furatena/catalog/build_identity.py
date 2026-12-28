@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from furatena.catalog.channel_manifest import catalog_fingerprint
+from furatena.catalog.content_deployment import current_generation
 
 _RAILWAY_BUILD = Path("/opt/furatena-railway-build")
 _PACKAGES = ("bengal-chirp", "bengal-pounce")
@@ -34,7 +35,7 @@ def _railway_build() -> tuple[str, str] | None:
 def _content_identity() -> dict[str, Any]:
     state_root = os.environ.get("FURA_CONTENT_STATE_ROOT", "/data/furatena").strip()
     root = Path(state_root).expanduser()
-    running_generation = os.environ.get("FURA_ACTIVE_CONTENT_GENERATION", "").strip()
+    running_generation = current_generation()
     if running_generation and re.fullmatch(r"[A-Za-z0-9._-]{1,128}", running_generation):
         receipt = root / "generations" / running_generation / "receipt.json"
     else:
