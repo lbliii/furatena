@@ -9360,7 +9360,7 @@ main#author-studio-workspace form:has(#studio-profile) {
   color: var(--fura-text);
   font-weight: 600;
 }
-.fura-panel-bar label:has(input) {
+label:has(> [data-live-preview]) {
   display: inline-flex;
   align-items: center;
   gap: var(--fura-spacing-xs);
@@ -9368,7 +9368,8 @@ main#author-studio-workspace form:has(#studio-profile) {
   color: var(--fura-text-muted);
   font-weight: 500;
 }
-.fura-panel-bar input { accent-color: var(--fura-accent); }
+[data-live-preview] { accent-color: var(--fura-accent); }
+.fura-page-options label:has(> [data-live-preview]) { min-height: var(--studio-tool); }
 .chirp-theme-author-studio__split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -9413,6 +9414,27 @@ main#author-studio-workspace:not([data-view]) :is(.chirp-theme-author-studio__ed
   padding: var(--studio-gutter);
   overflow: auto;
   min-height: 0;
+}
+/* In a single narrow pane the toggle lives in Page options. Give the
+   article the full reading column, keeping exceptional states in view. */
+main#author-studio-workspace[data-view="preview"]:has(.fura-page-options [data-live-preview]) {
+  & > header h1, & > .fura-profile, & > [data-content-profile] { display: none; }
+  & .chirp-theme-author-studio__preview {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  & .chirp-theme-docs-layout__article { padding: 0; }
+  & .chirp-theme-author-studio__preview .fura-panel-bar { display: contents; }
+  & [data-preview-state] { padding-block-end: var(--studio-gap); }
+  & [data-preview-state="current"] {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    padding: 0;
+  }
 }
 @container studio (width <= 47.5rem) {
   main#author-dashboard .fura-studio-kicker { display: none; }

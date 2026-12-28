@@ -2397,10 +2397,21 @@ async def test_studio_from_reader_preserves_metadata_and_previews_without_saving
         await body.fill("## Updated on mobile")
         await page.route("**/studio/save", lambda route: route.fulfill(status=413), times=1)
         await page.get_by_role("button", name="Preview", exact=True).click()
-        await expect(preview).to_contain_text("512 KiB")
-        await page.get_by_label("Live preview").uncheck()
-        await page.get_by_label("Live preview").check()
+        await expect(preview.get_by_text("512 KiB", exact=False)).to_be_in_viewport()
+        options = page.locator(".fura-page-options")
+        await options.locator("summary").click()
+        await options.get_by_label("Live preview").uncheck()
+        await options.locator("summary").click()
+        await expect(preview.get_by_text("Saved preview")).to_be_in_viewport()
+        await options.locator("summary").click()
+        await options.get_by_label("Live preview").check()
+        await options.locator("summary").click()
         await expect(preview).to_contain_text("Updated on mobile")
+        await page.set_viewport_size({"width": 1024, "height": 844})
+        await expect(preview.get_by_label("Live preview")).to_be_visible()
+        await expect(preview.get_by_label("Live preview")).to_be_checked()
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await expect(options.get_by_label("Live preview")).to_be_attached()
         await expect(body).to_be_hidden()
         await page.get_by_role("button", name="Write", exact=True).click()
         await expect(body).to_have_value("## Updated on mobile")
@@ -2511,8 +2522,21 @@ async def test_new_draft_preview_link_on_touch(
         before = await body.evaluate(position)
         assert before[0] > 0
         await page.get_by_role("button", name="Preview", exact=True).tap()
-        link = page.get_by_label("Rendered preview").get_by_role("link", name="Read next")
+        preview = page.get_by_label("Rendered preview")
+        link = preview.get_by_role("link", name="Read next")
         await expect(link).to_have_css("text-decoration-line", "underline")
+        await expect(page.get_by_role("heading", name="Guide", exact=True)).to_have_count(1)
+        await expect(page.get_by_text("Start from an outline")).to_be_hidden()
+        # Only the writing toolbar sits between the site header and the reading column.
+        assert await preview.locator("article").evaluate(
+            """article => {
+                const bar = document.querySelector(".fura-writing-bar").getBoundingClientRect();
+                const pane = article.getBoundingClientRect();
+                const text = article.querySelector(".docs-content").getBoundingClientRect();
+                return pane.top - bar.bottom <= 12 && innerHeight - pane.bottom <= 16 &&
+                  text.width >= bar.width - 2;
+            }"""
+        )
         async with context.expect_page() as opened:
             await link.tap()
         reader = await opened.value
@@ -2521,6 +2545,8 @@ async def test_new_draft_preview_link_on_touch(
         await expect(link).to_be_in_viewport()
         await page.get_by_role("button", name="Write", exact=True).tap()
         await expect(body).to_have_value(draft)
+        await expect(page.get_by_role("heading", name="Guide", exact=True)).to_be_visible()
+        await expect(page.get_by_text("Start from an outline")).to_be_visible()
         assert await body.evaluate(position) == before
         assert not (path.parent / "guide.md").exists()
     finally:
