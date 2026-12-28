@@ -8749,6 +8749,7 @@ main#author-studio-workspace[data-view] .chirp-theme-author-studio__split {
   text-align: start;
 }
 .fura-document-state:has([data-draft-retry]:not([hidden])) {
+  margin-block-start: var(--studio-unit);
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -3365,6 +3365,10 @@ async def test_studio_autosave_retries_and_discards_without_applying(
         assert await page.evaluate(guard)
         retry = page.get_by_role("button", name="Retry autosave")
         await expect(retry).to_have_text("Retry autosave")
+        assert await retry.evaluate("""button => {
+            const review = document.querySelector(".fura-review > summary");
+            return button.getBoundingClientRect().top > review.getBoundingClientRect().bottom;
+        }""")
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         await retry.tap()
         await expect(status).to_have_text("Private draft saved")
