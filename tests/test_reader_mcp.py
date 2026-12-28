@@ -175,3 +175,38 @@ async def test_reader_keeps_requested_edition_after_default_changes(
     assert first["passage"] in browser.text and "vermilion" not in browser.text
     full = await reader.get("/search?q=How+do+I+start+the+server%3F&channel=1.0.0")
     assert first["passage"] in full.text and "vermilion" not in full.text
+
+    # Feed the real responses for both releases through the site check.
+    from furatena.catalog.site_evals import SiteOptions, run_site_evals
+
+    answers = {"1.0.0": first, "latest": latest}
+    citations = {
+        item["node_id"]: await call(
+            reader, "read_citation", node_id=item["node_id"], revision=item["revision"]
+        )
+        for item in answers.values()
+    }
+
+    def replay(origin, name, arguments):
+        if name == "ask_docs":
+            return answers[arguments["edition"]]
+        return citations[arguments["node_id"]]
+
+    monkeypatch.setattr("furatena.catalog.reader_client.reader_tool", replay)
+    questions = tmp_path / "questions.json"
+    cases = [
+        {
+            "id": edition,
+            "question": question,
+            "edition": edition,
+            "targets": [answer["url"]],
+            "required": ["agent"],
+        }
+        for edition, answer in answers.items()
+    ]
+    questions.write_text(json.dumps({"version": 1, "cases": cases}))
+    options = SiteOptions(reader="https://reader.test")
+    report = run_site_evals(questions, options)
+    assert report["ok"], report
+    answers["1.0.0"] = latest
+    assert not run_site_evals(questions, options)["ok"]

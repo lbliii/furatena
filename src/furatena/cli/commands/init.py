@@ -837,7 +837,67 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
         if args.starter == "api-portal":
             files.update(_api_portal_files(args.name))
 
+    guide = (
+        "content/product/docs/get-started.md"
+        if args.starter == "multi-mount"
+        else "content/docs/guides/write-a-guide.md"
+    )
+    destination = (
+        "/docs/get-started/" if args.starter == "multi-mount" else "/docs/guides/write-a-guide/"
+    )
+    files[guide] += """
+## Count the steps
+
+Compare the printed count with the number of steps in your guide.
+
+```python
+print(len(["write", "preview"]))
+```
+
+```output
+2
+```
+"""
+    files["questions.json"] = (
+        json.dumps(
+            {
+                "version": 1,
+                "cases": [
+                    {
+                        "id": "step-count",
+                        "question": "Count the steps",
+                        "edition": "latest",
+                        "targets": [destination + "#count-the-steps"],
+                        "source": guide,
+                        "example": guide,
+                        "required": ["link"],
+                        "optional": ["search", "agent", "example"],
+                    }
+                ],
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     files.update(_repository_files(args.starter, args.name, skin=skin))
+    files["README.md"] += f"""
+## Check your guide
+
+After building, run `{DEFAULT_SPEC.run("evals --questions questions.json --public-dir public")}`.
+Rename **Count the steps**, rebuild and check again. Restore the heading
+or update the link in `questions.json`. Pages checks this before uploading.
+
+Review every Python example in `{guide}` first. On a trusted checkout,
+add `--run-reviewed {guide}` to the check. Change the expected
+output from 2 to 3 to see the example fail even when the heading still works.
+Restore 2. Code runs with your permissions. CI never opts in automatically.
+
+For browser search install Playwright and Chromium and add `--preview`
+with the URL of the running static preview. For agent evidence add
+`--reader` with your public MCP reader origin. Static hosting alone has no MCP server.
+Move a check from optional to required only when that evidence is available.
+"""
+
     if args.updates != "pinned":
         from furatena.catalog.site_upgrade import POLICY, WORKFLOW, policy_text
         from furatena.catalog.upgrade_workflow import workflow

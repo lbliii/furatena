@@ -35,6 +35,8 @@ jobs:
             fi
           fi
           @@BUILD@@
+      - name: Check guide destinations before publishing
+        run: @@SITE_EVALS@@
       - uses: actions/upload-pages-artifact@v5
         with:
           path: @@PUBLIC_DIR@@

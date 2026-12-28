@@ -3,6 +3,9 @@
 Furatena publishes Markdown guides as a searchable website. Try a small edit
 to the starter guide. Give readers a way to check that a command worked.
 
+Already have a site? [Check one guide on your current host](content/furatena/docs/operations/check-and-lint.md#test-a-guide-you-already-have)
+with a build that includes `fura evals --questions`.
+
 ## Quickstart
 
 Install [uv](https://docs.astral.sh/uv/). The first command gets free-threaded

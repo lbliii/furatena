@@ -207,6 +207,7 @@ exit codes in both terminal and JSON modes.
 - `fura scorecard --json`
 - `fura recipes --json`
 - `fura evals --json`
+- `fura evals --questions questions.json --public-dir public --json`
 - `fura mcp --describe --json`
 - `fura author new|status|validate|inspect-public|edit|draft|publish|unpublish|archive --json`
 - `fura theme list --json`
@@ -350,6 +351,8 @@ and `operation` fields. Compatibility is preserved: configuration/content/access
 policy errors remain `ValueError` subclasses, missing frozen catalogs remain a
 `FileNotFoundError`, denied access remains a `PermissionError`, and source/export
 failures remain `RuntimeError` subclasses.
+
+[`fura evals --questions FILE`](../content/furatena/docs/operations/check-and-lint.md#test-a-guide-you-already-have) selects the standalone version 1 site suite. It reports `data.coverage` by check and `data.site_cases` by ID. Required skips and check failures return validation errors. Invalid input and unmatched case filters return configuration errors. Network and execution are opt-in. Treat raw reports and previous observations as private. The [field trial](SITE_TRIAL.md) uses separate human judgments to assess outcomes.
 
 `fura evals --json` runs deterministic, fixture-style agent evaluations through the Milo MCP adapter. The lightweight suite covers prose retrieval, API operation discovery, private-content boundaries, version/channel metadata, stale-impact reports, multi-mount hubs, tool selection, and author workflows without paid model calls. Use `--include-private --category author_workflows` to exercise draft dry-run, publish preview, validation-error repair, failed-publish remediation, and a reversible publish/unpublish retrieval-boundary check.
 

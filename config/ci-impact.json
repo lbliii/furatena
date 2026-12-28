@@ -395,6 +395,7 @@
         "scripts/lint_raise_messages.py",
         "scripts/check_changelog_fragments.py",
         "scripts/check_mcp_evidence.py",
+        "scripts/compare_site_trials.py",
         "scripts/plan_release_channels.py",
         "scripts/verify/**"
       ],
@@ -768,6 +769,8 @@
       "paths": [
         "src/furatena/catalog/agent_*.py",
         "src/furatena/catalog/mcp*.py",
+        "src/furatena/catalog/reader_client.py",
+        "src/furatena/catalog/site_evals.py",
         "src/furatena/catalog/eval_datasets/**",
         "src/furatena/catalog/retrieval_*.py",
         "src/furatena/catalog/embed*.py",
@@ -852,6 +855,8 @@
         "src/furatena/catalog/lifecycle.py",
         "src/furatena/catalog/link*.py",
         "src/furatena/catalog/mcp*.py",
+        "src/furatena/catalog/reader_client.py",
+        "src/furatena/catalog/site_evals.py",
         "src/furatena/catalog/observability.py",
         "src/furatena/catalog/operation*.py",
         "src/furatena/catalog/packaging.py",

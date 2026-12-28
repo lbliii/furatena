@@ -294,7 +294,7 @@ Exact rule-id index:
 - `fura.agent_safety.private_leak`, `fura.agent_safety.stale_context`
 - `fura.api`, `fura.author`, `fura.author.authorization`, `fura.author.conflict`, `fura.author.csrf`, `fura.author.method`, `fura.author.target`
 - `fura.studio_review.preview`, `fura.studio_review.rejected`, `fura.studio_review.conflict`, `fura.studio_review.provider`, `fura.studio_review.visibility`
-- `fura.check`, `fura.content`, `fura.content_deployment`, `fura.dcp`, `fura.docs_reference.drift`, `fura.evals.*`, `fura.evals.retrieval_regression`
+- `fura.check`, `fura.content`, `fura.content_deployment`, `fura.dcp`, `fura.docs_reference.drift`, `fura.evals.*`, `fura.evals.input`, `fura.evals.retrieval_regression`
 - `fura.docs_quality.*`, `fura.docs_quality.exemption`
 - `fura.impact.stale_public_output`, `fura.lifecycle`, `fura.mcp`, `fura.mcp.author`, `fura.mcp.privileged_token`, `fura.mcp.rate_limit`
 - `fura.identity.*`
