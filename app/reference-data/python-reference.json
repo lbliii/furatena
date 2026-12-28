@@ -5608,6 +5608,43 @@
           "url": "/api/furatena/catalog/content_deployment/#furatenacatalogcontent_deploymentgenerationselectionrequire_runtime"
         },
         {
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.content_deployment.ReaderHandoff",
+          "url": "/api/furatena/catalog/content_deployment/#furatenacatalogcontent_deploymentreaderhandoff"
+        },
+        {
+          "annotations": {
+            "return": "AbstractContextManager[None]",
+            "selection": "GenerationSelection"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.content_deployment.ReaderHandoff.prepare",
+          "signature": "def prepare(self, selection: GenerationSelection) -> AbstractContextManager[None]",
+          "url": "/api/furatena/catalog/content_deployment/#furatenacatalogcontent_deploymentreaderhandoffprepare"
+        },
+        {
+          "annotations": {
+            "return": "set[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.content_deployment.ReaderHandoff.pinned",
+          "signature": "def pinned(self) -> set[str]",
+          "url": "/api/furatena/catalog/content_deployment/#furatenacatalogcontent_deploymentreaderhandoffpinned"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.content_deployment.current_generation",
+          "signature": "def current_generation() -> str",
+          "url": "/api/furatena/catalog/content_deployment/#furatenacatalogcontent_deploymentcurrent_generation"
+        },
+        {
           "description": "Stage, validate, freeze, promote, reconcile, and roll back generations.",
           "kind": "class",
           "qualified_name": "furatena.catalog.content_deployment.ContentDeploymentStore",
@@ -14422,6 +14459,62 @@
         }
       ],
       "url": "/api/furatena/catalog/loader/"
+    },
+    {
+      "description": "Keep one HTTP listener while replacing a verified, frozen reader.\n\nOnly the managed single-worker server installs this dispatcher. The content\nlease serializes writers. App construction runs in the publishing thread,\nwhile Chirp startup, requests and shutdown run on the serving event loop.",
+      "name": "furatena.catalog.managed_reader",
+      "source_path": "src/furatena/catalog/managed_reader.py",
+      "symbols": [
+        {
+          "description": "Dispatch each complete ASGI request, including streams, to one generation.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.managed_reader.ManagedReader",
+          "signature": "ManagedReader(generation: str, initial: App, build: Callable[[GenerationSelection], App])",
+          "url": "/api/furatena/catalog/managed_reader/#furatenacatalogmanaged_readermanagedreader"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.managed_reader.ManagedReader.start",
+          "signature": "async def start(self) -> None",
+          "url": "/api/furatena/catalog/managed_reader/#furatenacatalogmanaged_readermanagedreaderstart"
+        },
+        {
+          "annotations": {
+            "return": "None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.managed_reader.ManagedReader.close",
+          "signature": "async def close(self) -> None",
+          "url": "/api/furatena/catalog/managed_reader/#furatenacatalogmanaged_readermanagedreaderclose"
+        },
+        {
+          "annotations": {
+            "return": "set[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.managed_reader.ManagedReader.pinned",
+          "signature": "def pinned(self) -> set[str]",
+          "url": "/api/furatena/catalog/managed_reader/#furatenacatalogmanaged_readermanagedreaderpinned"
+        },
+        {
+          "annotations": {
+            "return": "Iterator[None]",
+            "selection": "GenerationSelection"
+          },
+          "description": "Start before mutating selectors. Retire only after the last response.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.managed_reader.ManagedReader.prepare",
+          "signature": "def prepare(self, selection: GenerationSelection) -> Iterator[None]",
+          "url": "/api/furatena/catalog/managed_reader/#furatenacatalogmanaged_readermanagedreaderprepare"
+        }
+      ],
+      "url": "/api/furatena/catalog/managed_reader/"
     },
     {
       "description": "Minimal MCP server for exposing a Furatena catalog to local agents.",
