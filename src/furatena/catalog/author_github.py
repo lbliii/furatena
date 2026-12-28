@@ -238,6 +238,20 @@ class GitHubReviewTransport:
                     "Studio delivery requires a private repository, HTTPS live origin, independent operator token and comma-separated GitHub reviewer IDs."
                 )
             self.reviewers = frozenset(map(int, reviewers.split(",")))
+        from furatena.catalog._studio_preview import PreviewIssuer
+
+        self.preview_issuer = None
+        if env.get("FURA_STUDIO_PREVIEW_ORIGIN") or env.get("FURA_STUDIO_PREVIEW_SECRET"):
+            self.preview_issuer = PreviewIssuer.from_environment(target, env)
+            if (
+                self.public_path
+                or self.preview_issuer.origin == self.live_origin
+                or self.preview_issuer.key
+                in (self._key, token.encode(), self.delivery_token.encode())
+            ):
+                raise AuthorReviewConfigError(
+                    "Use a private repository, separate preview origin and independent preview secret."
+                )
         self.source_base = self.base
         self.api = GitHubAPI(target.repository, token)
 

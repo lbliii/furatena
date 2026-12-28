@@ -368,6 +368,11 @@ def _review_group(
             else "Check the GitHub review and retry."
         }, 409
     details: dict[str, Any] = receipt.to_dict()
+    if receipt.state == "open" and receipt.pull_number and transport.preview_issuer:
+        details["preview_url"], details["preview_token"] = transport.preview_issuer.issue(
+            receipt.pull_number, receipt.head_commit, plans[0].node.url
+        )
+        details["full_site_preview"] = True
     if receipt.merged and observe:
         from furatena.catalog._studio_publication import verify_release
 

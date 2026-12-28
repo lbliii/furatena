@@ -561,6 +561,13 @@ def register_public_routes(docs: Any, app: App) -> None:
 
     @app.route("/preview-manifest.json", referenced=True)
     def preview_manifest_json(request: Request):
+        if self._preview_access is not None and self.preview_environment is not None:
+            return _content_json(
+                {
+                    "schema": "furatena.studio-preview.v1",
+                    **self.preview_environment.template_context,
+                }
+            )
         status = operational_status(self)
         manifest = runtime_railway_preview_manifest(self, status)
         if manifest is None:
@@ -1120,6 +1127,17 @@ def register_author_routes(docs: Any, app: App) -> None:
             ),
             status_only=service.supports_status and form.get("review_action") != "submit",
         )
+        if (
+            receipt.ok
+            and receipt.state == "open"
+            and receipt.pull_number
+            and is_public_node(node)
+            and (issuer := getattr(service.transport, "preview_issuer", None))
+        ):
+            from dataclasses import replace
+
+            url, password = issuer.issue(receipt.pull_number, receipt.head_commit, node.url)
+            receipt = replace(receipt, preview_url=url, preview_token=password)
         if receipt.merged and (origin := getattr(service.transport, "live_origin", "")):
             receipt = await asyncio.to_thread(
                 verify_publication, origin, receipt, self, node, source_text

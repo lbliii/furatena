@@ -448,7 +448,7 @@
       if (needsGitHub) { github.dataset.nextStep = ""; body.append(github); }
       else details.append(github);
       if (receipt.preview_url && receipt.preview_token && !closed && !receipt.merged) {
-        body.append(link("Protected preview", receipt.preview_url));
+        body.append(link(receipt.full_site_preview ? "Preview full site" : "Protected preview", receipt.preview_url));
         const access = folder("Share preview access");
         const password = el("input");
         password.type = "text";

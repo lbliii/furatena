@@ -367,6 +367,7 @@ ci-contract:
 		tests/test_author_review.py \
 		tests/test_author_github.py \
 		tests/test_studio_delivery.py \
+		tests/test_studio_preview.py \
 		tests/test_team_store.py \
 		tests/test_signin.py \
 		tests/test_author_authorization.py \
