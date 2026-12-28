@@ -1408,6 +1408,87 @@
           "nargs": 0,
           "required": false,
           "type": "bool"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Version 1 site question JSON. Use --category to select case IDs.",
+          "label": "--questions",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": "",
+          "help": "Trusted browser preview base URL. Requires Playwright and Chromium.",
+          "label": "--preview",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Check direct heading links in this static output directory.",
+          "label": "--public-dir",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": "",
+          "help": "Anonymous public MCP reader origin for cited answers.",
+          "label": "--reader",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Site-relative search URL with {question} and optional {edition}.",
+          "label": "--search-path",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "First search result link selector.",
+          "label": "--result-selector",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Visible explicit no-results indicator selector.",
+          "label": "--empty-selector",
+          "nargs": null,
+          "required": false,
+          "type": "str"
+        },
+        {
+          "choices": [],
+          "default": [],
+          "help": "Execute Python examples in this trusted file only. Repeatable. Not sandboxed.",
+          "label": "--run-reviewed",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Compare with a prior site evaluation JSON report.",
+          "label": "--baseline",
+          "nargs": null,
+          "required": false,
+          "type": "Path"
         }
       ],
       "url": "/docs/reference/generated-cli-config/#fura-evals"

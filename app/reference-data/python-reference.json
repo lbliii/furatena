@@ -25755,6 +25755,27 @@
       "url": "/api/furatena/catalog/rate_limit/"
     },
     {
+      "description": "Anonymous public reader calls shared by Studio and release checks.",
+      "name": "furatena.catalog.reader_client",
+      "source_path": "src/furatena/catalog/reader_client.py",
+      "symbols": [
+        {
+          "annotations": {
+            "arguments": "dict[str, str]",
+            "name": "str",
+            "origin": "str",
+            "return": "dict[str, Any]"
+          },
+          "description": "Run a public reader question without sending the deployment credential.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.reader_client.reader_tool",
+          "signature": "def reader_tool(origin: str, name: str, arguments: dict[str, str]) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/reader_client/#furatenacatalogreader_clientreader_tool"
+        }
+      ],
+      "url": "/api/furatena/catalog/reader_client/"
+    },
+    {
       "description": "Public Docs reader roles, component hooks and data-only color variants.",
       "name": "furatena.catalog.reader_contract",
       "source_path": "src/furatena/catalog/reader_contract.py",
@@ -30684,6 +30705,55 @@
         }
       ],
       "url": "/api/furatena/catalog/signin_store/"
+    },
+    {
+      "description": "Run site-owned release questions without loading an application or author credentials.",
+      "name": "furatena.catalog.site_evals",
+      "source_path": "src/furatena/catalog/site_evals.py",
+      "symbols": [
+        {
+          "annotations": {
+            "baseline": "Path | None",
+            "empty_selector": "str",
+            "filters": "tuple[str, ...]",
+            "preview": "str",
+            "public_dir": "Path | None",
+            "reader": "str",
+            "result_selector": "str",
+            "reviewed": "tuple[Path, ...]",
+            "search_path": "str"
+          },
+          "description": "",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.site_evals.SiteOptions",
+          "signature": "SiteOptions(public_dir=None, preview='', reader='', search_path='/search/?q={question}', result_selector='#search-results-panel .search-page__result-link', empty_selector='.search-results-empty__title', reviewed=(), baseline=None, filters=())",
+          "url": "/api/furatena/catalog/site_evals/#furatenacatalogsite_evalssiteoptions"
+        },
+        {
+          "annotations": {
+            "path": "Path",
+            "return": "list[Json]"
+          },
+          "description": "",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.site_evals.load_questions",
+          "signature": "def load_questions(path: Path) -> list[Json]",
+          "url": "/api/furatena/catalog/site_evals/#furatenacatalogsite_evalsload_questions"
+        },
+        {
+          "annotations": {
+            "options": "SiteOptions",
+            "path": "Path",
+            "return": "Json"
+          },
+          "description": "Report each requested check, including missing evidence, without implicit network access.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.site_evals.run_site_evals",
+          "signature": "def run_site_evals(path: Path, options: SiteOptions) -> Json",
+          "url": "/api/furatena/catalog/site_evals/#furatenacatalogsite_evalsrun_site_evals"
+        }
+      ],
+      "url": "/api/furatena/catalog/site_evals/"
     },
     {
       "description": "Request-local settings operations for the signed author session.\n\nEach proposal covers one settings document. Immutable review IDs bind the proposed bytes,\nthe site, the proposer and the exact source revision. The existing POSIX store\nserializes target replacement across cooperating threads and processes.",

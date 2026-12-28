@@ -10,7 +10,7 @@
       "root": ".",
       "mount": "furatena",
       "url_prefix": "",
-      "revision": "sha256:5c5eceb2fdb79d8aef9839754a38c7fa20ad735589757d129a923994c5d664e8",
+      "revision": "sha256:92a6e5b27594a309a780424d08ead6e56ba74bfc2639e910c309c1d1ac9c98d5",
       "sources": [
         {
           "path": "content/furatena/docs/get-started/installation.md",
@@ -34,7 +34,7 @@
         },
         {
           "path": "content/furatena/docs/reference/integrator-operations.md",
-          "sha256": "ad8f7b3788d9ef3b53b7370018681f8427334830c024fde5acb7fdbfa6d4ec70"
+          "sha256": "76bd4ec3a9fd7a0878091e757fe9601446c41c3a435e783036832b1cf325d5b3"
         },
         {
           "path": "content/furatena/releases/_index.md",
