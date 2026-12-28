@@ -8711,13 +8711,11 @@ main#author-studio-workspace[data-view] .chirp-theme-author-studio__split {
 }
 .fura-review [data-draft-actions] small:first-child {
   flex: 1;
-  /* Clip the directory first and preserve the filename on narrow screens. */
-  direction: rtl;
-  text-align: left;
+  min-width: 0;
+  text-align: start;
   color: var(--fura-text-muted);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .fura-review [data-draft-actions] [form="author-studio-form"] {
   padding-inline: var(--fura-spacing-sm);
@@ -8785,6 +8783,22 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
   cursor: pointer;
 }
 .fura-menu summary::-webkit-details-marker { display: none; }
+.fura-review > summary {
+  padding-inline: var(--studio-gap);
+  color: var(--fura-accent);
+  background: var(--studio-tint);
+}
+@container studio (width <= 30rem) {
+  .fura-review > summary { padding-inline: var(--studio-unit); }
+  .fura-review > summary svg { display: none; }
+}
+@container studio (width <= 26rem) {
+  /* An open section has an extra control and already belongs to a file. */
+  .fura-writing-bar:has([data-whole-page]:not([hidden])) .fura-review > summary {
+    & svg { display: block; }
+    & span { display: none; }
+  }
+}
 .fura-writing-bar :is(a, button[type="button"]):hover,
 .fura-menu summary:hover, .fura-menu[open] > summary, .fura-writing-bar button[aria-pressed="true"] {
   background: var(--studio-tint);
@@ -9264,6 +9278,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset 0 0 0 1p
 @container studio (width <= 47.5rem) {
   .fura-writing-bar { --writing-gap: 0px; gap: var(--writing-gap); }
   .fura-studio-crumb { padding: 0; border: 0; }
+  .fura-review { margin-inline-start: var(--studio-unit); }
   .fura-document-state { font-size: .75rem; padding-inline-end: var(--studio-unit); }
   .fura-format-tools .fura-popover { gap: 0; padding: var(--studio-unit); }
   #studio-visual .ProseMirror :is(ul,ol) { padding-inline-start: 1.5rem; }

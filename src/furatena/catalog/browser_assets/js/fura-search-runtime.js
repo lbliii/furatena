@@ -708,7 +708,7 @@
         var view = studio.dataset.view === "preview" ? "write" : "preview";
         if (view === "preview") action(bar?.querySelector('[data-visual-action="insert"]'), null, "block component");
         action(bar?.querySelector('[data-studio-view="' + view + '"]'), null, "view");
-        action(bar?.querySelector(".fura-review:not([open]) > summary"), null, "changes");
+        action(bar?.querySelector(".fura-review:not([open]) > summary"), null, "changes save file");
       } else if (pages) {
         action(pages.querySelector(".fura-new-page:not([open]) > summary"), null, "create");
         action(pages.querySelector('a[href="#workspace-health"]'), null, "diagnostics");

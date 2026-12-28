@@ -28,8 +28,8 @@ existing page in Author Studio with
 Studio autosaves private drafts on the author server for seven days after the
 last edit. Wait for **Private draft saved** before leaving. To resume, search
 **Pages** by title or path and choose **Resume** under **Private drafts**.
-Open **Review** and select
-**Update file** or **Create file** to write and reindex the file. Writes require a POST
+For a new page, choose **Review & save → Create file**. For an existing page,
+choose **Review → Update file**. Studio writes and reindexes the file. Writes require a POST
 with the signed session and CSRF proof rendered by the app. Keep author mode loopback-only unless
 an authenticated role and deployment boundary protect it.
 

@@ -170,7 +170,8 @@ input = true
         </div>
       </details>
       <details class="fura-menu fura-review">
-        <summary aria-label="Review" title="Review">{{ docs_icon('review') }}</summary>
+        {% let review_label = "Review & save" if author_studio.mode == "create" else "Review" %}
+        <summary aria-label="{{ review_label }}" title="{{ review_label }}">{{ docs_icon('review') }}<span>{{ review_label }}</span></summary>
         <div class="fura-popover">
           {% if author_studio.review.can_inspect %}
           <section data-impact hidden aria-label="Public output" hx-boost="false">
