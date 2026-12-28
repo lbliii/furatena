@@ -10,9 +10,9 @@ Template and rendered-content trust boundaries are inventoried in
 
 ## Write in Studio
 
-In the Docs layout, choose **Edit page** in the author bar or **Pages** to search the default source by title, path and visibility. The list covers editable Markdown pages. Use **Site health** for import and validation issues across sources. A public reader or static export has no author controls.
+In the Docs layout, choose **Edit page** in the author bar or **Pages** to search the default source by title, path and visibility. The list shows recent private drafts above saved Markdown pages. Use **Site health** for import and validation issues across sources. A public reader or static export has no author controls.
 
-For a new page, choose **New page**, type the title and press Enter. Studio suggests an address under the docs folder and places the cursor below the title. Use **Edit page path** to change the address. When an address is unavailable, the path opens for correction and the title stays in place. Use **Start from an outline** to choose a content profile. Choose **Review → Create file** to write the draft file. An existing page opens with its saved visibility.
+Choose **New page** and type a title. Check **Page path** below the title and change the suggested address if needed. Press Enter to start writing below the title. If that address is taken, correct the path without retyping the title. Use **Start from an outline** to choose a content profile. Choose **Review → Create file** to write the draft file. An existing page opens with its saved visibility.
 
 Click a plain paragraph on an editable page to write in the reading column. Escape returns to reading. Links and text selection retain their usual behavior. **Edit page** and **Pages** open a focused writing column in **Visual**. Select text for formatting controls, open **Formatting** from the toolbar, or press Ctrl/⌘ K to add a link. Studio autosaves privately. Press Ctrl/⌘ S to send the draft immediately. Use the eye icon to preview and the pencil to return. Open **Page options** (•••) for **Split** on wider screens, **Jump to heading**, word count, visibility and the source path.
 
@@ -66,7 +66,7 @@ The import requires publisher access on a writable filesystem site. Choose a sti
 
 Visual mode uses the author server to parse the body. It keeps untouched source blocks and their original Markdown. Unfamiliar directives, nested structures and raw HTML stay in labeled **Source block** panels. Choose **Edit source** to select the corresponding Markdown. For a draft over 512 KiB or a failed conversion, continue in Body or Source. Without JavaScript, use the source form.
 
-**Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Use [review](STUDIO_REVIEW.md) to submit the file or the current draft.
+Opening **Split** turns on **Live preview**. Using **Preview** or **Live preview** sends draft Markdown to the current author server for rendering. This does not write a file, start a review or deploy anything. The draft preview is a simplified reading view with inactive links and controls. Clear **Live preview** to see the saved rendering. Use [review](STUDIO_REVIEW.md) to submit the file or the current draft.
 
 ### Edit one section
 
@@ -76,11 +76,13 @@ Only unique top-level Markdown headings with verified source positions get links
 
 ### Recover interrupted work
 
-With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Wait for **Draft saved** before leaving. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
+With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Wait for **Private draft saved** before leaving. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
 
-Reopening a page resumes a single matching draft. The same tab also remembers numeric selection and scroll positions for that draft revision and editing mode when session storage is available. If there are competing drafts or the file has changed, use **Recover drafts** to compare copies. **Restore** loads a matching revision. Copy edits from an older revision manually. **Pages → Recover drafts** also lists new pages without files.
+Search **Pages** by title or path and choose **Resume** under **Private drafts**, even before you create a file. With session storage available, the same tab remembers the editing mode, selection and scroll position for that draft revision.
 
-Open **Review** to discard your private draft or select **Update file** to apply it. Applying to an existing public page updates the public source. Creating a new file gives it draft visibility. Review submission and visibility changes each require a separate action. Without JavaScript, use the explicit source form instead of autosave.
+If Studio offers **Compare**, check the copies before choosing **Restore**. When the file has changed, copy your edits into the latest version manually. **Pages → Recover drafts** lists all your private copies, including older ones.
+
+Open **Review** to discard your private draft or select **Update file** to apply it. Applying to an existing public page updates the public source. Creating a new file gives it draft visibility. Wait for **Draft file saved**. To inspect a draft’s publication preview, choose **Review publishing**. Use **Back to changes** to return to the file actions. Review submission and visibility changes each require a separate action. Without JavaScript, use the explicit source form instead of autosave.
 
 Recovery uses private server state in `studio-recovery` under the runtime state root. Use durable storage outside the content tree and public output. Protect this directory and its backups like the source files. Copies are plaintext, limited to 512 KiB each and 40 active copies per writer and site. They expire after seven days of inactivity and are removed on the next recovery request. Local copies belong to the signed browser session. Losing the session or restarting a local server with an ephemeral secret prevents access. A verified gateway identity can retrieve copies across sessions on the same site and state store. Access is checked again on retrieval.
 

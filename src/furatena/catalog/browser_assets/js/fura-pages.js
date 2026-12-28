@@ -19,31 +19,18 @@
   function prepareNewPage(details) {
     const form = details.querySelector("form");
     const {title, slug} = form.elements;
-    const path = form.querySelector("#new-page-path");
-    const toggle = form.querySelector("[data-path-toggle]");
-    if (!toggle.hidden) return title.focus();
+    if (form.dataset.pathBound) return title.focus();
+    form.dataset.pathBound = "true";
     let manual = !!slug.value;
-    function expand(open) {
-      path.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
-    }
     function suggest() {
       if (manual) return;
       const name = title.value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
         .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       slug.value = name ? "docs/" + name : "";
-      toggle.title = slug.value || "Edit page path";
     }
-    toggle.hidden = false;
-    expand(manual);
-    toggle.onclick = () => {
-      expand(path.hidden);
-      (path.hidden ? title : slug).focus();
-    };
     title.oninput = suggest;
-    slug.oninput = () => { manual = !!slug.value; toggle.title = slug.value || "Edit page path"; };
-    slug.oninvalid = () => expand(true);
-    if (!manual) suggest();
+    slug.oninput = () => { manual = !!slug.value; };
+    suggest();
     (manual ? slug : title).focus();
   }
 
