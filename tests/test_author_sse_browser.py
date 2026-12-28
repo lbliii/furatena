@@ -369,7 +369,10 @@ async def _expect_review_toolbar(page: Page) -> None:
     await expect(review.locator("span")).to_be_visible()
     # Check actual text lines, since even a wrapped label can fit in a 40px target.
     problems = await toolbar.evaluate(
-        """bar => {
+        """async bar => {
+            // The resize event precedes the observer that moves Preview to Page options.
+            // Measure the following frame, after the toolbar has been laid out again.
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
             const minimum = matchMedia("(pointer: coarse), (width < 64rem)").matches ? 40 : 30;
             const bounds = bar.getBoundingClientRect();
             const issues = [];
