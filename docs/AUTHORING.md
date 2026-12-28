@@ -78,7 +78,7 @@ Only unique top-level Markdown headings with verified source positions get links
 
 ### Recover interrupted work
 
-With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Wait for **Private draft saved** before leaving. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
+With JavaScript enabled, Studio sends the full Markdown to the author server after a pause or during continuous typing. Before leaving, wait for **Private draft saved** or the toolbar checkmark on narrow screens. If autosave fails, keep the tab open and use **Retry autosave** or copy your work elsewhere.
 
 Search **Pages** by title or path and choose **Resume** under **Private drafts**, even before you create a file. With session storage available, the same tab remembers the editing mode, selection and scroll position for that draft revision.
 
