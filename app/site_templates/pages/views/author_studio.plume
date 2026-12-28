@@ -134,7 +134,7 @@ input = true
       </div>
       <div class="fura-document-state" role="status">
         <span data-recovery-state></span>
-        <span class="fura-save-state"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>{% if author_studio.saved %}Applied{% end %}</span>
+        <span class="fura-save-state"{% if author_studio.saved %} data-author-studio-saved="true"{% end %}>{% if author_studio.saved %}{{ 'Draft file saved' if author_studio.visibility == 'draft' else 'File updated' }}{% end %}</span>
       </div>
       <button type="button" data-draft-retry hidden title="Retry autosave" aria-label="Retry autosave">{{ docs_icon('restore') }}</button>
       <button type="button" data-open-recovery hidden aria-haspopup="dialog" aria-label="Recover drafts" title="Recover drafts">
@@ -477,7 +477,7 @@ input = true
     </form>
     <section class="chirp-theme-author-studio__preview" aria-label="Rendered preview">
       <div class="fura-panel-bar">
-        <span data-preview-state role="status">{% if author_studio.mode == "create" %}Draft title{% else %}Saved preview{% end %}</span>
+        <span data-preview-state role="status">{% if author_studio.mode == "create" %}Title only{% else %}Saved preview{% end %}</span>
         <label hidden title="Send draft Markdown to this site for rendering as you type"><input type="checkbox" data-live-preview> Live preview</label>
       </div>
       {% if author_studio.preview_html %}

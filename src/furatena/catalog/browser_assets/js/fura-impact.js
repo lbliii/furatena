@@ -129,8 +129,6 @@
     const apply = find("impact-apply");
     const token = form.elements._csrf_token.value;
     const slug = form.elements.slug.value;
-    const direct = studio.dataset.fileVisibility === "draft" && !studio.querySelector("#author-studio-review");
-    menu.toggleAttribute("data-direct", direct);
     let request, operation, compared, projection, applying = false;
     panel.hidden = menu.hidden = false;
 
@@ -191,15 +189,14 @@
           (dirty() ? "This saves your edits. " : "") + "Readers will see this page after the next deployment.";
         draw(list, data.surfaces, !confirming && !dirty() && !baseline);
         change.hidden = dirty() && isPublic;
-        back.hidden = !confirming || direct;
+        back.hidden = !confirming;
         apply.hidden = !confirming;
         plan.hidden = confirming || (dirty() && isPublic) || !["public", "draft"].includes(data.visibility);
         find("visibility-note").textContent = confirming ? "Local file only" :
           (isPublic ? "Public page" : "Draft page");
-        window.FuraAuthor.tool(plan, isPublic ? "unpublish" : "rocket",
-          isPublic ? "Review unpublishing" : "Review publishing");
+        plan.title = plan.textContent = isPublic ? "Review unpublishing" : "Review publishing";
         apply.textContent = isPublic ? "Make draft" : "Make public";
-        if (confirming && !direct) back.focus();
+        if (confirming) back.focus();
         else if (returning) plan.focus();
       } catch {
         if (!controller.signal.aborted) message.textContent = "Review unavailable. Reopen to retry.";
@@ -213,11 +210,7 @@
       menu.querySelector("summary").focus();
     };
     menu.ontoggle = () => {
-      if (menu.open && !applying) {
-        // Show the publication diff directly for local drafts. A configured
-        // review workflow always opens on the submission options first.
-        compare(direct ? "publish" : "edit");
-      }
+      if (menu.open && !applying) compare();
       else reset();
     };
     field.addEventListener("input", () => {

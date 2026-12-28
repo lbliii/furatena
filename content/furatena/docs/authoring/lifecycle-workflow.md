@@ -26,7 +26,9 @@ existing page in Author Studio with
 `/docs/_author/studio?new=1&slug=docs/proposed-page&title=Proposed%20page`.
 
 Studio autosaves private drafts on the author server for seven days after the
-last edit. Wait for **Draft saved** before leaving. Open **Review** and select
+last edit. Wait for **Private draft saved** before leaving. To resume, search
+**Pages** by title or path and choose **Resume** under **Private drafts**.
+Open **Review** and select
 **Update file** or **Create file** to write and reindex the file. Writes require a POST
 with the signed session and CSRF proof rendered by the app. Keep author mode loopback-only unless
 an authenticated role and deployment boundary protect it.
@@ -67,9 +69,9 @@ Reopening the page resets that baseline. **Public output** shows the current
 projection when there are no edits to compare. Studio compares one page up to
 512 KiB. It does not fetch a deployed site or expand file includes.
 
-A draft stays excluded from public output. **Review** opens a publication
-preview for a draft file. If a review service is configured, select **Review publishing**
-to inspect what will appear. **Make public** writes pending edits to the draft file
+A draft stays excluded from public output. To save edits while keeping a draft
+file private, choose **Review → Update file**. To see what publishing would add,
+choose **Review → Review publishing**. **Make public** writes pending edits to the draft file
 and checks the projected output again before changing visibility. On a public page, **Review unpublishing** shows
 what will disappear. Go back to cancel or confirm **Make public** or **Make draft**.
 Studio checks the saved revision again before changing the source. Deployment
