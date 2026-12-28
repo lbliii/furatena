@@ -58,18 +58,20 @@ def load_questions(path: Path) -> list[Json]:
         or not isinstance(raw["cases"], list)
         or not raw["cases"]
     ):
-        raise ValueError(f"{path}: expected version 1 and a nonempty cases array")
+        raise ValueError(f"{path}: expected version 1 and a nonempty cases array.")
     seen = set()
     for index, entry in enumerate(raw["cases"], 1):
         where = f"{path}: case {index}"
         if not isinstance(entry, dict):
-            raise ValueError(f"{where}: expected an object")
+            raise ValueError(f"{where}: each case must be a JSON object.")
         case = cast(Json, entry)
         if not isinstance(case.get("id"), str) or not re.fullmatch(r"[\w.-]{1,80}", case["id"]):
-            raise ValueError(f"{where}: supply a stable id")
+            raise ValueError(
+                f"{where}: supply a stable id using letters, digits, dots, underscores or hyphens."
+            )
         where += f" ({case['id']})"
         if case["id"] in seen:
-            raise ValueError(f"{where}: duplicate id")
+            raise ValueError(f"{where}: replace this duplicate id with a unique name.")
         seen.add(case["id"])
         if case.keys() - {
             "id",
@@ -82,7 +84,7 @@ def load_questions(path: Path) -> list[Json]:
             "example",
             "source",
         }:
-            raise ValueError(f"{where}: unknown field")
+            raise ValueError(f"{where}: remove the unknown field or correct its spelling.")
         q = case.get("question")
         edition = case.get("edition")
         if (
@@ -92,7 +94,7 @@ def load_questions(path: Path) -> list[Json]:
             or not isinstance(edition, str)
             or not re.fullmatch(r"[\w.-]{1,64}", edition)
         ):
-            raise ValueError(f"{where}: supply a question and edition")
+            raise ValueError(f"{where}: supply a printable question and a concrete edition.")
         targets = case.get("targets", [])
         if (
             ("abstain" in case and case["abstain"] is not True)
@@ -101,18 +103,18 @@ def load_questions(path: Path) -> list[Json]:
             or (not targets and not case.get("abstain"))
             or not all(_target(t) for t in targets)
         ):
-            raise ValueError(f"{where}: supply site-relative targets or abstain=true")
+            raise ValueError(f"{where}: supply site-relative targets or set abstain to true.")
         required = case.get("required")
         optional = case.get("optional", [])
         if not required or not _strings(required) or not _strings(optional):
-            raise ValueError(f"{where}: supply required checks and optional checks as arrays")
+            raise ValueError(f"{where}: supply required checks and optional checks as arrays.")
         checks = required + optional
         if len(set(checks)) != len(checks) or set(checks) - set(CHECKS):
-            raise ValueError(f"{where}: checks must be unique and chosen from {CHECKS}")
+            raise ValueError(f"{where}: checks must be unique and chosen from {CHECKS}.")
         if not targets and ("link" in checks or "example" in checks):
-            raise ValueError(f"{where}: abstention only applies to search or agent")
+            raise ValueError(f"{where}: abstention only applies to search or agent.")
         if ("example" in checks) != ("example" in case):
-            raise ValueError(f"{where}: pair the example check with a Markdown file")
+            raise ValueError(f"{where}: pair the example check with a Markdown file.")
         for field in ("source", "example"):
             if field in case:
                 name = case[field]
@@ -123,11 +125,11 @@ def load_questions(path: Path) -> list[Json]:
                     or Path(name).is_absolute()
                     or ".." in Path(name).parts
                 ):
-                    raise ValueError(f"{where}: {field} must be relative to the question file")
+                    raise ValueError(f"{where}: {field} must be relative to the question file.")
         if any(
             urlsplit(t).query and urlsplit(t).query.partition("=")[2] != edition for t in targets
         ):
-            raise ValueError(f"{where}: the target and selected edition disagree")
+            raise ValueError(f"{where}: the target and selected edition disagree.")
     return raw["cases"]
 
 
@@ -272,7 +274,9 @@ def run_site_evals(path: Path, options: SiteOptions) -> Json:
     if options.filters:
         missing = set(options.filters) - {c["id"] for c in cases}
         if missing:
-            raise ValueError(f"{path}: no cases for {sorted(missing)}")
+            raise ValueError(
+                f"{path}: no cases matched {sorted(missing)}. Check the selected case IDs."
+            )
         cases = [c for c in cases if c["id"] in options.filters]
     references = {(path.parent / case["example"]).resolve() for case in cases if "example" in case}
     if any(item.resolve() not in references for item in options.reviewed):
@@ -297,14 +301,14 @@ def run_site_evals(path: Path, options: SiteOptions) -> Json:
             or not isinstance(prior.get("data"), dict)
             or not isinstance(prior["data"].get("site_cases"), list)
         ):
-            raise ValueError("Supply a prior site evaluation JSON report.")
+            raise ValueError("Supply the full JSON report from an earlier site evaluation.")
         for row in prior["data"]["site_cases"]:
             if (
                 not isinstance(row, dict)
                 or not isinstance(row.get("id"), str)
                 or not isinstance(row.get("checks"), dict)
             ):
-                raise ValueError("Invalid baseline case.")
+                raise ValueError("Every baseline case needs an ID and a record of checks.")
             previous[row["id"]] = row["checks"]
 
     counts = {key: dict(selected=0, exercised=0, skipped=0, failed=0) for key in CHECKS}

@@ -18,13 +18,13 @@ def reader_tool(origin: str, name: str, arguments: dict[str, str]) -> dict[str, 
         or parsed.query
         or parsed.fragment
     ):
-        raise ValueError("Use a public reader origin.")
+        raise ValueError("Supply the public reader origin without credentials, query or path.")
     if parsed.scheme == "https":
         conn: http.client.HTTPConnection = http.client.HTTPSConnection(parsed.netloc, timeout=5)
     elif parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}:
         conn = http.client.HTTPConnection(parsed.netloc, timeout=5)
     else:
-        raise ValueError("Use HTTPS or a loopback test reader.")
+        raise ValueError("Use HTTPS or a local loopback reader for testing.")
     try:
         params = {
             "_meta": {
@@ -52,10 +52,10 @@ def reader_tool(origin: str, name: str, arguments: dict[str, str]) -> dict[str, 
             raise ValueError("Check that public reader tools are enabled on this site.")
         raw = response.read(2_000_001)
         if len(raw) > 2_000_000:
-            raise ValueError
+            raise ValueError("The reader response exceeds the two megabyte limit.")
         result = json.loads(raw)["result"]
         if result.get("isError") or not isinstance(result.get("structuredContent"), dict):
-            raise ValueError("Reader tool unavailable.")
+            raise ValueError("Check that the reader tool returned a structured response.")
         return result["structuredContent"]
     finally:
         conn.close()
