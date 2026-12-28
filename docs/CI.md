@@ -35,10 +35,27 @@ The lanes are intentionally independent so CI jobs can run in parallel and
 retain a clear failure owner. `make test` remains the full pytest suite and is
 the final local fallback when a change crosses multiple surfaces.
 
-`make preflight` is the cheap local gate: Ruff format, Ruff lint, `make ty-ratchet`,
-the sibling-package import boundary, and the internal-import ratchet. It does not
-run tests. The fast GitHub job still runs `make ci-fast`, then the two import gates.
-The isolated Plume compiler is only needed for first-party layout development and verification.
+## Local design checks
+
+Use `make design-watch` while editing Studio. It rechecks saved files until you press
+Ctrl+C. Run `make design-lint` for the same check once. Both commands render the Plume
+toolbar fragment with Kida for new and existing pages. They flag manual Save actions,
+inconsistent labels, hardcoded control dimensions and gaps, and missing CSS tokens.
+After changing the Plume header, run `sh app/site_templates/render.sh` to update both
+runtime templates. The watcher reports stale copies and never writes them.
+
+Before committing, run `make preflight`. It includes `make design-check`, which runs
+the lint and a single Chromium test against a temporary local Studio site. Install
+Chromium once with `uv run playwright install chromium`. A missing browser fails the check.
+The test measures toolbar labels, overflow and target sizes at 320, 390 and 1280 pixels.
+It reloads private edits and opens Review without applying changes to either source file.
+See [Studio interaction targets](DESIGN.md#studio-interaction-targets) for the review criteria.
+
+Preflight also checks Ruff format, lint, the ty ratchet and import boundaries. Dependency
+automation uses `make preflight-static` to run these checks and the design lint on its
+browser-free runner. The fast GitHub job runs the design lint. The browser smoke lane
+exercises the same Studio test on pull requests that affect the interface. Independent
+review still covers the rest of the interaction and visual hierarchy.
 
 The contract lane also runs `fura docs-reference --check`. Parser, default,
 configuration, or environment drift fails until the generated CLI/configuration

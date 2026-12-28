@@ -5,7 +5,7 @@ COVERAGE = $(FREE_THREADED) $(VENV_DIR)/bin/coverage
 PYTHON = $(FREE_THREADED) $(VENV_DIR)/bin/python
 PYTEST = $(UV_RUN) pytest -q --tb=short
 
-.PHONY: help install test lint format format-check hygiene changelog-draft check-version release release-dry-run release-publish ty-audit ty-ratchet preflight graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop build pages-build pdf-proof check clean \
+.PHONY: help install test lint format format-check hygiene changelog-draft check-version release release-dry-run release-publish ty-audit ty-ratchet preflight preflight-static design-lint design-watch design-check graphify-baseline benchmark shard-residency-benchmark link-reconciliation-benchmark author-benchmark retrieval-benchmark serve stop build pages-build pdf-proof check clean \
 	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent \
 	ci-fast ci-contract ci-coverage ci-export ci-layout ci-browser ci-browser-smoke \
 	ci-browser-authoring ci-browser-responsive ci-browser-full ci-browser-htmx4-preview \
@@ -67,7 +67,11 @@ help:
 	@echo "  make retrieval-benchmark  known-answer ranking quality/cost report"
 	@echo ""
 	@echo "CI lanes (see docs/CI.md)"
-	@echo "  make preflight    format, ruff, ty ratchet, import gates and layer contracts (no tests)"
+	@echo "  make design-lint  check Studio action labels and sizing tokens"
+	@echo "  make design-watch recheck Studio design on file saves"
+	@echo "  make design-check run design-lint and one Chromium autosave and layout test"
+	@echo "  make preflight    design-check, format, ruff, ty ratchet, import gates and layer contracts"
+	@echo "  make preflight-static  non-browser checks for dependency automation"
 	@echo "  make ci-fast      lint + ty ratchets + core unit tests (~30s)"
 	@echo "  make ci-contract  hypermedia/content contract tests (~60s)"
 	@echo "  make ci-coverage  core per-module coverage ratchets (~60s)"
@@ -144,8 +148,19 @@ ty-audit:
 ty-ratchet:
 	$(UV_RUN) python scripts/check_ty_diagnostics.py
 
-preflight: format-check import-contracts
-	$(UV_RUN) ruff check src tests app scripts/check_dependency_imports.py scripts/check_internal_imports.py scripts/import_contracts.py
+design-lint:
+	$(UV_RUN) python scripts/check_studio_design.py
+
+design-watch:
+	$(UV_RUN) python scripts/check_studio_design.py --watch
+
+design-check: design-lint
+	FURA_REQUIRE_CHROMIUM=1 $(PYTEST) tests/test_author_sse_browser.py::test_studio_design_preflight
+
+preflight: format-check design-check preflight-static
+
+preflight-static: format-check design-lint import-contracts
+	$(UV_RUN) ruff check src tests app scripts/check_dependency_imports.py scripts/check_internal_imports.py scripts/import_contracts.py scripts/check_studio_design.py
 	$(MAKE) ty-ratchet
 	$(UV_RUN) python scripts/check_dependency_imports.py
 	$(UV_RUN) python scripts/check_internal_imports.py
@@ -193,7 +208,7 @@ plume-check:
 	sh app/site_templates/render.sh --check
 	$(PYTHON) app/site_templates/verify.py
 
-ci-fast: format-check hygiene plume-check import-contracts
+ci-fast: format-check design-lint hygiene plume-check import-contracts
 	$(UV_RUN) python scripts/release.py check
 	$(UV_RUN) ruff check src tests app
 	$(MAKE) ty-ratchet
@@ -280,6 +295,7 @@ ci-fast: format-check hygiene plume-check import-contracts
 		tests/test_operation_coordination.py \
 		tests/test_publication_provider_contracts.py \
 		tests/test_publication_provider_schemas.py \
+		tests/test_studio_design.py \
 		tests/test_ci_lanes.py \
 		tests/test_ci_orphan_runs.py \
 		tests/test_ci_cost_ratchets.py \

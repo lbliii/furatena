@@ -131,6 +131,10 @@ async def browser() -> AsyncIterator[Browser]:
         try:
             browser = await playwright.chromium.launch()
         except PlaywrightError as exc:
+            if os.environ.get("FURA_REQUIRE_CHROMIUM"):
+                pytest.fail(
+                    f"Studio preflight needs Chromium. Run uv run playwright install chromium. {exc}"
+                )
             if os.environ.get("CI"):
                 raise
             pytest.skip(f"Playwright Chromium is not installed: {exc}")
@@ -362,20 +366,38 @@ async def _expect_review_toolbar(page: Page) -> None:
     await expect(review).to_have_attribute("title", "Review")
     await expect(review).to_have_text("Review")
     await expect(toolbar.get_by_role("button", name=re.compile(r"\bsave\b", re.I))).to_have_count(0)
-    # A two-line label can fit inside a 40px touch target. Measure the text itself.
-    label = review.locator("span")
-    await expect(label).to_be_visible()
-    assert await label.evaluate(
-        """label => {
-            const text = document.createRange();
-            text.selectNodeContents(label);
-            const box = label.closest("summary").getBoundingClientRect();
-            const line = text.getBoundingClientRect();
-            return text.getClientRects().length === 1 && line.left >= box.left &&
-                line.right <= box.right && label.scrollWidth <= label.clientWidth &&
-                (innerWidth > 480 || (box.height >= 40 && box.width >= 40));
+    await expect(review.locator("span")).to_be_visible()
+    # Check actual text lines, since even a wrapped label can fit in a 40px target.
+    problems = await toolbar.evaluate(
+        """bar => {
+            const minimum = matchMedia("(pointer: coarse), (width < 64rem)").matches ? 40 : 30;
+            const bounds = bar.getBoundingClientRect();
+            const issues = [];
+            if (bar.scrollWidth > bar.clientWidth || document.documentElement.scrollWidth > innerWidth)
+                issues.push("horizontal overflow");
+            if (bar.offsetHeight > 48) issues.push("writing controls wrapped onto another row");
+            for (const tool of bar.querySelectorAll("summary, button, a")) {
+                if (!tool.getClientRects().length || tool.closest(".fura-popover")) continue;
+                const name = tool.getAttribute("aria-label") || tool.innerText;
+                const box = tool.getBoundingClientRect();
+                if (box.width < minimum || box.height < minimum)
+                    issues.push(name + " target below " + minimum + "px");
+                if (box.left < bounds.left - 1 || box.right > bounds.right + 1)
+                    issues.push(name + " outside toolbar");
+                if (!tool.innerText.trim()) continue;
+                const text = document.createRange();
+                const label = tool.querySelector("span") || tool;
+                text.selectNodeContents(label);
+                const line = text.getBoundingClientRect();
+                if (text.getClientRects().length !== 1 || line.left < box.left ||
+                    line.right > box.right || label.scrollWidth > label.clientWidth ||
+                    tool.scrollWidth > tool.clientWidth)
+                    issues.push(name + " wraps or clips");
+            }
+            return issues;
         }"""
-    ), "Review must fit on one line inside its target"
+    )
+    assert not problems, f"Studio toolbar at {page.viewport_size}: {problems}"
 
 
 async def _expect_private_backup(page: Page) -> None:
@@ -2577,6 +2599,52 @@ async def test_new_draft_preview_link_on_touch(
         assert not (path.parent / "guide.md").exists()
     finally:
         await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_authoring
+@pytest.mark.browser_responsive
+@pytest.mark.browser_full
+async def test_studio_design_preflight(browser: Browser, author_server: tuple[str, Path]) -> None:
+    """Exercise real autosave and toolbar geometry in one disposable Studio session."""
+    base, source = author_server
+    original = source.read_bytes()
+    draft = source.with_name("guide.md")
+    page = await browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(6000)
+    try:
+        for query, action in [
+            ("new=1&slug=docs/guide&title=Guide", "Create file"),
+            ("slug=docs/page", "Update file"),
+        ]:
+            await page.goto(f"{base}/docs/_author/studio?{query}&view=body")
+            body = page.get_by_label("Page body", exact=True)
+            edit = f"# {'Guide' if 'new=1' in query else 'Page'}\n\nA private edit."
+            await body.fill(edit)
+            status = page.locator(".fura-save-state")
+            await expect(status).to_have_text("Private draft saved")
+            await page.reload()
+            await expect(body).to_have_value(edit)
+            await expect(status).to_have_text("Private draft saved")
+            await page.evaluate("document.fonts.ready")
+            for width in (1280, 320, 390):
+                await page.set_viewport_size({"width": width, "height": 844})
+                await _expect_review_toolbar(page)
+                await expect(status).to_be_in_viewport()
+            await page.get_by_role("button", name="Preview", exact=True).click()
+            await expect(page.get_by_label("Rendered preview")).to_contain_text("A private edit.")
+            await _expect_review_toolbar(page)
+            await page.locator(".fura-review > summary").click()
+            apply = page.get_by_role("button", name=action, exact=True)
+            await expect(apply).to_be_in_viewport()
+            await expect(apply).to_have_text(action)
+            await page.keyboard.press("Escape")
+            await expect(apply).to_be_hidden()
+            assert not draft.exists()
+            assert source.read_bytes() == original
+    finally:
+        await page.close()
 
 
 @pytest.mark.browser

@@ -25,6 +25,8 @@ Verifies the local authoring loop, live preview latency, signed-in/local authori
    For Studio changes, apply the [Studio interaction targets](../../../../docs/DESIGN.md#studio-interaction-targets).
    Compare a new draft with an existing page at 320px, 390px and desktop width.
    Capture the relevant states and confirm the file contents before and after each action.
+   Use `make design-watch` while editing the toolbar. Before committing, run `make preflight`
+   for the [local design checks](../../../../docs/CI.md#local-design-checks).
    Run the Studio checks selected for pull requests with
    `uv run pytest tests/test_author_sse_browser.py -m "browser and browser_smoke" -q`.
 
