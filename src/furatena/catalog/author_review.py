@@ -603,6 +603,10 @@ def author_review_from_environment(
             "FURA_STUDIO_REVIEW_LIVE_ORIGIN": os.environ.get("FURA_STUDIO_REVIEW_LIVE_ORIGIN", ""),
             "FURA_STUDIO_REVIEW_PUBLIC_PATH": os.environ.get("FURA_STUDIO_REVIEW_PUBLIC_PATH", ""),
             "FURA_STUDIO_REVIEW_PREFIX": os.environ.get("FURA_STUDIO_REVIEW_PREFIX", ""),
+            "FURA_STUDIO_PREVIEW_ORIGIN": os.environ.get("FURA_STUDIO_PREVIEW_ORIGIN", ""),
+            "FURA_STUDIO_PREVIEW_SECRET": os.environ.get("FURA_STUDIO_PREVIEW_SECRET", ""),
+            "FURA_STUDIO_DELIVERY_TOKEN": os.environ.get("FURA_STUDIO_DELIVERY_TOKEN", ""),
+            "FURA_STUDIO_REVIEWER_IDS": os.environ.get("FURA_STUDIO_REVIEWER_IDS", ""),
             "FURA_STUDIO_REVIEW_BASE_SHA": os.environ.get("FURA_STUDIO_REVIEW_BASE_SHA", ""),
         }
     )
@@ -617,9 +621,12 @@ def author_review_from_environment(
         if (
             env.get("FURA_STUDIO_REVIEW_TOKEN", "").strip()
             or env.get("FURA_STUDIO_REVIEW_SECRET", "").strip()
+            or env.get("FURA_STUDIO_DELIVERY_TOKEN", "").strip()
+            or env.get("FURA_STUDIO_PREVIEW_SECRET", "").strip()
+            or env.get("FURA_STUDIO_PREVIEW_ORIGIN", "").strip()
         ):
             raise AuthorReviewConfigError(
-                "Unset FURA_STUDIO_REVIEW_TOKEN and FURA_STUDIO_REVIEW_SECRET before using local Studio review."
+                "Unset FURA_STUDIO_REVIEW_TOKEN and FURA_STUDIO_REVIEW_SECRET and remove hosted preview and delivery settings before using local Studio review."
             )
         if not repository and not base_ref:
             return None

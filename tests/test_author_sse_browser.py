@@ -4061,3 +4061,120 @@ async def test_review_release_in_studio(browser: Browser, author_server: tuple[s
         assert "draft: true" in (path.parent / "second.md").read_text()
     finally:
         await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+@pytest.mark.parametrize("author_server", ["release"], indirect=True)
+async def test_managed_publication_controls(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    """Exercise confirmation, post-restart verification, reader answers and recovery."""
+    base, _ = author_server
+    page = await browser.new_page(viewport={"width": 360, "height": 740})
+    page.set_default_timeout(6000)
+    panel = page.locator("dialog[data-release]")
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    writes = []
+    origin = "https://docs.example.com"
+
+    async def intercept(route):
+        fields = parse_qs(route.request.post_data)
+        action = fields["release"][0]
+        if action in ("list", "review"):
+            result = await (await route.fetch()).json()
+            await route.fulfill(
+                json={
+                    **result,
+                    "group_review": True,
+                    "managed": True,
+                    "repository": "example/docs",
+                    "base": "main",
+                }
+            )
+            return
+        review = {
+            "repository": "example/docs",
+            "pull_number": 1,
+            "origin": origin,
+            "merged": True,
+            "state": "closed",
+            "review_status": "approval_recorded",
+        }
+        if action == "submit":
+            review.update(merged=False, state="open", review_status="draft")
+        elif action in ("deploy", "restore"):
+            assert fields["receipt"] == [action + "-ticket"] and fields["confirmed"] == ["1"]
+            writes.append(action)
+            review.update(deployment_status="deploying" if action == "deploy" else "restoring")
+        elif not writes:
+            review.update(deployment_status="ready", deploy="deploy-ticket", pages=["First"])
+        elif writes == ["deploy"]:
+            review.update(
+                deployment_status="verified",
+                restore="restore-ticket",
+                can_check_answer=True,
+                checks=[
+                    {
+                        "title": "First",
+                        "url": "/docs/first/",
+                        "live_url": origin + "/docs/first/",
+                        "status": "verified",
+                    }
+                ],
+            )
+            if action == "answer":
+                assert fields["question"] == ["How do I start the server?"]
+                review["answer"] = {
+                    "passage": "Run the cobalt command.",
+                    "url": origin + "/docs/first/#start",
+                    "edition": "latest",
+                }
+        else:
+            review.update(deployment_status="restored")
+        await route.fulfill(json={"ok": True, "review": review})
+
+    async def click(label):
+        await panel.get_by_role("button", name=label, exact=True).click()
+
+    async def capture(name):
+        assert await panel.evaluate("e=>e.scrollWidth<=e.clientWidth")
+        if output := os.getenv("FURA_STUDIO_SCREENSHOTS"):
+            await page.screenshot(path=Path(output) / f"{name}.png")
+
+    try:
+        await page.route("**/docs/_author/transition", intercept)
+        await page.goto(base + "/docs/_author/dashboard")
+        await page.get_by_role("button", name="Releases", exact=True).click()
+        await panel.get_by_role("checkbox", name="First").check()
+        for label in ("Review changes", "Continue", "Send for review", "Check status"):
+            await click(label)
+        await expect(panel).to_contain_text("Ready to publish")
+        await capture("ready")
+        await click("Publish to site")
+        assert not writes
+        await expect(panel).to_contain_text("First")
+        await capture("confirm")
+        await click("Publish to site")
+        await expect(panel).to_contain_text("Publishing changes")
+        await click("Check again")
+        await expect(panel).to_contain_text("Your changes are live")
+        await panel.get_by_text("Check a reader question").click()
+        await panel.get_by_label("Reader question").fill("How do I start the server?")
+        await click("Check answer")
+        await expect(panel).to_contain_text("Run the cobalt command.")
+        await expect(panel.get_by_label("Reader question")).to_have_value(
+            "How do I start the server?"
+        )
+        await capture("answer")
+        await click("Restore previous site")
+        assert writes == ["deploy"]
+        await capture("restore")
+        await click("Restore previous site")
+        await click("Check again")
+        await expect(panel).to_contain_text("Previous site restored")
+        assert writes == ["deploy", "restore"] and not errors
+    finally:
+        await page.close()

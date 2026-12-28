@@ -1,6 +1,74 @@
 # Submit Studio changes for review
 
-A trusted Studio writer can send **one saved Markdown page** to a draft GitHub pull request. The reviewer gets the commit and a protected preview of the saved page. A release operator can verify the merged file before selecting a deployment. Submitting, merging and deploying are separate actions.
+New team? Start with the [first reviewed release](STUDIO_ONBOARDING.md) for setup, read-only checks and the staging handoff.
+
+A trusted Studio writer can send **one saved Markdown page** to a draft GitHub pull request. The reviewer gets the commit and a protected preview. Connect a [full-site preview host](#host-full-site-reviewer-previews) to review public changes in context. A release operator can verify the merged file before selecting a deployment. Submitting, merging and deploying are separate actions.
+
+## Publish from Studio
+
+For a private GitHub repository and a managed public reader, **Pages → Releases** handles one to twenty Markdown pages. The publisher needs publish and review access. First complete the [one-time setup](#connect-a-managed-reader). Leave delivery disabled to keep your current deployment process.
+
+1. **Preview.** Choose the correction and any linked pages. Select **Review changes → Preview site** to navigate the proposed site in Studio. Resolve blocking issues and inspect the complete files. Choose **Continue → Send for review**.
+2. **Review.** Send the protected link and password separately. With [full-site previews](#host-full-site-reviewer-previews), check the banner against GitHub and follow links through the proposed site. The default link shows the submitted pages. Mark the draft ready on GitHub. A designated reviewer checks the diff and approves that head. A changed head needs a new approval. Merge on GitHub with a merge commit or squash. The live reader still serves the previous version.
+3. **Publish.** In **History**, expand the review and choose **Check status**. At **Ready to publish**, choose **Publish to site**, check the domain and pages, then confirm. Studio rechecks GitHub and requests the exact merged commit. The reader freezes it in isolation and selects a complete generation. If the connection drops, check status before retrying.
+4. **Verify.** Choose **Check again** after the reader restarts. Wait for **Your changes are live** and open the pages. Expand **Check a reader question** and enter a public question. Studio sends the text to browser search and the public agent endpoint. Search URLs may appear in server logs. Check the returned passage and open the citation. Run the instructions yourself before resolving the question. Studio does not execute commands or mark the inbox resolved.
+5. **Recover.** If needed, choose **Restore previous site** and confirm. This restores the entire prior generation. It leaves GitHub, local files and drafts intact. After restart choose **Check again**. Studio checks the prior generation, readiness and recorded article, Markdown and search fingerprints. If you already changed a draft, open the original review in **History → Check recovery**. Recovery works without contacting GitHub. Access to the selected pages and the original Studio identity are still required.
+
+Keep the same Studio identity and private state for subsequent releases. Check status after each deployment before starting another. The next submission uses the selected Git commit as its base. Studio leaves the local checkout untouched, so save or reconcile private drafts before making further edits. After recovery include **every page from the reverted release** in the next corrected review. Automatic startup refresh stays off. If another publisher advances the branch, the recovery pair changes, or the seven-day history expires, reconcile the checkout and deployment with an operator. Never reapply an old confirmation.
+
+## Connect a managed reader
+
+Use a dedicated private documentation repository. All of its contents and history must be suitable for storage on the reader host. Only public documentation is in scope for this workflow. Run Studio separately behind trusted authentication. Use one publisher identity per checkout and keep the reviewer accounts separate from all Studio writers and the integration identity.
+
+| Where | Required configuration |
+| --- | --- |
+| GitHub | Enable automatic deletion of merged branches. On the target branch require a pull request, at least one approval, dismissal of stale reviews and enforcement for administrators. Remove review bypasses. Studio checks the [branch protection endpoint](https://docs.github.com/en/rest/branches/branch-protection#get-branch-protection). Rulesets alone do not supply this response. |
+| Reader | Use the [managed reader setup](RAILWAY.md#service-shape), the standard docs layout and one supervised process that restarts after promotion. Select the same protected branch and an initial known-good commit matching the Studio checkout. Set `FURA_CONTENT_REPOSITORY=https://github.com/OWNER/REPO.git`, `FURA_CONTENT_REF` and `FURA_CONTENT_SUBDIRECTORY`. Give `FURA_CONTENT_GITHUB_TOKEN` read-only Contents access to this repository. Set `FURA_CONTENT_REFRESH_ON_START=0`, `FURA_CONTENT_RESTART_AFTER_PROMOTION=1` and `FURA_READER_MCP=1`. |
+| Studio | Use the [GitHub transport](#choose-the-review-transport) with `FURA_STUDIO_REVIEW_LIVE_ORIGIN` set to the canonical HTTPS domain. Also grant the Studio GitHub integration Administration **read** access for branch policy. Set `FURA_STUDIO_REVIEWER_IDS` to comma-separated numeric GitHub user IDs of trusted reviewers. Studio excludes bots and the pull request author. Operators must keep the reviewer list disjoint from writers because a Studio identity is separate from a GitHub login. |
+| Secret stores | Set a dedicated random bearer of at least 32 printable ASCII characters without spaces as `FURA_CONTENT_REFRESH_TOKEN` on the reader and `FURA_STUDIO_DELIVERY_TOKEN` on Studio. Keep it distinct from the signing secret and both GitHub credentials. Keep these settings out of the repository, browser and preview. |
+
+The managed reader must already serve a healthy generation before first publication. Studio checks the latest merge against the approved Git tree and expected parent. The previous site stays available if staging fails. A selected generation may still be waiting for restart. A failed verification leaves recovery available. The reader enforces both the selected and backup generation names under its rollback lock. A stale or repeated request cannot swap them back.
+
+The [offline rehearsal](../tests/test_studio_delivery.py) uses Git objects and the real application routes with simulated GitHub and HTTPS connections. Before rollout, use a clean staging account and a real reviewer to exercise preview, publication, two corrections, recovery and a failed or expired approval on your domain.
+
+## Host full-site reviewer previews
+
+Use a dedicated HTTPS origin for one trusted private documentation repository. The host runs the same Furatena version and public documentation layout as the reader. It checks out the exact reviewed commit from GitHub, freezes the catalog in its own workspace and serves the public edition with a preview banner. Unchanged pages, links, assets, search and Markdown work together. Unsaved edits, other local files and private pages stay out. Reviewers do not need network access to Studio.
+
+### Connect the host
+
+1. Deploy a separate service from a trusted Furatena build with Git installed. Use the existing runtime image with the start command `python -m furatena.catalog.studio_preview`. The default bind address is `127.0.0.1:8080`. Set `HOST=0.0.0.0` and the provider's `PORT` behind an HTTPS proxy. Preserve Host and Authorization, redirect HTTP at the edge, disable shared caching and keep credentials out of logs. Use a fresh hostname without shared cookies, an existing service worker or other applications.
+2. Set the following values in the deployment environment. Provision random secrets through your secret store.
+
+| Service | Settings |
+| --- | --- |
+| Studio and preview | Set `FURA_STUDIO_PREVIEW_ORIGIN` to the preview HTTPS origin without a path. Share a dedicated `FURA_STUDIO_PREVIEW_SECRET` with at least 32 random printable ASCII characters and no spaces. Keep it separate from session, review signing, delivery and GitHub secrets. |
+| Preview only | Set `FURA_BASE_URL` to that same preview origin. Match the reader's `FURA_CONTENT_REPOSITORY`, `FURA_CONTENT_REF` and `FURA_CONTENT_SUBDIRECTORY`. Give `FURA_CONTENT_GITHUB_TOKEN` read access to repository metadata, Contents and Pull requests for this repository only. Use an independent `FURA_SESSION_SECRET`. |
+| Preview storage | Give the unprivileged process its own writable absolute paths for `FURA_CONTENT_STATE_ROOT`, `FURA_RUNTIME_STATE_ROOT` and `FURA_OUTPUT_ROOT`. Keep these away from the author and reader volumes. Use ephemeral disk and allow room for three cached checkouts with frozen catalogs and a new build. |
+
+Keep Studio write credentials, delivery and refresh tokens, team databases and `FURA_PR_PREVIEW` unset on the preview host. Only use a trusted base repository and trusted publishers. The application renders the repository's configuration and themes. Never run the service from a review branch. Use separate hosts for unrelated sites. This pilot uses one worker, with a GitHub pull request check for each authenticated request including assets. Budget for GitHub rate limits. The first visit also waits for a checkout and freeze. Only the two process probes are public. A successful `/readyz` confirms the host is running. Check the actual protected link to verify a build.
+
+### Review and revoke access
+
+In **Pages → Releases**, choose **Preview full site** and send its link separately from the password in **Share preview access**. Open the link in a fresh browser profile for each review. Sign in as `preview`. Browsers can reuse Basic credentials across tabs on the same origin. Compare the banner with the exact GitHub head before approving. Follow a link to an unchanged page, search for the change and inspect its Markdown. Automation can send the password as a Bearer token. The protected `/preview-manifest.json` identifies the review, origin and head under `furatena.studio-preview.v1`.
+
+Missing or mismatched credentials return 401 without contacting GitHub. A changed head or closed review returns 404. If verification or the build fails, the host returns 503 and withholds cached content. Reopening the same review at the same head can reactivate its password. To invalidate every password, rotate the shared preview secret on both services and restart them. To disable hosting, stop the preview service and remove both preview settings from Studio. The existing page preview remains available when hosting is disabled.
+
+The editor's **Protected preview** also uses the host for public pages. A single draft or restricted file keeps the page-only preview on the trusted author host. For a proposed publication of a draft, submit it through **Releases**.
+
+### Live rehearsal on December 27, 2026
+
+A synthetic private GitHub repository used two distinct accounts under automation. The author submitted through Studio and the reviewer approved through GitHub's API. The reader and preview ran locally behind separate temporary public Cloudflare HTTPS domains. Production traffic and customer data were excluded.
+
+| Check | Observed result |
+| --- | --- |
+| Preview | Anonymous requests were denied. Chromium followed the reviewed page to an unchanged page at desktop and phone widths. The protected manifest matched the review head. Search and Markdown contained the proposed change while the reader still served the previous version. |
+| Approval | Editing an approved change expired the password. GitHub dismissed the stale approval and blocked merging until the second account approved the new head. Merge revoked preview access. |
+| Delivery | Studio published an initial correction and a two-page update. The reader restarted on the approved commit. Browser search and the public agent agreed on the correction and citation. |
+| Recovery | Restoring the previous generation brought back the earlier text and removed the new page. The next review included both pages. Retrying submission reused the open review. Chromium reopened it from History, published the corrected release and followed the live answer citation. |
+| Containment | The public reader denied anonymous refresh and rollback requests. The temporary endpoints were stopped, the reviewer access removed and the private repository archived. |
+
+The rehearsal used existing operator logins, automated approvals and temporary domains. It did not measure independent human usability, a fresh customer installation or long-term hosting. The [preview regression](../tests/test_studio_preview.py) and [delivery regression](../tests/test_studio_delivery.py) cover the repeatable offline checks.
 
 ## Review a release on GitHub
 
@@ -8,13 +76,13 @@ On a private GitHub repository, a publisher with review permission can send **2�
 
 1. In **Pages → Releases**, include linked drafts, pending edits and any saved pages whose order or redirects changed. Review every file. **Saved** includes the entire current file, even where the impact view shows no local edits. Only selected Markdown files and an optional generated changelog fragment enter the Git tree. A move that needs to delete an old file, separate menu configuration or new media needs a separate Git workflow.
 2. Select **Review changes** and **Preview site** to test the proposed group. Choose **Continue**. Check the page titles and who can see the files before choosing **Send for review**. GitHub readers can see the complete proposed files, including comments and metadata. Local drafts and files stay untouched. **More options → Apply locally instead** uses the existing source and rollback workflow for pending changes.
-3. Give reviewers the **Protected preview** link and password separately. The preview shows each submitted page. Review the diff on GitHub, mark it ready and require independent approval. Resubmit the same set to update the draft. A new commit replaces preview access and requires fresh feedback. Changing membership starts a separate review.
+3. Give reviewers the **Preview full site** or **Protected preview** link and password separately. Review the diff on GitHub, mark it ready and require independent approval. Resubmit the same set to update the draft. A new commit replaces preview access and requires fresh feedback. Changing membership starts a separate review.
 4. Merge on GitHub and deploy through your existing release process. From **Releases → History**, expand the review and choose **Check status**. Recheck before refreshing the author checkout or discarding private copies. Studio keeps selection fingerprints for seven days, scoped to the same owner. Changed inputs require a new review.
 5. When **Your changes are live** appears, open each page directly from its title. **Release details** includes the addresses, GitHub link and **Check again**. Select **Done** to return to Pages.
 
 Verification requires approval on the PR head before merge, an exact match for each merged file, and one ready live revision throughout the check. Studio compares each article, sidebar link, negotiated Markdown, agent Markdown download, search entry and declared old addresses. Missing or conflicting evidence leaves the group unverified. The standard docs layout and inline sidebar are required. Probes allow 30 seconds total, 8 MB for the site-wide search index and 2 MB for each other response. No credentials are sent to the live site and redirects are inspected without following them.
 
-For a bad deployment, restore the previous generation through the release operator. Studio's local rollback affects source files only.
+For a bad deployment, use **Restore previous site** on a connected managed reader or contact the release operator. Studio's local rollback affects source files only.
 
 ## Get feedback before applying a file
 
@@ -45,13 +113,13 @@ For GitHub, use a trusted author instance and a checkout of the repository at th
 
 **A draft PR on a public repository is public immediately.** This includes the branch, commit history, raw front matter and comments inside the source. The protected preview cannot hide the GitHub copy. Use a public path only for content already approved for public distribution. The saved source must explicitly set `visibility: public` and `draft: false`. Restricted metadata, a nonpublic catalog page or an unexpected repository visibility blocks submission. For a private repository, every person and integration with repository access must be cleared for the drafts under the prefix.
 
-GitHub branch rules must require an independent reviewer and invalidate stale approvals on new commits. Keep the integration identity out of bypass lists. The adapter does not verify these settings, approve changes or merge on behalf of a writer. It uses [Git trees](https://docs.github.com/en/rest/git/trees), [commits](https://docs.github.com/en/rest/git/commits), [non-forced reference updates](https://docs.github.com/en/rest/git/refs) and [pull requests](https://docs.github.com/en/rest/pulls/pulls). It never pushes the local working tree. The operator owns the choice of checkout and base commit.
+GitHub branch rules must require an independent reviewer and invalidate stale approvals on new commits. Keep the integration identity out of bypass lists. Review-only mode relies on GitHub to enforce these settings. Managed publishing checks them again. Studio never approves or merges for a writer. It uses [Git trees](https://docs.github.com/en/rest/git/trees), [commits](https://docs.github.com/en/rest/git/commits), [non-forced reference updates](https://docs.github.com/en/rest/git/refs) and [pull requests](https://docs.github.com/en/rest/pulls/pulls). It never pushes the local working tree. The operator owns the choice of checkout and base commit.
 
 ## Writer and reviewer
 
 1. Open **Review** in Studio. For a changed draft, **Update file and submit for review** writes the file and submits that exact revision. If validation or the revision check fails, submission stops. A failed remote submission leaves the file update in place. For an unchanged file, **Submit for review** sends the current revision. Autosave alone keeps your draft on the author server. Studio checks the contributor’s review capability and reads the path from the catalog.
-2. Follow the link to the draft PR. Review the diff for unexpected metadata or private notes. Use **Share preview access** to send the protected link and password separately. Keep credentials out of GitHub comments and logs. The reviewer needs network access to the trusted Studio host.
-3. Open **Protected preview** with username `preview` and the supplied password. The page shows the saved body and revision. The preview is a single page. A [full-site PR environment](GOVERNED_PR_PREVIEWS.md) requires its own controller and credentials.
+2. Follow the link to the draft PR. Review the diff for unexpected metadata or private notes. Use **Share preview access** to send the protected link and password separately. Keep credentials out of GitHub comments and logs. Page-only previews require access to the trusted Studio host.
+3. Open **Protected preview** with username `preview` and the supplied password. A configured [preview host](#host-full-site-reviewer-previews) shows the full site for a public page. Otherwise, check the saved body and revision in the single-page preview.
 4. For a correction, apply changes and submit again. Studio updates the same open PR. An unchanged retry reuses its commit. A new commit retires the previous preview password. Opening or reading a preview does not approve the change.
 5. Mark the PR ready and request an independent review on GitHub. After approval and the required checks, merge there. **Check review status** opens a read-only report for the saved revision without replacing unsaved edits. A merged result verifies the file at GitHub’s merge commit. Only **Your changes are live** confirms that Studio also checked the deployed page.
 
@@ -92,7 +160,7 @@ Finish the page and review its protected preview first. A maintainer can then ad
 
 ## Release operator
 
-Use the repository’s approved deployment process. A site configured for [managed public Git content](LIVE_OPERATIONS.md) can request the exact verified merge commit. The managed public fetcher cannot fetch a private draft repository with the Studio credential. For private source, publish through the team's separately authorized build pipeline.
+Use the repository’s approved deployment process. A site configured for [managed public Git content](LIVE_OPERATIONS.md) can request the exact verified merge commit. For private source, configure the separate reader credential above or use the team's authorized build pipeline.
 
 On a configured managed content service, check the active commit before refresh. Use `none` only for the first activation. Reuse the same operation key for a retry of the same request.
 

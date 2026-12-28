@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import secrets
 import sqlite3
 import time
 from contextlib import closing, nullcontext
+from copy import copy as clone
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote, urljoin
 
+from furatena.catalog import _studio_delivery as delivery
 from furatena.catalog._studio_impact import _page, studio_impact
 from furatena.catalog._studio_pages import _read
 from furatena.catalog._studio_recovery import private_path, recovery, studio_owner
@@ -23,7 +26,7 @@ from furatena.catalog.access import (
     visibility_state,
 )
 from furatena.catalog.author_github import GitHubReviewTransport, release_manifest
-from furatena.catalog.author_review import ReviewSubmission
+from furatena.catalog.author_review import AuthorReviewService, ReviewSubmission
 from furatena.catalog.author_store import (
     AuthorSourceSnapshot,
     AuthorStoreError,
@@ -162,6 +165,14 @@ def _remote(app: DocsApp) -> bool:
     )
 
 
+def _managed(app: DocsApp) -> bool:
+    return bool(
+        app.author_review
+        and isinstance(app.author_review.transport, GitHubReviewTransport)
+        and app.author_review.transport.delivery_token
+    )
+
+
 def _plan(
     app: DocsApp, slug: str, copy: dict[str, str] | None, *, saved: bool, stamp: str
 ) -> _Change:
@@ -265,6 +276,7 @@ def _list(app: DocsApp, db: sqlite3.Connection, owner: str) -> dict[str, Any]:
                 reviews.append({"created": created, "versions": versions})
     return {
         "group_review": remote,
+        "managed": _managed(app),
         "pages": sorted(pages, key=lambda p: (p["saved"], p["title"].casefold())),
         "history": history,
         "reviews": reviews,
@@ -305,10 +317,22 @@ def _rollback(
 
 
 def _review_group(
-    app: DocsApp, plans: list[_Change], *, observe: bool
+    app: DocsApp,
+    plans: list[_Change],
+    db: sqlite3.Connection,
+    fields: dict[str, str],
+    owner: str,
+    key: str,
 ) -> tuple[dict[str, Any], int]:
     service = app.author_review
-    if not service or not _remote(app) or len(plans) < 2:
+    if not service or not _remote(app) or not isinstance(service.transport, GitHubReviewTransport):
+        raise PermissionError
+    transport = clone(service.transport)
+    observe = fields["release"] != "submit"
+    if transport.delivery_token:
+        transport.source_base = delivery.source_base(db, transport, owner)
+        service = AuthorReviewService(service.target, transport)
+    elif len(plans) < 2 or fields["release"] not in ("submit", "status"):
         raise PermissionError
     root = app.repo_root.resolve()
     files = []
@@ -322,18 +346,18 @@ def _review_group(
             raise PermissionError
         files.append((path.relative_to(root).as_posix(), plan.source))
     ordered = tuple(sorted(files))
-    key, manifest = release_manifest(ordered)
+    path_key, manifest = release_manifest(ordered) if len(plans) > 1 else ordered[0]
     receipt = service.submit(
         ReviewSubmission(
             repository=service.target.repository,
             base_ref=service.target.base_ref,
-            source_key=key,
+            source_key=path_key,
             slug="release",
             source_revision=source_revision(manifest),
             source_text=manifest,
             actor=app._browser_author_subject().actor,
-            repository_path=key,
-            files=ordered,
+            repository_path=path_key,
+            files=ordered if len(plans) > 1 else (),
         ),
         status_only=observe,
     )
@@ -343,13 +367,51 @@ def _review_group(
             if receipt.diagnostics
             else "Check the GitHub review and retry."
         }, 409
-    details = receipt.to_dict()
+    details: dict[str, Any] = receipt.to_dict()
+    if receipt.state == "open" and receipt.pull_number and transport.preview_issuer:
+        details["preview_url"], details["preview_token"] = transport.preview_issuer.issue(
+            receipt.pull_number, receipt.head_commit, plans[0].node.url
+        )
+        details["full_site_preview"] = True
     if receipt.merged and observe:
         from furatena.catalog._studio_publication import verify_release
 
         details["deployment_status"], details["checks"] = verify_release(
             getattr(service.transport, "live_origin", ""), receipt, app, [p.node for p in plans]
         )
+    if transport.delivery_token and observe:
+        try:
+            details["pages"] = [plan.node.title for plan in plans]
+            delivery.delivery(
+                db, transport, owner, key, receipt, details, fields, [p.node.url for p in plans]
+            )
+            if fields["release"] == "answer":
+                if not details.get("can_check_answer"):
+                    raise PermissionError
+                details["answer"] = delivery.check_answer(
+                    transport.live_origin,
+                    receipt.merge_commit,
+                    app,
+                    [p.node for p in plans],
+                    fields,
+                )
+        except PermissionError:
+            raise
+        except delivery.DeliveryError as exc:
+            return {"error": str(exc)}, 409
+        except (
+            OSError,
+            http.client.HTTPException,
+            ValueError,
+            KeyError,
+            TypeError,
+            RecursionError,
+            AttributeError,
+            IndexError,
+        ):
+            return {
+                "error": "The live site did not confirm the operation. Check status before retrying."
+            }, 503
     return {"ok": True, "review": details}, 200
 
 
@@ -363,21 +425,56 @@ def _release(
     owner = studio_owner(app)
     if action == "list":
         return {"ok": True, **_list(app, db, owner)}, 200
-    if action in {"rollback", "publish", "submit"} and fields.get("confirmed") != "1":
+    if (
+        action in {"rollback", "publish", "submit", "deploy", "restore", "answer"}
+        and fields.get("confirmed") != "1"
+    ):
         return {"error": "Confirm the release action."}, 400
     if action == "rollback":
         _rollback(app, store, db, owner, fields.get("receipt", ""))
         return {"ok": True}, 200
     values = json.loads(fields.get("pages", "[]"))
+    if action in ("restore", "recovery"):
+        if not (
+            _managed(app)
+            and app.author_review
+            and isinstance(app.author_review.transport, GitHubReviewTransport)
+            and isinstance(values, dict)
+            and 1 <= len(values) <= 20
+            and all(isinstance(v, str) for v in values.values())
+        ):
+            raise PermissionError
+        for slug in values:
+            _snapshot(app, slug)
+        try:
+            return {
+                "ok": True,
+                "review": delivery.recovery_status(
+                    db, app.author_review.transport, owner, values, fields
+                ),
+            }, 200
+        except delivery.DeliveryError as exc:
+            return {"error": str(exc)}, 409
+        except (
+            OSError,
+            http.client.HTTPException,
+            ValueError,
+            KeyError,
+            TypeError,
+            RecursionError,
+            AttributeError,
+            IndexError,
+        ):
+            return {"error": "Check recovery status again when the live site is available."}, 503
     if (
-        action not in {"review", "publish", "preview", "submit", "status"}
+        action not in {"review", "publish", "preview", "submit", "status", "deploy", "answer"}
         or not isinstance(values, dict)
         or not 1 <= len(values) <= 20
         or not all(isinstance(v, str) for v in values.values())
     ):
         return {"error": "Choose up to 20 pages."}, 400
-    remote = _remote(app) and len(values) >= 2
-    if action in {"submit", "status"} and not remote:
+    remote = _remote(app) and (len(values) >= 2 or _managed(app))
+    if action in {"submit", "status", "deploy", "answer"} and not remote:
         raise PermissionError
     copies = _copies(app)
     stamp = ""
@@ -409,6 +506,14 @@ def _release(
             "SELECT stamp FROM review_sets WHERE owner=? AND id=?", (owner, key)
         ).fetchone()
         if not row:
+            raise _Changed
+        if (
+            action == "deploy"
+            and not db.execute(
+                "SELECT 1 FROM review_sets WHERE owner=? AND id=? AND submitted=1 AND selection=?",
+                (owner, key, json.dumps(values, sort_keys=True)),
+            ).fetchone()
+        ):
             raise _Changed
         stamp = row[0]
     plans = []
@@ -449,8 +554,8 @@ def _release(
         }, 200
     if any(i["blocking"] for p in pages for i in p["issues"]):
         return {"error": "Resolve the blocking issues before publishing."}, 422
-    if action in {"submit", "status"}:
-        result, status = _review_group(app, plans, observe=action == "status")
+    if action in {"submit", "status", "deploy", "answer"}:
+        result, status = _review_group(app, plans, db, fields, owner, key)
         if status == 200 and action == "submit":
             db.execute(
                 "UPDATE review_sets SET submitted=1, selection=? WHERE owner=? AND id=?",
@@ -502,6 +607,8 @@ def release(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]:
             db.execute("""CREATE TABLE IF NOT EXISTS review_sets (
                 owner TEXT, id TEXT, created INTEGER, stamp TEXT, selection TEXT, submitted INTEGER,
                 PRIMARY KEY(owner,id))""")
+            if _managed(app):
+                delivery.install(db)
             db.execute("DELETE FROM review_sets WHERE created <= ?", (time.time() - _TTL,))
             db.execute("DELETE FROM releases WHERE created <= ?", (time.time() - _TTL,))
             db.commit()

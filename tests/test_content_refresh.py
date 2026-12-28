@@ -49,6 +49,7 @@ class _Config:
     repository: str = "https://github.com/example/docs.git"
     ref: str = "main"
     subdirectory: str = "app"
+    refresh_on_start: bool = True
 
 
 class _SubmissionExitFailure:
@@ -849,6 +850,8 @@ def test_http_refresh_returns_202_and_deterministic_409_without_scope_override(
         status_payload = json.loads(public_status.text)
         assert "repository" not in status_payload
         assert "generation_selection" not in status_payload
+        assert status_payload["conditional_rollback"] is True
+        assert status_payload["refresh_on_start"] is True
         assert status_payload["lifecycle_state"] in {"staging", "active", "stale"}
 
         unreachable_store = _Store(tmp_path / "unreachable")

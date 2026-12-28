@@ -291,7 +291,7 @@
       alert.textContent = "";
       const idle = status.textContent;
       status.textContent = {list:"Loading…",review:"Checking pages…",submit:"Sending…",
-        status:"Checking…",publish:"Saving…",rollback:"Restoring…"}[name];
+        recovery:"Checking recovery…",status:"Checking…",deploy:"Publishing…",restore:"Restoring…",answer:"Checking answer…",publish:"Saving…",rollback:"Restoring…"}[name];
       panel.setAttribute("aria-busy", "true");
       close.disabled = writing;
       body.inert = back.disabled = history.disabled = preview.disabled = apply.disabled = true;
@@ -357,7 +357,7 @@
       run("status", fields, data => remoteResult(data.review, fields, previous));
     }
 
-    function remoteResult(receipt, fields, previous) {
+    function remoteResult(receipt, fields, previous, asked = "") {
       const feedback = {
         draft: ["Draft sent to GitHub", "Mark the draft ready and choose a reviewer."],
         ready: ["Ready for review", "Choose a reviewer on GitHub."],
@@ -369,6 +369,15 @@
       };
       const deployment = {
         verified: ["Your changes are live", ""],
+        recoverable: ["Recovery available", "This release is selected. You can restore the site that preceded it."],
+        recheck_restore: ["Checking recovery", "The earlier site was selected. Check again to verify its pages after restart."],
+        ready: ["Ready to publish", "The reviewed changes are merged. The previous version is still live."],
+        deploying: ["Publishing changes", "Check again after the site restarts. You can return from History."],
+        restoring: ["Restoring the previous site", "Check again after the site restarts."],
+        restored: ["Previous site restored", "The earlier release is serving again. GitHub and your drafts are unchanged."],
+        failed: ["Publishing failed", "The site kept its previous version. Check the deployment before retrying."],
+        policy: ["Check the GitHub branch", "Confirm the branch is protected, the latest merge matches the approved files and Studio can read branch rules."],
+        base_changed: ["Live version changed", "Review against the current site before publishing."],
         review_unverified: ["Approval unclear", "Check that a reviewer approved these changes before they were merged."],
         unconfigured: ["Can’t check the live site", "Ask the site owner to connect the live site to Studio."],
         different_revision: ["Another version is live", "If publishing is still in progress, check again in a moment."],
@@ -383,9 +392,22 @@
         feedback[receipt.review_status] || feedback.unavailable;
       const live = receipt.merged && receipt.deployment_status === "verified";
       const pull = "https://github.com/" + receipt.repository + "/pull/" + receipt.pull_number;
-      const refresh = () => checkReview(fields, previous);
+      const refresh = () => receipt.recovery ?
+        run("recovery", fields, data => remoteResult(data.review, fields, previous)) : checkReview(fields, previous);
       screen(heading, "", live ? null : previous);
       if (note) body.append(el("span", note));
+      if (receipt.origin) body.append(el("small", receipt.origin));
+      function confirmDelivery(restore) {
+        const operation = restore ? "restore" : "deploy";
+        const label = restore ? "Restore previous site" : "Publish to site";
+        screen(label + "?", "", refresh);
+        body.append(el("span", restore ?
+          "This replaces the entire live site with its previous version. GitHub and local files stay unchanged." :
+          "This publishes the approved release for all readers. The site will restart."), el("small", receipt.origin));
+        if (!restore) for (const name of receipt.pages || []) body.append(el("span", name));
+        action(label, () => run(operation, {...fields, confirmed:"1", receipt:receipt[operation]},
+          data => remoteResult(data.review, fields, previous), true));
+      }
       const details = folder("Release details");
       const checks = receipt.checks || [];
       const issues = {article:"Page content differs", navigation:"Check the sidebar link",
@@ -413,7 +435,7 @@
       if (needsGitHub) { github.dataset.nextStep = ""; body.append(github); }
       else details.append(github);
       if (receipt.preview_url && receipt.preview_token && !closed && !receipt.merged) {
-        body.append(link("Protected preview", receipt.preview_url));
+        body.append(link(receipt.full_site_preview ? "Preview full site" : "Protected preview", receipt.preview_url));
         const access = folder("Share preview access");
         const password = el("input");
         password.type = "text";
@@ -425,15 +447,37 @@
         access.append(el("p", "Send the link and password separately. Use the username preview."), password);
         body.append(access);
       }
+      if (live && receipt.can_check_answer) {
+        const ask = folder("Check a reader question");
+        const question = el("input");
+        question.type = "search";
+        question.value = asked;
+        question.autocomplete = "off";
+        const row = el("p");
+        row.append(question);
+        question.maxLength = 180;
+        question.placeholder = "Reader question";
+        question.setAttribute("aria-label", "Reader question");
+        ask.append(el("p", "Send a public question to the live site. Leave out private information."), row,
+          tool("Check answer", null, () => run("answer", {...fields, confirmed:"1", question:question.value},
+            data => remoteResult(data.review, fields, previous, question.value))));
+        if (receipt.answer) {
+          ask.open = true;
+          ask.append(el("p", receipt.answer.passage), link("Open citation · " + receipt.answer.edition, receipt.answer.url));
+        }
+        body.append(ask);
+      }
+      if (receipt.restore) body.append(tool("Restore previous site", null, () => confirmDelivery(true)));
       if (live) details.append(tool("Check again", null, refresh));
       if (details.childElementCount > 1) body.append(details);
-      if (live || closed) action("Done", () => panel.close());
+      if (receipt.deploy) action("Publish to site", () => confirmDelivery(false));
+      else if (live || closed || receipt.deployment_status === "restored") action("Done", () => panel.close());
       else if (needsGitHub) action("Check status", refresh);
       else action("Check again", refresh);
     }
 
-    function showHistory(receipts, reviews) {
-      const reopen = () => showHistory(receipts, reviews);
+    function showHistory(receipts, reviews, managed) {
+      const reopen = () => showHistory(receipts, reviews, managed);
       screen("Release history", "Last 7 days", choose);
       function historyGroup(kind, entry, names) {
         const date = new Date(entry.created*1000).toLocaleString(undefined, {dateStyle:"short", timeStyle:"short"});
@@ -446,6 +490,10 @@
         const group = historyGroup("Review", entry, names);
         group.append(tool("Check status", null, () =>
           checkReview({pages:JSON.stringify(entry.versions)}, reopen)));
+        if (managed) group.append(tool("Check recovery", null, () => {
+          const fields = {pages:JSON.stringify(entry.versions)};
+          run("recovery", fields, data => remoteResult(data.review, fields, reopen));
+        }));
         body.append(group);
       }
       for (const entry of receipts) {
@@ -558,7 +606,7 @@
         for (const page of data.pages) titles.set(page.slug, page.title);
         const reviews = data.reviews || [];
         history.hidden = !data.history.length && !reviews.length;
-        history.onclick = () => showHistory(data.history, reviews);
+        history.onclick = () => showHistory(data.history, reviews, data.managed);
         const available = data.pages.filter(p => !p.conflict);
         for (const slug of selection) if (!available.some(p => p.slug === slug)) selection.delete(slug);
         if (!data.pages.length) {
@@ -571,12 +619,13 @@
         body.append(hint);
         const update = () => {
           hint.textContent = !available.length ? "Open Recover drafts in Pages to resolve conflicting edits." :
+            data.managed ? "Send up to 20 pages for review before publishing." :
             data.group_review && selection.size < 2 ? "Select at least two pages for a GitHub review. For one page, open Review in the editor." :
             data.group_review ? "These pages will go together in one review." : "Select the changes to apply to your local files.";
           status.textContent = selection.size === 20 ? "20 selected · limit reached" : selection.size + " selected";
-          const needsGroup = selection.size === 1 && available.some(p => p.saved && selection.has(p.slug));
+          const needsGroup = !data.managed && selection.size === 1 && available.some(p => p.saved && selection.has(p.slug));
           if (needsGroup) status.textContent = "Select another page";
-          else if (selection.size === 1 && data.group_review) status.textContent = "Local only";
+          else if (selection.size === 1 && data.group_review && !data.managed) status.textContent = "Local only";
           apply.hidden = !selection.size || needsGroup;
           for (const field of body.querySelectorAll("input[type=checkbox]:not([data-conflict])")) {
             field.disabled = !field.checked && selection.size >= 20;

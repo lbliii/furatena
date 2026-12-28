@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hmac
 import json
 import os
@@ -117,6 +118,15 @@ class ContentDeploymentConfig:
             raise ContentDeploymentError(
                 "FURA_CONTENT_REPOSITORY must be an HTTPS public Git URL without "
                 "credentials, query, or fragment on an allowed host."
+            )
+        token = values.get("FURA_CONTENT_GITHUB_TOKEN", "").strip()
+        if token and (
+            not re.fullmatch(r"https://github\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\.git", repository)
+            or not re.fullmatch(r"[A-Za-z0-9_]+", token)
+            or token == values.get("FURA_CONTENT_REFRESH_TOKEN", "").strip()
+        ):
+            raise ContentDeploymentError(
+                "Use a separate read-only GitHub credential and the canonical HTTPS repository URL ending in .git."
             )
         ref = values.get("FURA_CONTENT_REF", "main").strip()
         if _REF_PATTERN.fullmatch(ref) is None or ref.startswith("-") or ".." in ref:
@@ -538,6 +548,7 @@ class ContentDeploymentStore:
         *,
         actor: str = "legacy-local",
         reason: str = "Legacy rollback request.",
+        expected_generations: tuple[str, str] | None = None,
         completion: Callable[[Mapping[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """Atomically select last-known-good and retain the prior active generation.
@@ -548,6 +559,13 @@ class ContentDeploymentStore:
         with self._content_refresh_lease():
             active, active_quarantine = self._reconcile_link(self.active)
             lkg, lkg_quarantine = self._reconcile_link(self.last_known_good)
+            if expected_generations is not None and (
+                not active or not lkg or (active.name, lkg.name) != expected_generations
+            ):
+                raise ContentDeploymentConflict(
+                    code="stale_rollback",
+                    message="The live or recovery generation changed. Refresh release status.",
+                )
             if lkg is None:
                 quarantine = lkg_quarantine or active_quarantine
                 if quarantine is not None:
@@ -753,6 +771,27 @@ class ContentDeploymentStore:
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_ALLOW_PROTOCOL": "https",
         }
+        token = os.environ.get("FURA_CONTENT_GITHUB_TOKEN", "").strip()
+        if token:
+            bound = ContentDeploymentConfig.from_environment()
+            if not bound or bound.repository != self.config.repository:
+                raise ContentDeploymentError(
+                    "GitHub read access requires the configured repository."
+                )
+            # Keep credentials out of arguments, stored remotes, Git traces and diagnostics.
+            env = {k: v for k, v in env.items() if not k.startswith(("GIT_", "FURA_"))}
+            basic = base64.b64encode(("x-access-token:" + token).encode()).decode()
+            env.update(
+                GIT_TERMINAL_PROMPT="0",
+                GIT_CONFIG_NOSYSTEM="1",
+                GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_ALLOW_PROTOCOL="https",
+                GIT_CONFIG_COUNT="2",
+                GIT_CONFIG_KEY_0=f"http.{self.config.repository}.extraHeader",
+                GIT_CONFIG_VALUE_0="Authorization: Basic " + basic,
+                GIT_CONFIG_KEY_1="http.followRedirects",
+                GIT_CONFIG_VALUE_1="false",
+            )
         if requested_commit is not None:
             requested_commit = _full_commit(requested_commit, "requested_commit")
         commands = (
@@ -782,6 +821,10 @@ class ContentDeploymentStore:
                 timeout=300,
             )
             if completed.returncode != 0:
+                if token:
+                    raise ContentDeploymentError(
+                        "GitHub checkout failed. Check repository read access and the configured branch."
+                    )
                 message = completed.stderr.strip() or completed.stdout.strip() or "git failed"
                 raise ContentDeploymentError(f"public Git checkout failed: {message}")
         if requested_commit is not None:

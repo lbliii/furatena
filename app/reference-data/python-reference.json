@@ -1636,6 +1636,19 @@
         },
         {
           "annotations": {
+            "base": "str",
+            "head": "str",
+            "merge": "str",
+            "return": "bool"
+          },
+          "description": "Require protected GitHub review and exactly the tree that was approved.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.author_github.GitHubReviewTransport.can_deliver",
+          "signature": "def can_deliver(self, head: str, merge: str, base: str) -> bool",
+          "url": "/api/furatena/catalog/author_github/#furatenacatalogauthor_githubgithubreviewtransportcan_deliver"
+        },
+        {
+          "annotations": {
             "number": "int",
             "return": "PreviewRead",
             "revision": "str",
@@ -5633,13 +5646,14 @@
           "annotations": {
             "actor": "str",
             "completion": "Callable[[Mapping[str, Any]], None] | None",
+            "expected_generations": "tuple[str, str] | None",
             "reason": "str",
             "return": "dict[str, Any]"
           },
           "description": "Atomically select last-known-good and retain the prior active generation.\n\n``completion`` runs after selection while this operation still owns the\nrefresh lease so callers can durably supersede pending refresh receipts.",
           "kind": "method",
           "qualified_name": "furatena.catalog.content_deployment.ContentDeploymentStore.rollback",
-          "signature": "def rollback(self, *, actor: str = 'legacy-local', reason: str = 'Legacy rollback request.', completion: Callable[[Mapping[str, Any]], None] | None = None) -> dict[str, Any]",
+          "signature": "def rollback(self, *, actor: str = 'legacy-local', reason: str = 'Legacy rollback request.', expected_generations: tuple[str, str] | None = None, completion: Callable[[Mapping[str, Any]], None] | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/content_deployment/#furatenacatalogcontent_deploymentcontentdeploymentstorerollback"
         },
         {
@@ -6508,13 +6522,14 @@
         {
           "annotations": {
             "actor": "str",
+            "expected_generations": "tuple[str, str] | None",
             "reason": "str",
             "return": "dict[str, Any]"
           },
           "description": "Roll back content and terminalize refreshes superseded by that selection.",
           "kind": "method",
           "qualified_name": "furatena.catalog.content_refresh.ContentRefreshService.rollback",
-          "signature": "def rollback(self, *, actor: str, reason: str) -> dict[str, Any]",
+          "signature": "def rollback(self, *, actor: str, reason: str, expected_generations: tuple[str, str] | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/content_refresh/#furatenacatalogcontent_refreshcontentrefreshservicerollback"
         },
         {
@@ -9025,7 +9040,7 @@
           "description": "Hypermedia docs app: catalog graph + views + theme + shell.",
           "kind": "class",
           "qualified_name": "furatena.catalog.docs_app.DocsApp",
-          "signature": "DocsApp(config: DocsConfig, *, repo_root: Path, autodoc_config: Path | None = None, autodoc: bool = True, serve: ServeConfig | None = None, frozen_dir: Path | None = None, lazy_html: bool = False, workers: int | None = None, author_subject: AccessSubject | None = None, author_store: AuthorMutationStore | None = None, author_truth_provider: AuthorTruthProvider | None = None, retrieval_feedback: RetrievalFeedbackCollector | None = None, observability: OperationalEventEmitter | None = None, remote_shards: RemoteShardMountRegistry | None = None, preview_grant_runtime: PreviewGrantRuntime | None = None, studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET)",
+          "signature": "DocsApp(config: DocsConfig, *, repo_root: Path, autodoc_config: Path | None = None, autodoc: bool = True, serve: ServeConfig | None = None, frozen_dir: Path | None = None, lazy_html: bool = False, workers: int | None = None, author_subject: AccessSubject | None = None, author_store: AuthorMutationStore | None = None, author_truth_provider: AuthorTruthProvider | None = None, retrieval_feedback: RetrievalFeedbackCollector | None = None, observability: OperationalEventEmitter | None = None, remote_shards: RemoteShardMountRegistry | None = None, preview_grant_runtime: PreviewGrantRuntime | None = None, _hosted_preview: tuple[PreviewEnvironment, PreviewAccessCredentials] | None = None, studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET)",
           "url": "/api/furatena/catalog/docs_app/#furatenacatalogdocs_appdocsapp"
         },
         {
@@ -9050,6 +9065,7 @@
         },
         {
           "annotations": {
+            "_hosted_preview": "tuple[PreviewEnvironment, PreviewAccessCredentials] | None",
             "author_store": "AuthorMutationStore | None",
             "author_subject": "AccessSubject | None",
             "author_truth_provider": "AuthorTruthProvider | None",
@@ -9071,7 +9087,7 @@
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.docs_app.DocsApp.from_paths",
-          "signature": "def from_paths(cls, docs_yaml: Path, *, repo_root: Path, autodoc_config: Path | None = None, autodoc: bool | None = None, serve: ServeConfig | None = None, frozen_dir: Path | None = None, lazy_html: bool = False, workers: int | None = None, author_subject: AccessSubject | None = None, author_store: AuthorMutationStore | None = None, author_truth_provider: AuthorTruthProvider | None = None, retrieval_feedback: RetrievalFeedbackCollector | None = None, observability: OperationalEventEmitter | None = None, remote_shards: RemoteShardMountRegistry | None = None, preview_grant_runtime: PreviewGrantRuntime | None = None, studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET) -> DocsApp",
+          "signature": "def from_paths(cls, docs_yaml: Path, *, repo_root: Path, autodoc_config: Path | None = None, autodoc: bool | None = None, serve: ServeConfig | None = None, frozen_dir: Path | None = None, lazy_html: bool = False, workers: int | None = None, author_subject: AccessSubject | None = None, author_store: AuthorMutationStore | None = None, author_truth_provider: AuthorTruthProvider | None = None, retrieval_feedback: RetrievalFeedbackCollector | None = None, observability: OperationalEventEmitter | None = None, remote_shards: RemoteShardMountRegistry | None = None, preview_grant_runtime: PreviewGrantRuntime | None = None, _hosted_preview: tuple[PreviewEnvironment, PreviewAccessCredentials] | None = None, studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET) -> DocsApp",
           "url": "/api/furatena/catalog/docs_app/#furatenacatalogdocs_appdocsappfrom_paths"
         },
         {
@@ -33261,6 +33277,28 @@
         }
       ],
       "url": "/api/furatena/catalog/structure_index/"
+    },
+    {
+      "description": "Read-only first-run checks from the trusted Studio checkout.",
+      "name": "furatena.catalog.studio_preflight",
+      "source_path": "src/furatena/catalog/studio_preflight.py",
+      "symbols": [],
+      "url": "/api/furatena/catalog/studio_preflight/"
+    },
+    {
+      "description": "Read-only, on-demand Studio preview host. Deploy separately from Studio and the live site.",
+      "name": "furatena.catalog.studio_preview",
+      "source_path": "src/furatena/catalog/studio_preview.py",
+      "symbols": [
+        {
+          "description": "One private repository per origin. Only immutable builds are cached, never approvals.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.studio_preview.StudioPreview",
+          "signature": "StudioPreview()",
+          "url": "/api/furatena/catalog/studio_preview/#furatenacatalogstudio_previewstudiopreview"
+        }
+      ],
+      "url": "/api/furatena/catalog/studio_preview/"
     },
     {
       "description": "Private workspace data for the opt-in team backend.\n\nA request owns one connection and transaction. SQLite serializes membership,\nrevision and approval writes on one persistent volume, independently of the GIL.\nWorkspace credentials never resolve to a site author or publication identity.",

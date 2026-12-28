@@ -340,6 +340,7 @@ class DocsApp:
         observability: OperationalEventEmitter | None = None,
         remote_shards: RemoteShardMountRegistry | None = None,
         preview_grant_runtime: PreviewGrantRuntime | None = None,
+        _hosted_preview: tuple[PreviewEnvironment, PreviewAccessCredentials] | None = None,
         studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET,
     ) -> None:
         self.config = config
@@ -359,7 +360,10 @@ class DocsApp:
         self.locale_service = LocaleResolutionService(config.i18n)
         self.repo_root = repo_root
         self.serve = serve or ServeConfig(ServeMode.AUTHOR, None, False, True)
-        self.preview_environment = PreviewEnvironment.from_environment()
+        self.preview_environment = (
+            _hosted_preview[0] if _hosted_preview else PreviewEnvironment.from_environment()
+        )
+        self._preview_access = _hosted_preview[1] if _hosted_preview else None
         self.preview_grant_runtime = preview_grant_runtime
         if self.preview_grant_runtime is not None and self.preview_environment is None:
             raise PreviewConfigurationError(
@@ -605,7 +609,9 @@ class DocsApp:
             preview_security = (
                 PreviewGrantSecurityMiddleware(self.preview_grant_runtime)
                 if self.preview_grant_runtime is not None
-                else PreviewSecurityMiddleware(PreviewAccessCredentials.from_environment())
+                else PreviewSecurityMiddleware(
+                    self._preview_access or PreviewAccessCredentials.from_environment()
+                )
             )
             app.add_middleware(
                 preview_security,
@@ -2674,6 +2680,7 @@ class DocsApp:
         observability: OperationalEventEmitter | None = None,
         remote_shards: RemoteShardMountRegistry | None = None,
         preview_grant_runtime: PreviewGrantRuntime | None = None,
+        _hosted_preview: tuple[PreviewEnvironment, PreviewAccessCredentials] | None = None,
         studio_review: AuthorReviewService | None | object = _AUTHOR_REVIEW_UNSET,
     ) -> DocsApp:
         config = load_docs_config(docs_yaml)
@@ -2695,6 +2702,7 @@ class DocsApp:
             observability=observability,
             remote_shards=remote_shards,
             preview_grant_runtime=preview_grant_runtime,
+            _hosted_preview=_hosted_preview,
             studio_review=studio_review,
         )
 
