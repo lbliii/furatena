@@ -360,6 +360,15 @@ Run deterministic agent retrieval and tool-selection evals
 | `--retrieval-thresholds` | no | — | — | `str` | Path to a retrieval threshold policy JSON file |
 | `--approve-retrieval-regression` | no | — | — | `str` | Explicitly approve threshold regressions with a recorded reason |
 | `--json` | no | false | — | `bool` | Emit the standard command result JSON |
+| `--questions` | no | — | — | `Path` | Version 1 site question JSON. Use --category to select case IDs. |
+| `--preview` | no | — | — | `str` | Trusted browser preview base URL. Requires Playwright and Chromium. |
+| `--public-dir` | no | — | — | `Path` | Check direct heading links in this static output directory. |
+| `--reader` | no | — | — | `str` | Anonymous public MCP reader origin for cited answers. |
+| `--search-path` | no | — | — | `str` | Site-relative search URL with {question} and optional {edition}. |
+| `--result-selector` | no | — | — | `str` | First search result link selector. |
+| `--empty-selector` | no | — | — | `str` | Visible explicit no-results indicator selector. |
+| `--run-reviewed` | no | — | — | `Path` | Execute Python examples in this trusted file only. Repeatable. Not sandboxed. |
+| `--baseline` | no | — | — | `Path` | Compare with a prior site evaluation JSON report. |
 
 ### `fura impact`
 

@@ -325,41 +325,12 @@ def delivery(
 
 
 def _tool(origin: str, name: str, arguments: dict[str, str]) -> dict[str, Any]:
-    """Run a public reader question without sending the deployment credential."""
-    from milo.jsonrpc import MCP_PROTOCOL_VERSION_META_KEY, MCP_VERSION
+    from furatena.catalog.reader_client import reader_tool
 
-    conn = http.client.HTTPSConnection(urlsplit(origin).netloc, timeout=5)
     try:
-        params = {
-            "_meta": {
-                MCP_PROTOCOL_VERSION_META_KEY: MCP_VERSION,
-                "io.modelcontextprotocol/clientCapabilities": {},
-                "io.modelcontextprotocol/clientInfo": {"name": "studio", "version": "1"},
-            },
-            "name": name,
-            "arguments": arguments,
-        }
-        conn.request(
-            "POST",
-            "/mcp/docs",
-            body=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}),
-            headers={
-                "Accept": "application/json, text/event-stream",
-                "Content-Type": "application/json",
-                "mcp-protocol-version": MCP_VERSION,
-                "mcp-method": "tools/call",
-                "mcp-name": name,
-            },
-        )
-        response = conn.getresponse()
-        if response.status != 200 or response.headers.get_content_type() != "application/json":
-            raise DeliveryError("Check that public reader tools are enabled on this site.")
-        raw = response.read(2_000_001)
-        if len(raw) > 2_000_000:
-            raise ValueError
-        return json.loads(raw)["result"]["structuredContent"]
-    finally:
-        conn.close()
+        return reader_tool(origin, name, arguments)
+    except ValueError as exc:
+        raise DeliveryError("Check that public reader tools are enabled on this site.") from exc
 
 
 def check_answer(

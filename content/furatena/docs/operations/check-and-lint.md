@@ -73,6 +73,83 @@ fura theme list
 Live **`/catalog.json`** export is validated against **`catalog-v3.schema.json`**
 shipped in `src/furatena/catalog/schemas/`.
 
+## Test a guide you already have
+
+Use a Furatena build that lists `--questions` in `fura evals --help`. You
+can keep your current Markdown repository and host. Start with a real reader
+question and the page and heading that answer it. Save this as `questions.json`
+beside your existing static output directory.
+
+```json
+{
+  "version": 1,
+  "cases": [{
+    "id": "check-install",
+    "edition": "2.8",
+    "question": "How can I tell if the install worked?",
+    "targets": ["/guides/install/#verify"],
+    "source": "guides/install.md",
+    "required": ["link"],
+    "optional": ["search", "agent"]
+  }]
+}
+```
+
+Replace the example paths and edition. Check the generated HTML in `public/`.
+Keep reports outside published files.
+
+```sh
+fura evals --questions questions.json --public-dir public --json > before.json
+```
+
+Rename the heading and rebuild. Repeat the command without redirecting output,
+adding `--baseline before.json`. Restore the heading or deliberately change
+the expected target after reviewing inbound links. A direct link check uses
+the first target. It verifies the file and heading. It cannot establish search
+rank or the correctness of the instructions.
+
+### Check a search result
+
+Install Playwright in the same environment as Furatena, install Chromium with
+`python -m playwright install chromium` and start a trusted preview.
+For a search page under a project subpath, try the following command.
+
+```sh
+fura evals --questions questions.json --preview http://127.0.0.1:8001/manual \
+  --search-path '/search/?q={question}&edition={edition}' \
+  --result-selector 'a.result' --empty-selector '.no-results'
+```
+
+Set the selectors to the first result link and the visible empty state on
+your site. Omit the selector and search path flags for the default static
+Furatena reader. For versioned sites, use a preview pinned to the edition
+or pass the edition in the search URL. Targets are relative to the preview
+base. List other acceptable destinations in `targets`. For a question with
+no supporting evidence replace `targets` with `"abstain": true` and require
+`search` or `agent`. A timeout or missing tool cannot satisfy that case.
+
+### Check the cited passage and example
+
+Add `--reader https://docs.example.org` to check the public reader’s first
+answer and fetch its citation at the returned revision. This requires the
+public MCP tools on a live server. A static export has no agent endpoint.
+The report can contain questions, destinations and quoted passages. Use
+approved public questions and keep the results private.
+
+For a Python guide, add `"example": "guides/install.md"` and include
+`"example"` in the checks. Paths are relative to the question file. Review
+**every example in the file** before opting in with
+`--run-reviewed guides/install.md` from the repository root. Execution uses
+your permissions. Keep it off untrusted contributions. Change an expected
+output while keeping the heading to see the difference between navigation
+and [executable examples](/docs/operations/documentation-contracts/).
+
+Use `--category check-install` to select a case ID. For `fura.evals.input`,
+check the file version, case IDs, required checks and target paths. A failed check, an
+unavailable required check or an empty selection exits nonzero. An optional
+check can be skipped when unavailable. Move a check into `required` to insist
+on coverage before publication.
+
 ## Retrieval regression gate
 
 When a check fails, [read a release query and a no-result case side by side](/agents/#why-an-agent-cites-the-wrong-page)
