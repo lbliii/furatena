@@ -8,14 +8,41 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from furatena.catalog.docs_app import DocsApp
     from furatena.catalog.theme import DocsTheme
+
+
+@contextmanager
+def pounce_tcp_compatibility() -> Iterator[None]:
+    """Let Pounce 0.11.2 accept TCP on Windows without changing stdlib socket."""
+    if sys.platform != "win32":
+        yield
+        return
+
+    from pounce import worker
+
+    # Pounce compares every incoming family against AF_UNIX even on hosts
+    # without Unix sockets. Keep the fallback local to that comparison and
+    # remove this adapter when the minimum Pounce version guards the lookup.
+    original = worker.socket
+    if hasattr(original, "AF_UNIX"):
+        yield
+        return
+    tcp = ModuleType("socket")
+    vars(tcp).update(vars(original), AF_UNIX=object())
+    worker.socket = tcp
+    try:
+        yield
+    finally:
+        worker.socket = original
 
 
 def browser_reload_dirs(theme: DocsTheme) -> tuple[str, ...]:

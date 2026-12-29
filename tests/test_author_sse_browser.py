@@ -3648,6 +3648,7 @@ async def test_studio_autosave_retries_and_discards_without_applying(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 async def test_studio_autosave_recovers_lost_acknowledgement(
@@ -3704,6 +3705,7 @@ async def test_studio_autosave_recovers_lost_acknowledgement(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 async def test_studio_autosave_keeps_later_edits_and_parallel_drafts(
@@ -3802,6 +3804,7 @@ async def test_studio_explicit_combined_review(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 async def test_studio_direct_prose_and_contextual_formatting(

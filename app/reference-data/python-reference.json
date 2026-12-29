@@ -7341,6 +7341,16 @@
       "symbols": [
         {
           "annotations": {
+            "return": "Iterator[None]"
+          },
+          "description": "Let Pounce 0.11.2 accept TCP on Windows without changing stdlib socket.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.dev_reload.pounce_tcp_compatibility",
+          "signature": "def pounce_tcp_compatibility() -> Iterator[None]",
+          "url": "/api/furatena/catalog/dev_reload/#furatenacatalogdev_reloadpounce_tcp_compatibility"
+        },
+        {
+          "annotations": {
             "return": "tuple[str, ...]",
             "theme": "DocsTheme"
           },
