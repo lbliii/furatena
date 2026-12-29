@@ -6,6 +6,34 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.10.0] — 2026-12-29
+
+### Added
+
+- Studio Releases can share a password-protected full-site preview on a separate host. The link follows the reviewed commit and expires when the head changes or the review closes. ([#380](https://github.com/lbliii/furatena/issues/380))
+- Maintainers can check guide destinations, browser search, public citations and reviewed Python examples on their own site before publishing with `fura evals --questions`. ([#987](https://github.com/lbliii/furatena/issues/987))
+- The default starter now teaches guide editing, search, bookmark checks and publishing with copyable Markdown examples. ([#990](https://github.com/lbliii/furatena/issues/990))
+
+### Changed
+
+- The roadmap now prioritizes checking existing guides and comparing reader outcomes before asking teams to migrate. ([#123](https://github.com/lbliii/furatena/issues/123))
+- Publishers can deploy an approved GitHub review from Studio to a configured managed reader, check the live answer and restore the previous site.
+  Studio autosaves private drafts and keeps Review on one line for both new and existing pages.
+  Studio writers can open web links from Preview and Split in a new tab and follow heading links within the preview without losing their place in the draft.
+  Studio Preview gives the guide the full reading column on phones and moves Live preview into Page options.
+  Contributors can check Studio toolbar labels and sizing on each file save. Local preflight now verifies layout and private autosave in Chromium. ([#380](https://github.com/lbliii/furatena/issues/380))
+- Offline reader checks now compare the seven live Furatena 0.9.1 sites with their previous 0.9.0 deployments. ([#980](https://github.com/lbliii/furatena/issues/980))
+- New starters check a sample guide before uploading to GitHub Pages. Update `questions.json` when replacing the guide. ([#990](https://github.com/lbliii/furatena/issues/990))
+
+### Fixed
+
+- Studio shows new page paths, finds private drafts by title or path, opens Split with live preview and separates file updates from publication confirmation. On phones, Studio shows “Private draft saved” after autosave succeeds and a Retry autosave button if it fails. ([#380](https://github.com/lbliii/furatena/issues/380))
+- Managed Railway readers now keep serving requests during content publication and rollback, and retain the previous site if the replacement reader fails to start. ([#452](https://github.com/lbliii/furatena/issues/452))
+- Public pages using the built-in Furatena theme load a smaller stylesheet while Studio retains its dashboard and editing controls. ([#627](https://github.com/lbliii/furatena/issues/627))
+- Guide checks reject duplicate heading IDs and hidden destinations, and explain when the static output directory is missing. ([#988](https://github.com/lbliii/furatena/issues/988))
+- The guided preview pins its Git revision and includes a local version report for starter feedback. Static builds now work on Windows. Studio keeps private edits recoverable after interrupted saves and fits the formatting controls on narrow phones. ([#990](https://github.com/lbliii/furatena/issues/990))
+
+
 ## [0.9.1] — 2026-12-27
 
 ### Changed
