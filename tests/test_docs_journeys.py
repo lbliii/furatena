@@ -101,6 +101,7 @@ def test_first_edit_reaches_the_page_download_search_and_section_link(tmp_path: 
 
     site = tmp_path / "my-docs"
     main(["init", str(site)])
+    assert sample in (site / "content/docs/get-started.md").read_text()
     source = "docs/guides/write-a-guide.md"
     guide = site / "content" / source
     guide.write_text(guide.read_text() + "\n" + sample)

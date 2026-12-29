@@ -216,3 +216,88 @@ def test_starter_only_inherits_an_official_exact_git_revision(
     assert project["dependencies"] == [expected]
     assert expected in (root / "README.md").read_text()
     assert ("--no-install-recommends git" in (root / "Dockerfile").read_text()) == official
+
+
+def test_existing_project_does_not_acquire_tutorial_pages(tmp_path: Path) -> None:
+    root = tmp_path / "existing"
+    run_command(["init", str(root)])
+    lesson = root / "content/docs/reference/examples.md"
+    lesson.unlink()
+    intro = root / "content/docs/get-started.md"
+    intro.write_text("# Our own content\n")
+    run_command(["init", str(root)])
+    assert not lesson.exists()
+    assert intro.read_text() == "# Our own content\n"
+
+
+@pytest.mark.parametrize("skin", ["none", "vanilla"])
+def test_starter_replacement_uses_the_lesson_examples(tmp_path: Path, skin: str) -> None:
+    """A writer can retire every sample file and still protect a real bookmark."""
+    root = tmp_path / "manual"
+    run_command(["init", str(root), "--skin", skin])
+    docs = root / "content/docs"
+    lesson = (docs / "guides/make-it-yours.md").read_text()
+
+    def sample(language: str) -> str:
+        return lesson.split(f"```{language}\n", 1)[1].split("```", 1)[0]
+
+    config = root / "docs.yaml"
+    original = config.read_text()
+    config.write_text(
+        original.split("site:\n")[0] + sample("yaml") + "\nextras:" + original.split("extras:")[1]
+    )
+    (root / "questions.json").write_text(sample("json"))
+    report = docs / "guides/reports.md"
+    report.write_text(sample("markdown"))
+    summary = "[Reports](/docs/guides/reports/)\n"
+    for index in (docs / "_index.md", docs / "guides/_index.md"):
+        index.write_text("---\ntitle: Reports\n---\n\n" + summary)
+    (root / "content/_index.md").write_text(
+        "---\ntitle: Field reports\nlayout: home\n---\n\n# Field reports\n"
+    )
+
+    def build(prefix: str) -> None:
+        args = ["--app-root", str(root)]
+        result = run_command([*args, "build", "--base-path", prefix, "--workers", "2"])
+        assert result and result.ok, result
+
+    def check_bookmark() -> bool:
+        result = run_command(
+            [
+                "evals",
+                "--questions",
+                str(root / "questions.json"),
+                "--public-dir",
+                str(root / "public"),
+            ]
+        )
+        assert result is not None
+        return result.ok
+
+    build("")
+    assert check_bookmark()
+    for path in (
+        "get-started",
+        "guides/write-a-guide",
+        "guides/check-a-guide",
+        "guides/make-it-yours",
+        "reference/_index",
+        "reference/examples",
+        "reference/frontmatter",
+    ):
+        (docs / f"{path}.md").unlink()
+    public = root / "public"
+    for prefix in ("", "/manual"):
+        build(prefix)
+        assert check_bookmark()
+        home = (public / "index.html").read_text()
+        assert f'href="{prefix}/docs/guides/reports/"' in home
+        assert not (public / "docs/reference/examples.md").exists()
+        assert "write-a-guide" not in (public / "search.json").read_text()
+        checked = run_command(
+            ["--app-root", str(root), "check", "--content-only", "--warnings-as-errors"]
+        )
+        assert checked and checked.ok, checked
+    report.write_text(report.read_text().replace("## Find an export", "## Locate an export"))
+    build("/manual")
+    assert not check_bookmark()

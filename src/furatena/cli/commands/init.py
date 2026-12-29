@@ -17,6 +17,7 @@ from furatena.project.blocks import expand_commands
 from furatena.project.render import fill, template
 from furatena.project.spec import DEFAULT_SPEC
 from furatena.project.targets import GITHUB_PAGES
+from furatena.project.tutorial import COUNT_EXAMPLE, tutorial_pages
 
 STARTERS = ("minimal", "api-portal", "multi-mount", "governed-preview")
 SKINS = ("none", "vanilla")
@@ -338,6 +339,7 @@ def _docs_yaml(
     get_started_href: str,
     docs_href: str,
     docs_label: str = "Browse docs",
+    start_label: str = "Get started",
     mounts_block: str = "",
     og_images: bool = False,
     develop: bool = False,
@@ -351,7 +353,7 @@ def _docs_yaml(
         + f"  name: {site_name}\n"
         + "  home:\n"
         + "    cta_primary:\n"
-        + "      label: Get started\n"
+        + f"      label: {start_label}\n"
         + f"      href: {get_started_href}\n"
         + "    cta_secondary:\n"
         + f"      label: {docs_label}\n"
@@ -804,6 +806,8 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
     develop = bool(getattr(args, "with_develop", False) or non_minimal)
     pdf = bool(getattr(args, "with_pdf", False))
 
+    # A repeat init must not add sample lessons to an existing documentation site.
+    tutorial = args.starter == "minimal" and (force or not (app_root / "docs.yaml").exists())
     if args.starter == "multi-mount":
         files = {
             "docs.yaml": _docs_yaml(
@@ -820,13 +824,19 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
             **_branding_files(args.name),
         }
     else:
+        docs_href, docs_label = "/docs/", "Browse docs"
+        if tutorial:
+            docs_href, docs_label = "/docs/reference/examples/", "Explore examples"
+        elif args.starter == "api-portal":
+            docs_href, docs_label = "/api/rest/", "Explore API"
         files = {
             "docs.yaml": _docs_yaml(
                 args.name,
                 skin=skin,
                 get_started_href="/docs/get-started/",
-                docs_href="/api/rest/" if args.starter == "api-portal" else "/docs/",
-                docs_label="Explore API" if args.starter == "api-portal" else "Browse docs",
+                start_label="Edit a guide" if tutorial else "Get started",
+                docs_href=docs_href,
+                docs_label=docs_label,
                 og_images=og_images,
                 develop=develop,
                 pdf=pdf,
@@ -834,7 +844,9 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
             **_friendly_content(args.name),
             **_branding_files(args.name),
         }
-        if args.starter == "api-portal":
+        if tutorial:
+            files.update(tutorial_pages(args.name))
+        elif args.starter == "api-portal":
             files.update(_api_portal_files(args.name))
 
     guide = (
@@ -845,18 +857,26 @@ def _run_init(args: argparse.Namespace) -> CommandResult:
     destination = (
         "/docs/get-started/" if args.starter == "multi-mount" else "/docs/guides/write-a-guide/"
     )
-    files[guide] += """
+    files[guide] += f"""
 ## Count the steps
 
 Compare the printed count with the number of steps in your guide.
 
-```python
-print(len(["write", "preview"]))
-```
+{COUNT_EXAMPLE}
+"""
+    if tutorial:
+        files[guide] += """
+The two steps are writing the change and previewing it. A reader saved this
+section. [Check the bookmark](/docs/guides/check-a-guide/) before you rename it.
 
-```output
-2
-```
+Edit this page in `content/docs/guides/write-a-guide.md`.
+"""
+        files["content/docs/reference/frontmatter.md"] += """
+## Try a different order
+
+Open `content/docs/reference/examples.md` and change its weight from 60 to 40.
+[Examples you can copy](/docs/reference/examples/) now comes before this page,
+which has weight 50. Restore 60 to put it back.
 """
     files["questions.json"] = (
         json.dumps(
@@ -880,6 +900,14 @@ print(len(["write", "preview"]))
         + "\n"
     )
     files.update(_repository_files(args.starter, args.name, skin=skin))
+    if tutorial:
+        files["README.md"] += """
+## Try the starter
+
+Choose **Edit a guide** on the homepage to make a change and find it in search.
+**Explore examples** shows the Markdown behind the cards, steps and tabs.
+Follow [Make it yours](content/docs/guides/make-it-yours.md) before removing the sample pages.
+"""
     files["README.md"] += f"""
 ## Check your guide
 

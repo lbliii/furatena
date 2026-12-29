@@ -105,6 +105,11 @@ def starter(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     (manual / "content/docs/reader.md").write_text(
         "---\ntitle: Reader\n---\n" + _BODY + "\nMore details.\n" * 90
     )
+    # Follow the starter's own first edit before checking where search lands.
+    lesson = (manual / "content/docs/get-started.md").read_text()
+    section = lesson.split("```markdown\n", 1)[1].split("```", 1)[0]
+    guide = manual / "content/docs/guides/write-a-guide.md"
+    guide.write_text(guide.read_text() + "\n" + section)
     run(*cli, "--app-root", "manual", "build", "--full")
     run(*cli, "evals", "--questions", "manual/questions.json", "--public-dir", "manual/public")
     custom = work / "custom"
@@ -430,6 +435,43 @@ def test_starter_journey_uses_local_navigation_and_downloads(page: Page, width: 
     assert copied_url == url
     assert "# Reference" in copied_text
     assert requests.count(url + "index.txt") == 1
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_starter_lessons_and_edited_heading(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 780})
+    page.goto("https://manual.test/")
+    page.get_by_role("link", name="Explore examples", exact=True).click()
+    page.locator("h1:text-is('Examples you can copy')").wait_for()
+    live = page.get_by_role("tab", name="Live preview")
+    live.press("ArrowRight")
+    static = page.get_by_role("tab", name="Static site")
+    assert static.evaluate("tab => tab === document.activeElement")
+    assert static.get_attribute("aria-selected") == "true"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    snippets = page.locator('.rosettes[data-language="markdown"] pre')
+    assert any(
+        "```sh" in snippet and "::::{/tabs}" in snippet for snippet in snippets.all_text_contents()
+    )
+
+    page.goto("https://manual.test/")
+    page.get_by_role("link", name="Edit a guide", exact=True).click()
+    page.locator("h1:text-is('Get started')").wait_for()
+    page.locator(".docs-content").get_by_role("link", name="Check a guide").click()
+    page.locator("h1:text-is('Check a guide')").wait_for()
+    page.locator(".docs-content").get_by_role("link", name="make this site yours").click()
+    page.locator("h1:text-is('Make it yours')").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    for query, anchor in [
+        ("Add a checkpoint", "add-a-checkpoint"),
+        ("checkpoint", "add-a-checkpoint"),
+        ("Count the steps", "count-the-steps"),
+    ]:
+        page.goto("https://manual.test/search/?" + urlencode({"q": query}))
+        page.locator("#search-results-panel .search-page__result-link").first.click()
+        page.locator(f"h2#{anchor}").wait_for(state="visible", timeout=5000)
+        assert page.url == f"https://manual.test/docs/guides/write-a-guide/#{anchor}"
 
 
 def test_starter_search_uses_a_description_for_title_matches(page: Page) -> None:
