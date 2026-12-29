@@ -32,3 +32,5 @@ htmlcov/
 .import_linter_cache/
 
 .verify-artifacts/
+
+.plume-theme/
