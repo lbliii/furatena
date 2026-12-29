@@ -8,6 +8,8 @@
     const body = new URLSearchParams({mode: "recovery", recovery, ...fields});
     const response = await fetch(endpoint, {
       method: "POST", headers: {"X-CSRF-Token": token}, body,
+      // A missing acknowledgement must not hold every later edit in the queue.
+      signal: AbortSignal.timeout(12000),
       keepalive: leaving && body.toString().length < 60000,
     });
     if (!response.ok) throw new Error(String(response.status));
@@ -95,17 +97,23 @@
     const copy = state.copy ||= newCopy(state);
     const save = async () => {
       if (state.copy !== copy || state.field.value !== source) return;
-      const put = () => send(state.token, "put", {...copy, source, title: state.title}, leaving);
+      const put = () => send(state.token, "put", {
+        ...copy, version: copy.version ?? 0, source, title: state.title,
+      }, leaving);
       try {
         let result;
         try {
           result = await put();
         } catch (error) {
-          if (error.message !== "409" || !copy.version || state.copy !== copy) throw error;
+          const conflict = error.message === "412" || (error.message === "409" && copy.version);
+          if (!conflict || state.copy !== copy) throw error;
           // Another tab advanced this draft. Fork instead of overwriting it.
           delete copy.version;
           Object.assign(copy, newCopy(state));
           result = await put();
+        }
+        if (result?.ok !== true || !Number.isSafeInteger(result.version) || result.version <= 0) {
+          throw new Error("Invalid draft acknowledgement");
         }
         copy.version = result.version;
         if (state.copy === copy) {
@@ -113,7 +121,11 @@
           state.error = "";
         }
       } catch (error) {
-        if (state.copy === copy && state.field.value === source) state.error = failure(error);
+        if (state.copy === copy) {
+          // The write may have landed even though its response was lost.
+          state.persisted = undefined;
+          if (state.field.value === source) state.error = failure(error);
+        }
       }
     };
     const task = state.queue.then(save);

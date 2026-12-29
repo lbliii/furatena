@@ -11,12 +11,13 @@ category: onboarding
 nav_title: "Installation"
 ---
 
-With [uv](https://docs.astral.sh/uv/) installed, create a site in a new directory.
-This works even if your system Python is older than 3.14.
+Install [uv](https://docs.astral.sh/uv/) and Git to try the guided starter.
+The preview pins a Git revision and includes the bookmark check. You can
+keep your system Python, even if it’s older than 3.14.
 
-<!-- fura:commands install -->
+<!-- fura:commands preview-install -->
 ```sh
-uvx --python 3.14t --from furatena fura init my-docs
+uvx --python 3.14t --from git+https://github.com/lbliii/furatena.git@main fura init my-docs
 ```
 <!-- /fura:commands -->
 
@@ -28,6 +29,17 @@ Keep this project separate from the libraries you document so their dependencies
 
 The starter pins Furatena in `pyproject.toml` and requests free-threaded Python 3.14
 in `.python-version`. Use `uv run` inside the project to pick up both.
+
+## Published package
+
+For basic publishing without the preview, start in a separate directory.
+PyPI 0.9.1 omits the guided bookmark check and its `questions.json` file.
+
+<!-- fura:commands install -->
+```sh
+uvx --python 3.14t --from furatena fura init my-docs
+```
+<!-- /fura:commands -->
 
 ## Clone and sync
 

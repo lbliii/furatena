@@ -119,6 +119,24 @@ def test_readme_and_starter_readme_share_one_quickstart(tmp_path: Path) -> None:
     assert "<!-- fura:commands starter-quickstart -->" in starter
 
 
+def test_guided_entry_points_match_the_homepage_and_feedback_form() -> None:
+    command = render_block("preview-install").splitlines()[1]
+    home = yaml.safe_load((REPO / "data/home.yaml").read_text())
+    assert home["quick_start"]["commands"].splitlines()[0] == command
+    assert "git+https://github.com/lbliii/furatena.git@main" in command
+    for path in GUARDED:
+        if path.endswith("first-github-pages-deploy.md"):
+            continue
+        lines = (REPO / path).read_text().splitlines()
+        assert next(line for line in lines if line.startswith("uvx ")) == command
+    form = yaml.safe_load((REPO / ".github/ISSUE_TEMPLATE/starter.yml").read_text())
+    assert form["body"][-1]["attributes"]["options"][0]["required"] is True
+    for doc in ("README.md", "src/furatena/project/templates/starter-readme.md"):
+        text = (REPO / doc).read_text()
+        assert "issues/new?template=starter.yml" in text
+        assert "uv run --quiet python -m furatena.project.starter_info" in text
+
+
 def test_guide_preview_uses_the_official_install_and_the_pages_check() -> None:
     preview = render_block("guide-preview")
     assert "git+https://github.com/lbliii/furatena.git@main" in preview

@@ -36444,6 +36444,34 @@
       "url": "/api/furatena/project/spec/"
     },
     {
+      "description": "Print a local, allowlisted starter report without reading the project or environment.",
+      "name": "furatena.project.starter_info",
+      "source_path": "src/furatena/project/starter_info.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "str | None"
+          },
+          "description": "Expose only an exact revision from the official Furatena repository.",
+          "kind": "function",
+          "qualified_name": "furatena.project.starter_info.official_revision",
+          "signature": "def official_revision() -> str | None",
+          "url": "/api/furatena/project/starter_info/#furatenaprojectstarter_infoofficial_revision"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, str | bool | None]"
+          },
+          "description": "Only include known platforms, numeric versions and a public revision.",
+          "kind": "function",
+          "qualified_name": "furatena.project.starter_info.starter_info",
+          "signature": "def starter_info() -> dict[str, str | bool | None]",
+          "url": "/api/furatena/project/starter_info/#furatenaprojectstarter_infostarter_info"
+        }
+      ],
+      "url": "/api/furatena/project/starter_info/"
+    },
+    {
       "description": "Rewrite every generated command block from the project model.",
       "name": "furatena.project.sync",
       "source_path": "src/furatena/project/sync.py",

@@ -22,9 +22,13 @@ from furatena.project.spec import DEFAULT_SPEC, ROOT_LAYOUT, Layout, ProjectSpec
 from furatena.project.targets import pages_workflow_block
 
 
+def _preview(spec: ProjectSpec) -> ProjectSpec:
+    return replace(spec, distribution="git+https://github.com/lbliii/furatena.git@main")
+
+
 def _guide_preview(spec: ProjectSpec, layout: Layout) -> str:
     """Create a disposable preview with the official Git install pinned by init."""
-    preview = replace(spec, distribution="git+https://github.com/lbliii/furatena.git@main")
+    preview = _preview(spec)
     commands = base_values(spec, layout)
     return fence(
         [
@@ -38,6 +42,8 @@ def _guide_preview(spec: ProjectSpec, layout: Layout) -> str:
 
 BLOCKS: Mapping[str, Callable[[ProjectSpec, Layout], str]] = {
     "quickstart": quickstart,
+    "preview-install": lambda spec, layout: install(_preview(spec), layout),
+    "preview-quickstart": lambda spec, layout: quickstart(_preview(spec), layout),
     "guide-preview": _guide_preview,
     "starter-quickstart": starter_quickstart,
     "install": install,

@@ -15,11 +15,12 @@ Use live preview to see changes as you save. To inspect the files you’ll
 publish, [build the same guide](/docs/get-started/one-edit/).
 
 Already have a site? Open its directory and skip to **Start the server**.
-For a new site, install [uv](https://docs.astral.sh/uv/) and run
+For the guided preview, install [uv](https://docs.astral.sh/uv/) and Git.
+Create a new project pinned to the revision you download.
 
-<!-- fura:commands install -->
+<!-- fura:commands preview-install -->
 ```sh
-uvx --python 3.14t --from furatena fura init my-docs
+uvx --python 3.14t --from git+https://github.com/lbliii/furatena.git@main fura init my-docs
 ```
 <!-- /fura:commands -->
 

@@ -134,8 +134,15 @@ def recovery(app: DocsApp, fields: dict[str, str]) -> tuple[dict[str, Any], int]
             return {"ok": False}, 409
         # A second tab can recover a copy while its original tab is still writing.
         # An older comparison or restored draft must never clear a newer edit.
-        if fields.get("version") and (not row or str(row["modified"]) != fields["version"]):
-            return {"ok": False}, 409
+        version = fields.get("version")
+        creating = op == "put" and version == "0"
+        if version and (not row or str(row["modified"]) != version):
+            # A lost acknowledgement can be retried without advancing the
+            # version. A delayed first write cannot replace a later edit.
+            if op == "put" and row and row["source"] == source and row["title"] == title:
+                return {"ok": True, "version": row["modified"]}, 200
+            if row or not creating:
+                return {"ok": False}, 412 if creating else 409
         if op == "read":
             if not row:
                 return {"ok": False}, 404

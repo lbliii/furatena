@@ -5,13 +5,16 @@ from __future__ import annotations
 import functools
 import hashlib
 import http.server
+import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -48,35 +51,70 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 128
 
 
+def check_search(base: str, *, edited: bool) -> None:
+    """The starter lesson and its bookmarked heading work on phone and desktop."""
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for width in (320, 1280):
+            page = browser.new_page(viewport={"width": width, "height": 780})
+            page.set_default_timeout(7000)
+            page.goto(base)
+            page.get_by_role("link", name="Edit a guide", exact=True).click()
+            page.locator('h1:text-is("Get started")').wait_for()
+            page.keyboard.press("Control+k")
+            question = "Add a checkpoint" if edited else "Count the steps"
+            page.locator('#search-modal input[type="search"]').fill(question)
+            page.locator("#search-modal .search-modal__result-link").first.click()
+            anchor = "add-a-checkpoint" if edited else "count-the-steps"
+            page.locator(f"h2#{anchor}").wait_for()
+            assert page.url == f"{base}/{GUIDE}/#{anchor}", page.url
+            assert page.locator("h2#add-a-checkpoint").count() == int(edited)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.close()
+        browser.close()
+
+
 def read_site(public: Path, *, edited: bool) -> None:
-    """Serve only the deployed tree. Search must open the bookmarked section."""
+    """Serve only the deployed tree."""
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(public))
-    with Server(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
-        base = f"http://127.0.0.1:{server.server_port}"
+    with Server(("127.0.0.1", 0), handler) as server:
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            browser = pw.chromium.launch()
-            for width in (320, 1280):
-                page = browser.new_page(viewport={"width": width, "height": 780})
-                page.set_default_timeout(7000)
-                page.goto(base)
-                page.get_by_role("link", name="Edit a guide", exact=True).click()
-                page.locator('h1:text-is("Get started")').wait_for()
-                page.keyboard.press("Control+k")
-                question = "Add a checkpoint" if edited else "Count the steps"
-                page.locator('#search-modal input[type="search"]').fill(question)
-                page.locator("#search-modal .search-modal__result-link").first.click()
-                anchor = "add-a-checkpoint" if edited else "count-the-steps"
-                page.locator(f"h2#{anchor}").wait_for()
-                assert page.url == f"{base}/{GUIDE}/#{anchor}", page.url
-                assert page.locator("h2#add-a-checkpoint").count() == int(edited)
-                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-                page.close()
-            browser.close()
+            check_search(f"http://127.0.0.1:{server.server_port}", edited=edited)
         finally:
             server.shutdown()
             worker.join()
+
+
+def preview(site: Path) -> None:
+    """Launch the generated project's installed CLI directly so we own its process."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    base = f"http://127.0.0.1:{port}"
+    cli = site / ".venv" / ("Scripts/fura.exe" if os.name == "nt" else "bin/fura")
+    with subprocess.Popen([str(cli), "serve", "--port", str(port)], cwd=site) as proc:
+        try:
+            deadline = time.monotonic() + 45
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    raise RuntimeError(f"Preview exited with status {proc.returncode}")
+                try:
+                    with urllib.request.urlopen(base + "/readyz", timeout=2) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.25)
+            else:
+                raise RuntimeError("The live preview never became ready")
+            check_search(base, edited=True)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
 
 def rehearse(work: Path, revision: str) -> None:
@@ -87,6 +125,12 @@ def rehearse(work: Path, revision: str) -> None:
 
     def fura(*args: str, expected: int = 0) -> str:
         return run(site, "uv", "run", "fura", *args, expected=expected)
+
+    report = json.loads(
+        run(site, "uv", "run", "--quiet", "python", "-m", "furatena.project.starter_info")
+    )
+    assert report["official_revision"] == revision and not report["gil_enabled"], report
+    print(json.dumps(report))
 
     public = site / "public"
     guide = site / f"content/{GUIDE}.md"
@@ -103,7 +147,7 @@ def rehearse(work: Path, revision: str) -> None:
     guide.write_text(source + "\n" + edit, encoding="utf-8")
     fura("build")
     assert edit.strip() in (public / f"{GUIDE}.md").read_text(encoding="utf-8")
-    read_site(public, edited=True)
+    preview(site)
 
     guide.write_text(source.replace("## Count the steps", "## Count each step"), encoding="utf-8")
     fura("build")

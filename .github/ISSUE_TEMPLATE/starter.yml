@@ -1,0 +1,60 @@
+name: Starter feedback
+description: Report a place you got stuck or needed help with your first guide.
+title: "[Starter] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use a disposable starter to reproduce the problem.
+        Leave out private content, credentials, paths, repository URLs, screenshots and raw logs.
+        [Report security concerns privately](https://github.com/lbliii/furatena/security/policy).
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where did you get stuck?
+      options:
+        - Install or create a project
+        - Start preview
+        - Edit or recover a draft
+        - Find the heading in search
+        - Build or check a guide
+        - Repair a bookmark
+        - Publish or roll back
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Which starter and system?
+      description: |
+        From your preview project, review the JSON from `uv run --quiet python -m furatena.project.starter_info` and paste only that line.
+        If setup failed, just give your OS, install method (Git or PyPI) and uv version.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce it?
+      description: Give the smallest steps using the sample guide and public example names.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened?
+      description: Paraphrase the error. Tell us what helped or where you stopped.
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: Roughly how long did you spend before you succeeded or stopped?
+      description: Optional. Share only if you want this included in onboarding feedback.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public disclosure
+      options:
+        - label: I removed private details and checked that this report is safe to publish.
+          required: true

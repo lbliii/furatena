@@ -11,7 +11,8 @@ category: onboarding
 # Standalone site
 
 The [first guide](/docs/get-started/one-edit/) uses the default `minimal` starter.
-Choose a different starter if you need one of the features below.
+Install [uv](https://docs.astral.sh/uv/) and Git for the guided preview.
+The other starter examples below use the published package.
 
 | Starter | Audience | First path |
 |---------|----------|------------|
@@ -20,9 +21,9 @@ Choose a different starter if you need one of the features below.
 | `api-portal` | DevRel and API teams combining guides with an OpenAPI reference | Edit the guide and `specs/openapi.yaml`; inspect `/api/rest/` |
 | `multi-mount` | Platform documentation teams federating separately owned product, SDK, and operations trees | Edit one mount, verify cross-mount navigation, then build the combined catalog |
 
-<!-- fura:commands quickstart -->
+<!-- fura:commands preview-quickstart -->
 ```sh
-uvx --python 3.14t --from furatena fura init my-docs
+uvx --python 3.14t --from git+https://github.com/lbliii/furatena.git@main fura init my-docs
 cd my-docs
 uv run fura serve
 ```

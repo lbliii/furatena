@@ -1361,6 +1361,10 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
     & span { display: none; }
   }
 }
+@container studio (width <= 20rem) {
+  /* Borrow half the page inset on each side for wide system fonts. */
+  .fura-writing-bar { margin-inline: calc(-1 * var(--studio-gap)); }
+}
 .fura-writing-bar :is(a, button[type="button"]):hover,
 .fura-menu summary:hover, .fura-menu[open] > summary, .fura-writing-bar button[aria-pressed="true"] {
   background: var(--studio-tint);
