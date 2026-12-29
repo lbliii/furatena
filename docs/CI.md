@@ -884,3 +884,19 @@ A failed site leaves evidence and does not prevent the other checks.
 ## Search discovery
 
 After `make ci-export` the Pages workflow runs the [offline discovery audit](../.github/discovery/README.md) on `app/public` before assembling the separate redirect artifact. It measures the full exported link graph. The separate hosted checks cover production responses.
+
+## Starter journey
+
+The read-only Starter journey workflow tests the exact Git revision on Linux,
+macOS and Windows. It creates a disposable project outside the checkout, edits
+Markdown on disk, checks Chromium search at phone and desktop widths and
+verifies the bookmarked section before and after a deliberate break. It also
+checks that invalid configuration and a failed build preserve the previous output.
+The final switch and rollback use two static directories served on loopback.
+The workflow never publishes a package or changes a live deployment.
+
+To repeat locally, install Chromium with `uv run playwright install chromium`
+and run `uv run python scripts/check_starter_journey.py` on a pushed commit.
+Set `STARTER_REVISION` to test a different full Git revision. The driver uses
+the project's own environment for every starter command. The logged timing is
+an automated smoke measurement. Record unassisted attempts separately.

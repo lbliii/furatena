@@ -1,0 +1,48 @@
+name: Starter journey
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/starter-journey.yml"
+      - "scripts/check_starter_journey.py"
+      - "src/furatena/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "data/home.yaml"
+      - "content/furatena/docs/get-started/**"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starter-journey-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  journey:
+    name: Clean starter on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      PYTHON_GIL: "0"
+      PYTHONUTF8: "1"
+      FURA_WORKERS: "2"
+      STARTER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v8.2.0
+        with:
+          python-version: "3.14t"
+          enable-cache: false
+      - name: Install the test browser outside the generated project
+        run: uv run --locked --group dev playwright install chromium
+      - name: Install, edit, find, break, repair and roll back
+        run: uv run --locked --group dev python scripts/check_starter_journey.py
