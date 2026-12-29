@@ -36554,6 +36554,25 @@
       "url": "/api/furatena/project/targets/"
     },
     {
+      "description": "The default starter's editable lessons and the patterns they demonstrate.",
+      "name": "furatena.project.tutorial",
+      "source_path": "src/furatena/project/tutorial.py",
+      "symbols": [
+        {
+          "annotations": {
+            "name": "str",
+            "return": "dict[str, str]"
+          },
+          "description": "Keep every copyable example identical to the block used in its lesson.",
+          "kind": "function",
+          "qualified_name": "furatena.project.tutorial.tutorial_pages",
+          "signature": "def tutorial_pages(name: str) -> dict[str, str]",
+          "url": "/api/furatena/project/tutorial/#furatenaprojecttutorialtutorial_pages"
+        }
+      ],
+      "url": "/api/furatena/project/tutorial/"
+    },
+    {
       "description": "Read-only WSGI host for immutable reader snapshots selected by account membership.",
       "name": "furatena.reader",
       "source_path": "src/furatena/reader.py",
