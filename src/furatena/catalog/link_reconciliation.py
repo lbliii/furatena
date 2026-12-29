@@ -460,6 +460,10 @@ class IncrementalLinkIndex:
                 stream.flush()
                 os.fsync(stream.fileno())
             temporary.replace(target)
+            # Windows cannot open a directory with os.open. The cache file
+            # itself is flushed before the atomic replacement on every host.
+            if os.name == "nt":
+                return
             directory_fd = os.open(target.parent, os.O_RDONLY)
             try:
                 os.fsync(directory_fd)
