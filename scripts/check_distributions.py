@@ -329,6 +329,58 @@ def _assert_workflow_outputs(app_root: Path, repo_root: Path) -> None:
             raise RuntimeError(f"{root / 'channels.json'} is missing agent output channels")
 
 
+_PRIVATE_MARKER = "unpublished-launch-sample-7391"
+
+
+def _check_starter_release(fura: str, root: Path, env: dict[str, str]) -> None:
+    """Prove that the installed CLI catches a broken release and accepts its repair."""
+    for path in (root / "public").rglob("*"):
+        if path.is_file() and _PRIVATE_MARKER.encode() in path.read_bytes():
+            raise RuntimeError(f"Draft content appeared in {path.relative_to(root)}")
+
+    def evaluate(expected: str) -> None:
+        result = subprocess.run(
+            [fura, "evals", "--questions", "questions.json", "--public-dir", "public", "--json"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        ok = expected == "passed"
+        if result.returncode != (0 if ok else 2):
+            raise RuntimeError(
+                f"Expected a {expected} starter link, got exit {result.returncode}. "
+                "Check the installed version and generated questions.json."
+            )
+        report = json.loads(result.stdout)
+        (case,) = report["data"]["site_cases"]
+        checks = case["checks"]
+        if (
+            report["ok"] is not ok
+            or checks["link"]["status"] != expected
+            or checks["link"]["required"] is not True
+            or any(checks[key]["status"] != "skipped" for key in ("example", "search", "agent"))
+        ):
+            raise RuntimeError("Starter link coverage or opt-in checks changed unexpectedly.")
+
+    guide = root / "public/docs/guides/write-a-guide/index.html"
+    original = guide.read_bytes()
+    heading = b'id="count-the-steps"'
+    if original.count(heading) != 1:
+        raise RuntimeError("Expected a unique Count the steps heading in the default guide.")
+    evaluate("passed")
+    try:
+        for replacement in (b'id="renamed"', b"hidden " + heading):
+            guide.write_bytes(original.replace(heading, replacement))
+            evaluate("failed")
+        guide.write_bytes(original + b'<div id="count-the-steps"></div>')
+        evaluate("failed")
+    finally:
+        guide.write_bytes(original)
+    evaluate("passed")
+
+
 def _check_isolated_install(
     artifact: Path,
     *,
@@ -410,6 +462,10 @@ def _check_isolated_install(
             cwd=workspace,
             env=child_env,
         )
+        (app_root / "content/docs/unpublished.md").write_text(
+            f"---\ntitle: Unpublished\ndraft: true\n---\n\n{_PRIVATE_MARKER}\n",
+            encoding="utf-8",
+        )
         _run(
             [fura, "--app-root", str(app_root), "build", "--catalog-only", "--json"],
             cwd=workspace,
@@ -429,6 +485,7 @@ def _check_isolated_install(
             env=child_env,
         )
         _assert_workflow_outputs(app_root, repo_root)
+        _check_starter_release(fura, app_root, child_env)
         print(f"validated packaged standalone workflow: {artifact.name}")
 
 

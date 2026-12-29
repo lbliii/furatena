@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 
 from furatena.project.render import (
     _BLOCK,
@@ -11,6 +12,8 @@ from furatena.project.render import (
     _OPEN_RE,
     LAYOUTS,
     CommandBlockError,
+    base_values,
+    fence,
     install,
     quickstart,
     starter_quickstart,
@@ -18,8 +21,24 @@ from furatena.project.render import (
 from furatena.project.spec import DEFAULT_SPEC, ROOT_LAYOUT, Layout, ProjectSpec
 from furatena.project.targets import pages_workflow_block
 
+
+def _guide_preview(spec: ProjectSpec, layout: Layout) -> str:
+    """Create a disposable preview with the official Git install pinned by init."""
+    preview = replace(spec, distribution="git+https://github.com/lbliii/furatena.git@main")
+    commands = base_values(spec, layout)
+    return fence(
+        [
+            preview.install("guide-preview"),
+            "cd guide-preview",
+            commands["BUILD"],
+            commands["SITE_EVALS"],
+        ]
+    )
+
+
 BLOCKS: Mapping[str, Callable[[ProjectSpec, Layout], str]] = {
     "quickstart": quickstart,
+    "guide-preview": _guide_preview,
     "starter-quickstart": starter_quickstart,
     "install": install,
     "github-pages-workflow": pages_workflow_block,

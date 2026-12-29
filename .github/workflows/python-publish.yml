@@ -132,24 +132,35 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           output=""
+          verified=false
           for attempt in $(seq 1 12); do
-            if output="$(uvx --no-cache --python 3.14t --from "furatena==${version}" fura --version 2>&1)"; then
+            if output="$(uvx --no-cache --python 3.14t --from "furatena==${version}" fura --version 2>&1)" && grep -Fxq "Furatena ${version}" <<<"$output"; then
+              verified=true
               echo "$output"
               break
             fi
             echo "Attempt ${attempt}/12: waiting for furatena==${version} on PyPI..."
             sleep 15
           done
-          if ! printf '%s\n' "$output" | grep -Fq "$version"; then
+          if [[ "$verified" != true ]]; then
             echo "::error::furatena==${version} did not report version ${version}: ${output}"
             exit 1
           fi
           uvx --no-cache --python 3.14t --from "furatena==${version}" fura --help >/dev/null
+          # Repeat the public handoff. The generated project resolves its own dependency.
+          cd "$(mktemp -d)"
+          uvx --no-cache --python 3.14t --from "furatena==${version}" fura init my-docs
+          cd my-docs
+          uv sync --no-cache --python 3.14t
+          test "$(uv run fura --version)" = "Furatena ${version}"
+          uv run fura check --content-only --warnings-as-errors
+          FURA_BASE_URL="https://example.org/manual" uv run fura build
+          uv run fura evals --questions questions.json --public-dir public
           {
             echo "## PyPI verification (Python 3.14t)"
             echo ""
             echo "- Package: \`furatena==${version}\`"
-            echo "- Reported version: \`${output}\`"
+            echo "- The new project installed the tagged version and checked its exported guide."
             echo "- CLI smoke: \`fura --help\` passed"
           } >> "$GITHUB_STEP_SUMMARY"
 

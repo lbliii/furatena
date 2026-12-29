@@ -50,6 +50,35 @@ def test_empty_required_selection_and_invalid_case(tmp_path):
     assert duplicate and "duplicate id" in duplicate.summary
 
 
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<div id="client"></div><h2 id="client">Connect</h2>',
+        '<h2 id="client">Connect</h2><h3 id="client">Another</h3>',
+        '<h2 hidden id="client">Connect</h2>',
+        '<section hidden><section></section><h2 id="client">Connect</h2></section>',
+        '<template><h2 id="client">Connect</h2></template>',
+        '<noscript><h2 id="client">Connect</h2></noscript>',
+    ],
+)
+def test_static_check_rejects_unusable_fragments_and_accepts_repair(tmp_path, html):
+    file = write(tmp_path / "questions.json")
+    args = ["evals", "--questions", str(file), "--public-dir", str(tmp_path / "public")]
+    missing = run_command(args)
+    assert missing and not missing.ok and "--public-dir" in missing.diagnostics[0].message
+    page = tmp_path / "public/connect/index.html"
+    page.parent.mkdir(parents=True)
+    page.write_text(html)
+    broken = run_command(args)
+    assert broken and broken.exit_code == 2 and broken.data["coverage"]["link"]["failed"] == 1
+    page.write_text(
+        '<template><h2 id="client">Template</h2></template>'
+        '<div hidden><div></div></div><input hidden><h2 id="client">Connect</h2>'
+    )
+    repaired = run_command(args)
+    assert repaired and repaired.ok
+
+
 def test_heading_and_output_are_independent(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     guide = Path("guide.md")
@@ -89,6 +118,12 @@ def preview():
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
+            if "unusable" in self.path:
+                self.wfile.write(
+                    b'<h2 id="duplicate">Connect</h2><span id="duplicate"></span>'
+                    b'<h2 id="invisible" style="display:none">Connect</h2>'
+                )
+                return
             if "empty" in self.path:
                 self.wfile.write(b'<div class="empty">No matches</div>')
                 return
@@ -106,6 +141,16 @@ def preview():
         finally:
             server.shutdown()
             worker.join()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+def test_live_check_rejects_duplicate_and_invisible_headings(tmp_path, preview):
+    for anchor in ("duplicate", "invisible"):
+        file = write(tmp_path / "questions.json", targets=[f"/unusable/#{anchor}"])
+        result = run_site_evals(file, SiteOptions(preview=preview))
+        assert not result["ok"]
+        assert "unique ID" in result["site_cases"][0]["checks"]["link"]["reason"]
 
 
 @pytest.mark.browser

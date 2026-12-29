@@ -133,14 +133,54 @@ def load_questions(path: Path) -> list[Json]:
     return raw["cases"]
 
 
-class _Headings(HTMLParser):
-    def __init__(self) -> None:
+class _HeadingTarget(HTMLParser):
+    """Check a single fragment in static HTML without claiming to evaluate CSS."""
+
+    _VOID = frozenset(
+        [
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+        ]
+    )
+
+    def __init__(self, anchor: str) -> None:
         super().__init__()
-        self.ids: set[str] = set()
+        self.anchor = anchor
+        self.matches = 0
+        self.heading = False
+        self._inert: list[str] = []
+        self._hidden: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-            self.ids.add(dict(attrs).get("id") or "")
+        if tag in {"template", "noscript"}:
+            self._inert.append(tag)
+        if self._inert:
+            return
+        attributes = dict(attrs)
+        if tag not in self._VOID and ("hidden" in attributes or tag in self._hidden):
+            self._hidden.append(tag)
+        if attributes.get("id") == self.anchor:
+            self.matches += 1
+            self.heading = tag in {"h1", "h2", "h3", "h4", "h5", "h6"} and not self._hidden
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._inert:
+            if self._inert[-1] == tag:
+                self._inert.pop()
+        elif self._hidden and self._hidden[-1] == tag:
+            self._hidden.pop()
 
 
 def _static(root: Path, target: str) -> Json:
@@ -150,12 +190,24 @@ def _static(root: Path, target: str) -> Json:
     page = root / unquote(url.path).lstrip("/")
     if page.is_dir():
         page = page / "index.html"
+    if not root.is_dir():
+        return {
+            "status": "failed",
+            "reason": f"Build the site first or correct --public-dir {root}.",
+        }
     if not page.resolve().is_relative_to(root.resolve()) or not page.is_file():
         return {"status": "failed", "reason": "Rebuild the missing destination."}
-    headings = _Headings()
-    headings.feed(page.read_text(encoding="utf-8"))
-    if url.fragment and unquote(url.fragment) not in headings.ids:
-        return {"status": "failed", "reason": "Restore the heading or review the target."}
+    if url.fragment:
+        parser = _HeadingTarget(unquote(url.fragment))
+        parser.feed(page.read_text(encoding="utf-8"))
+        parser.close()
+        if parser.matches > 1:
+            return {"status": "failed", "reason": "Give the destination heading a unique ID."}
+        if not parser.heading:
+            return {
+                "status": "failed",
+                "reason": "Restore the visible heading or review the target.",
+            }
     return {"status": "passed", "url": target}
 
 
@@ -260,9 +312,20 @@ def _browser(page: Any, case: Json, opts: SiteOptions, search: bool) -> Json:
         return {"status": "failed", "reason": "Review the first destination.", **observed}
     anchor = unquote(urlsplit(url).fragment)
     if anchor and not page.evaluate(
-        "id => /^H[1-6]$/.test(document.getElementById(id)?.tagName)", anchor
+        """id => {
+            const matches = document.querySelectorAll("#" + CSS.escape(id));
+            const heading = matches[0];
+            return matches.length === 1 && /^H[1-6]$/.test(heading.tagName)
+                && !heading.closest("[hidden]") && heading.getClientRects().length > 0
+                && getComputedStyle(heading).visibility === "visible";
+        }""",
+        anchor,
     ):
-        return {"status": "failed", "reason": "Restore the missing heading.", **observed}
+        return {
+            "status": "failed",
+            "reason": "Restore a visible heading with a unique ID.",
+            **observed,
+        }
     return {"status": "passed", **observed}
 
 
