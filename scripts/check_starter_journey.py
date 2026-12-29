@@ -134,6 +134,10 @@ def rehearse(work: Path, revision: str) -> None:
 
     public = site / "public"
     guide = site / f"content/{GUIDE}.md"
+    marker = "starter-draft-7a66b8e2"
+    (site / "content/docs/internal.md").write_text(
+        f"---\ntitle: Unpublished\ndraft: true\n---\n\n{marker}\n", encoding="utf-8"
+    )
     source = guide.read_text(encoding="utf-8")
     lesson = (site / "content/docs/get-started.md").read_text(encoding="utf-8")
     edit = lesson.split("```markdown\n", 1)[1].split("```", 1)[0]
@@ -176,6 +180,9 @@ def rehearse(work: Path, revision: str) -> None:
     assert "link: passed" in fura(*EVALS)
 
     # Rehearse a static host switch in a sandbox. Do not publish or rebuild the old release.
+    for file in public.rglob("*"):
+        if file.is_file():
+            assert marker.encode() not in file.read_bytes(), file.relative_to(public)
     deployed.rename(previous)
     shutil.copytree(public, deployed)
     read_site(deployed, edited=True)

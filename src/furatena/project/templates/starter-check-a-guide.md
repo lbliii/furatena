@@ -56,6 +56,6 @@ The starter workflow never runs these examples automatically.
 
 [Report a starter problem](https://github.com/lbliii/furatena/issues/new?template=starter.yml).
 The project README explains how to recover and share a local version report.
-Leave private text and logs out of public issues.
+Use the sample guide. Omit your own content, file paths, credentials and logs.
 
 Edit this lesson in `content/docs/guides/check-a-guide.md`.
