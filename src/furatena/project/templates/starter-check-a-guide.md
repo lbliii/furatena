@@ -52,4 +52,10 @@ If you approve, change the expected output from `2` to `3` and run the commands 
 The link passes but the example fails. Restore `2` and repeat to verify the fix.
 The starter workflow never runs these examples automatically.
 
+## Still stuck?
+
+[Report a starter problem](https://github.com/lbliii/furatena/issues/new?template=starter.yml).
+The project README explains how to recover and share a local version report.
+Use the sample guide. Omit your own content, file paths, credentials and logs.
+
 Edit this lesson in `content/docs/guides/check-a-guide.md`.

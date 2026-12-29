@@ -9,7 +9,6 @@ and is suitable only for tests, previews, and embedding in a single process.
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import os
 import secrets
@@ -267,6 +266,11 @@ class FilesystemAuthorMutationStore:
 
 @contextmanager
 def _directory_lock(directory: Path) -> Iterator[int]:
+    # The static CLI also imports this module on hosts without POSIX locks.
+    if os.name == "nt":
+        raise OSError("Use a POSIX host for this write or edit the Markdown file directly.")
+    import fcntl
+
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)

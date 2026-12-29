@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import subprocess
@@ -651,6 +650,11 @@ class GitChangesetProvider:
 
     @contextmanager
     def _change_lock(self, change_id: str):
+        # The static CLI also imports this module on hosts without POSIX locks.
+        if os.name == "nt":
+            raise OSError("Use a POSIX host for this write or edit the Markdown file directly.")
+        import fcntl
+
         directory = self._change_dir(change_id)
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         lock_path = directory / "operation.lock"

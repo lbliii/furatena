@@ -7341,6 +7341,16 @@
       "symbols": [
         {
           "annotations": {
+            "return": "Iterator[None]"
+          },
+          "description": "Let Pounce 0.11.2 accept TCP on Windows without changing stdlib socket.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.dev_reload.pounce_tcp_compatibility",
+          "signature": "def pounce_tcp_compatibility() -> Iterator[None]",
+          "url": "/api/furatena/catalog/dev_reload/#furatenacatalogdev_reloadpounce_tcp_compatibility"
+        },
+        {
+          "annotations": {
             "return": "tuple[str, ...]",
             "theme": "DocsTheme"
           },
@@ -36442,6 +36452,34 @@
         }
       ],
       "url": "/api/furatena/project/spec/"
+    },
+    {
+      "description": "Print a local, allowlisted starter report without reading the project or environment.",
+      "name": "furatena.project.starter_info",
+      "source_path": "src/furatena/project/starter_info.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "str | None"
+          },
+          "description": "Expose only an exact revision from the official Furatena repository.",
+          "kind": "function",
+          "qualified_name": "furatena.project.starter_info.official_revision",
+          "signature": "def official_revision() -> str | None",
+          "url": "/api/furatena/project/starter_info/#furatenaprojectstarter_infoofficial_revision"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, str | bool | None]"
+          },
+          "description": "Only include known platforms, numeric versions and a public revision.",
+          "kind": "function",
+          "qualified_name": "furatena.project.starter_info.starter_info",
+          "signature": "def starter_info() -> dict[str, str | bool | None]",
+          "url": "/api/furatena/project/starter_info/#furatenaprojectstarter_infostarter_info"
+        }
+      ],
+      "url": "/api/furatena/project/starter_info/"
     },
     {
       "description": "Rewrite every generated command block from the project model.",

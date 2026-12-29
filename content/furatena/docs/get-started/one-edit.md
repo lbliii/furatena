@@ -13,13 +13,13 @@ Edit the starter page **Write a guide** to show writers how to help.
 ## Open the guide
 
 Already have the default `fura init` starter? Open its directory and skip
-to the edit. Otherwise, install [uv](https://docs.astral.sh/uv/) and run
-these commands. The first gets free-threaded Python 3.14 and the published
-Furatena package.
+to the edit. Otherwise, install [uv](https://docs.astral.sh/uv/) and Git.
+The first command gets free-threaded Python 3.14 and pins the guided preview
+to the revision you download.
 
-<!-- fura:commands install -->
+<!-- fura:commands preview-install -->
 ```sh
-uvx --python 3.14t --from furatena fura init my-docs
+uvx --python 3.14t --from git+https://github.com/lbliii/furatena.git@main fura init my-docs
 ```
 <!-- /fura:commands -->
 
@@ -55,7 +55,7 @@ Look for **Add a checkpoint** and the two commands. The page on disk is
 
 ## Find the same edit
 
-1. **Search** for `checkpoint` on the site. Follow **Write a guide** back to
+1. **Search** for `Add a checkpoint` on the site. Follow **Write a guide** back to
    the page. The search result takes you straight to the heading, recorded in `public/search.json`.
 2. **Read the [Markdown copy](http://127.0.0.1:8001/docs/guides/write-a-guide.md)**.
    A tool can read the heading and commands without the menus. If your browser

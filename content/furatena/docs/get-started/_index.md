@@ -15,11 +15,11 @@ cascade:
 ---
 
 [Edit your first guide](/docs/get-started/one-edit/). Add a tip to **Write a
-guide**, see the published page and find the tip by searching for `checkpoint`.
+guide**, see the published page and find the tip by searching for `Add a checkpoint`.
 
 ## Prerequisites
 
-Install [uv](https://docs.astral.sh/uv/). It downloads free-threaded Python 3.14
+Install Git and [uv](https://docs.astral.sh/uv/). For the preview, uv downloads free-threaded Python 3.14
 and Furatena for you. [Installation](/docs/get-started/installation/) also covers
 working from a checkout.
 

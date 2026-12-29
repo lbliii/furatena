@@ -37,12 +37,7 @@ def _wait_for_server(url: str, proc: subprocess.Popen[bytes], *, timeout: float 
     last_error: Exception | None = None
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            stdout, stderr = proc.communicate(timeout=1)
-            raise RuntimeError(
-                "fura serve exited before browser test could connect\n"
-                f"stdout:\n{stdout.decode(errors='replace') if stdout else '(not captured)'}\n"
-                f"stderr:\n{stderr.decode(errors='replace') if stderr else '(not captured)'}"
-            )
+            raise RuntimeError(f"fura serve exited with status {proc.returncode} before startup")
         try:
             with urllib.request.urlopen(url, timeout=1) as response:
                 if response.status == 200:
@@ -221,8 +216,7 @@ def author_server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[tu
         ],
         cwd=REPO,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        # Inherit pytest capture. Undrained pipes can stall the server on a log write.
     )
     base_url = f"http://127.0.0.1:{port}"
     try:
@@ -269,8 +263,7 @@ def htmx4_author_server(
         ],
         cwd=REPO,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        # Inherit pytest capture. Undrained pipes can stall the server on a log write.
     )
     base_url = f"http://127.0.0.1:{port}"
     try:
@@ -304,8 +297,7 @@ def journey_server(tmp_path: Path) -> Iterator[str]:
         ],
         cwd=REPO,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        # Inherit pytest capture. Undrained pipes can stall the server on a log write.
     )
     base_url = f"http://127.0.0.1:{port}"
     try:
@@ -376,6 +368,9 @@ async def _expect_review_toolbar(page: Page) -> None:
             const minimum = matchMedia("(pointer: coarse), (width < 64rem)").matches ? 40 : 30;
             const bounds = bar.getBoundingClientRect();
             const issues = [];
+            const column = bar.closest(".fura-inline-editor")?.getBoundingClientRect();
+            if (column && (bounds.left < column.left - 1 || bounds.right > column.right + 1))
+                issues.push("toolbar clipped by the article column");
             if (bar.scrollWidth > bar.clientWidth || document.documentElement.scrollWidth > innerWidth)
                 issues.push("horizontal overflow");
             const status = bar.querySelector(".fura-save-state");
@@ -3653,6 +3648,64 @@ async def test_studio_autosave_retries_and_discards_without_applying(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
+async def test_studio_autosave_recovers_lost_acknowledgement(
+    browser: Browser, author_server: tuple[str, Path]
+) -> None:
+    base, path = author_server
+    original = path.read_text()
+    page = await browser.new_page()
+    try:
+        await page.goto(base + "/docs/_author/studio?slug=docs/page")
+        await page.locator("[data-recovery-panel] header").wait_for(state="attached")
+        source = page.locator("#author-studio-source")
+        status = page.locator(".fura-save-state")
+        retry = page.get_by_role("button", name="Retry autosave")
+        # Commit on the real server, then lose the first acknowledgement and
+        # corrupt the next one. Neither is proof that it is safe to navigate.
+        await page.evaluate("""() => {
+            const fetch = window.fetch.bind(window);
+            const timeout = AbortSignal.timeout.bind(AbortSignal);
+            AbortSignal.timeout = ms => timeout(Math.min(1500, ms));
+            let writes = 0;
+            window.fetch = async (url, init) => {
+                const response = await fetch(url, init);
+                if (init?.body?.get?.("recovery") !== "put") return response;
+                if (++writes === 1) {
+                    window.committed = (await response.json()).ok;
+                    return new Promise((resolve, reject) => {
+                        init.signal.throwIfAborted();
+                        init.signal.addEventListener("abort", () => reject(init.signal.reason));
+                    });
+                }
+                if (writes === 2) return Response.json({ok: true});
+                return response;
+            };
+        }""")
+        await source.fill("A private edit")
+        await expect(retry).to_be_visible()
+        assert await page.evaluate("window.committed")
+        guard = """() => !window.dispatchEvent(new Event("beforeunload", {cancelable:true}))"""
+        assert await page.evaluate(guard)
+        await retry.click()
+        await expect(retry).to_be_visible()
+        assert await page.evaluate(guard)
+        await retry.click()
+        await expect(status).to_have_text("Private draft saved")
+        assert not await page.evaluate(guard)
+        await source.fill("Latest private edit")
+        await expect(status).to_have_text("Private draft saved")
+        await page.reload()
+        await expect(source).to_have_value("Latest private edit")
+        assert path.read_text() == original
+    finally:
+        await page.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 async def test_studio_autosave_keeps_later_edits_and_parallel_drafts(
@@ -3663,29 +3716,36 @@ async def test_studio_autosave_keeps_later_edits_and_parallel_drafts(
     context = await browser.new_context()
     page = await context.new_page()
     url = base + "/docs/_author/studio?slug=docs/page"
-    started = asyncio.Event()
-    release = asyncio.Event()
-
-    async def hold_first_write(route: Any) -> None:
-        response = await route.fetch()
-        started.set()
-        await release.wait()
-        await route.fulfill(response=response)
-
     try:
         await page.goto(url)
         await page.locator("[data-recovery-panel] header").wait_for(state="attached")
-        await page.route("**/studio/save?recovery=1", hold_first_write, times=1)
+        # Hold only the first put acknowledgement in the browser. Both posts
+        # use the real browser session, even if another draft query is pending.
+        await page.evaluate("""() => {
+            const fetch = window.fetch.bind(window);
+            let held = false;
+            window.fetch = async (url, init) => {
+                const response = await fetch(url, init);
+                if (!held && init?.body?.get?.("recovery") === "put") {
+                    held = true;
+                    await new Promise(resolve => {
+                        window.releaseWrite = resolve;
+                        document.body.dataset.writeHeld = "true";
+                    });
+                }
+                return response;
+            };
+        }""")
         source = page.locator("#author-studio-source")
         await source.fill("First")
-        await asyncio.wait_for(started.wait(), timeout=5)
+        await expect(page.locator("body")).to_have_attribute("data-write-held", "true")
         await source.fill("Second")
         await source.press("Meta+s")
         status = page.locator(".fura-save-state")
         await page.set_viewport_size({"width": 320, "height": 760})
         await expect(status).to_have_text("Saving…")
         assert await status.evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 12")
-        release.set()
+        await page.evaluate("window.releaseWrite()")
         await expect(status).to_have_text("Private draft saved")
         other = await context.new_page()
         await other.goto(url)
@@ -3706,7 +3766,6 @@ async def test_studio_autosave_keeps_later_edits_and_parallel_drafts(
         await expect(rows.last.get_by_label("Recovery copy")).to_have_value("Local tab")
         assert path.read_text() == original
     finally:
-        release.set()
         await context.close()
 
 
@@ -3745,6 +3804,7 @@ async def test_studio_explicit_combined_review(
 
 
 @pytest.mark.browser
+@pytest.mark.browser_smoke
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
 async def test_studio_direct_prose_and_contextual_formatting(
@@ -3788,6 +3848,10 @@ async def test_studio_direct_prose_and_contextual_formatting(
         assert await page.locator(".fura-writing-bar").evaluate(
             "bar => bar.offsetHeight <= 48 && bar.scrollWidth <= bar.clientWidth"
         )
+        await page.locator(".fura-writing-bar *").evaluate_all(
+            """els => els.forEach(e => e.style.setProperty("font-family","monospace","important"))"""
+        )
+        await _expect_review_toolbar(page)
         assert path.read_text() == original
         await _submit_studio(page)
         assert path.read_text() == original.replace("Hello", "**Hello**")

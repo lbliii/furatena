@@ -32,6 +32,7 @@ from furatena.catalog.dev_reload import (
     browser_reload_dirs,
     clear_dev_server_record,
     dev_server_pid_path,
+    pounce_tcp_compatibility,
     process_reload_dirs,
     read_dev_server_record,
     stop_dev_server,
@@ -532,3 +533,19 @@ class TestDevServerLifecycle:
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=5)
+
+
+def test_windows_tcp_preview_keeps_socket_fallback_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    from pounce import worker
+
+    tcp = SimpleNamespace(AF_INET=socket.AF_INET, AF_INET6=socket.AF_INET6)
+    monkeypatch.setattr(worker, "socket", tcp)
+    monkeypatch.setattr(sys, "platform", "win32")
+    with pytest.raises(RuntimeError, match="shutdown"), pounce_tcp_compatibility():
+        assert worker.socket.AF_UNIX not in (worker.socket.AF_INET, worker.socket.AF_INET6)
+        assert worker.socket.AF_INET == socket.AF_INET
+        assert not hasattr(tcp, "AF_UNIX")
+        raise RuntimeError("shutdown")
+    assert worker.socket is tcp

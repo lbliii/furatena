@@ -203,8 +203,14 @@ def test_starter_only_inherits_an_official_exact_git_revision(
     from importlib import metadata
     from types import SimpleNamespace
 
+    from furatena.project.starter_info import starter_info
+
     origin = SimpleNamespace(url=url, vcs_info=SimpleNamespace(vcs="git", commit_id=revision))
     monkeypatch.setattr(metadata, "distribution", lambda name: SimpleNamespace(origin=origin))
+    report = starter_info()
+    assert set(report) == {"os", "python", "gil_enabled", "furatena", "official_revision"}
+    assert report["official_revision"] == (revision if official else None)
+    assert url not in str(report)
     root = tmp_path / "guide"
     run_command(["init", str(root), "--starter", "governed-preview"])
     expected = (

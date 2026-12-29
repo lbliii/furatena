@@ -93,6 +93,7 @@
     {
       "paths": [
         ".github/AGENTS.md",
+        ".github/ISSUE_TEMPLATE/starter.yml",
         ".gitignore",
         ".gitkeep",
         ".review-screenshots/**",
@@ -272,7 +273,8 @@
     },
     {
       "paths": [
-        "scripts/check_htmx4_candidate.sh"
+        "scripts/check_htmx4_candidate.sh",
+        "scripts/check_starter_journey.py"
       ],
       "lanes": [
         "fast",

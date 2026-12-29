@@ -87,6 +87,7 @@ from furatena.catalog.dev_reload import (
     browser_reload_dirs,
     clear_dev_server_record,
     dev_server_pid_path,
+    pounce_tcp_compatibility,
     run_docs_dev_server,
     stop_dev_server,
     write_dev_server_record,
@@ -2736,10 +2737,11 @@ class DocsApp:
             port=resolved_port,
         )
         try:
-            if self.serve.mode == ServeMode.PREVIEW or not self.serve.auto_reload:
-                self.app.run(host=host, port=port)
-                return
-            run_docs_dev_server(self, host=host, port=port)
+            with pounce_tcp_compatibility():
+                if self.serve.mode == ServeMode.PREVIEW or not self.serve.auto_reload:
+                    self.app.run(host=host, port=port)
+                    return
+                run_docs_dev_server(self, host=host, port=port)
         finally:
             clear_dev_server_record(pid_path)
 

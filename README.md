@@ -5,16 +5,16 @@ to the starter guide. Give readers a way to check that a command worked.
 
 [Try a broken guide and repair it](content/furatena/docs/operations/check-and-lint.md#try-a-broken-guide) in a disposable preview.
 Already have a site? [Check a guide on your current host](content/furatena/docs/operations/check-and-lint.md#test-a-guide-you-already-have).
-These checks require a newer build than PyPI 0.9.1. The quickstart below works with 0.9.1.
 
 ## Quickstart
 
-Install [uv](https://docs.astral.sh/uv/). The first command gets free-threaded
-Python 3.14 and Furatena from PyPI.
+Install [uv](https://docs.astral.sh/uv/) and Git. The preview includes the
+guided starter and bookmark check. The new project pins the Git revision
+you get so a later build uses the same Furatena.
 
-<!-- fura:commands install -->
+<!-- fura:commands preview-install -->
 ```sh
-uvx --python 3.14t --from furatena fura init my-docs
+uvx --python 3.14t --from git+https://github.com/lbliii/furatena.git@main fura init my-docs
 ```
 <!-- /fura:commands -->
 
@@ -36,7 +36,7 @@ uv run fura serve
 ```
 
 Open [Write a guide](http://127.0.0.1:8001/docs/guides/write-a-guide/).
-Look for **Add a checkpoint**. Search for `checkpoint` to find the page
+Look for **Add a checkpoint**. Search for `Add a checkpoint` to find the page
 again. Stop the server with Ctrl+C and build the static site.
 
 ```sh
@@ -49,6 +49,20 @@ guide directory, `write-a-guide.md` contains the text without the site menus.
 to get a direct link to the new section.
 
 [Get started](https://furatena.dev/docs/get-started/) · [Test what agents find](https://furatena.dev/agents/) · [Deploy to GitHub Pages](content/furatena/docs/get-started/first-github-pages-deploy.md) · [Documentation](https://furatena.dev/docs/) · [Choose a stack project](content/furatena/docs/get-started/stack.md) · [Compatibility](docs/COMPATIBILITY.md)
+
+[Report a starter problem](https://github.com/lbliii/furatena/issues/new?template=starter.yml).
+Include only the public details from `uv run --quiet python -m furatena.project.starter_info`.
+
+## Published package
+
+For basic publishing without the preview, start in a separate directory.
+PyPI 0.9.1 omits the guided bookmark check and its `questions.json` file.
+
+<!-- fura:commands install -->
+```sh
+uvx --python 3.14t --from furatena fura init my-docs
+```
+<!-- /fura:commands -->
 
 Moving from Mintlify or Docusaurus? [Try a reversible MDX conversion](https://furatena.dev/docs/operations/migrate-from-js-docs/#try-one-mdx-page).
 If an agent cites the wrong page, [compare two retrieval results](https://furatena.dev/agents/#why-an-agent-cites-the-wrong-page)

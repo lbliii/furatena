@@ -15,7 +15,13 @@ pitch for a build that actually includes it.
 | Install the advertised build in a clean directory | Record the revision, OS, Python, exact commands, elapsed time and help needed. Run the generated project from its own environment. | A dependency resolves to a different build, the handoff needs a checkout or the instructions fail. |
 | Edit, find and repair a guide | Follow [one edit](../content/furatena/docs/get-started/one-edit.md) through desktop and phone search, Markdown and catalog. Rename a bookmarked heading, see the failure, then restore and rebuild. Target 15 minutes to the first useful failure. | A broken link passes, recovery fails, search opens the wrong passage or a skipped check claims success. |
 | Check the public boundary | [Package qualification](../scripts/check_distributions.py) installs wheel and source independently. Keep a draft marker out of the public files. Verify the deployed subpath and the [public reader checks](CI.md). | Any private marker escapes, an unreviewed example runs or the public site is inaccessible. |
-| Prepare support and recovery | Link a [public issue form](https://github.com/lbliii/furatena/issues/new) with redaction instructions. Record a known working revision and rehearse reverting a broken change. | There is no working fallback, or reproducing a failure requires private reports. |
+| Prepare support and recovery | Link a [public issue form](https://github.com/lbliii/furatena/issues/new?template=starter.yml) with redaction instructions. Record a known working revision and rehearse reverting a broken change. | There is no working fallback, or reproducing a failure requires private reports. |
+
+[Rehearse the starter](../scripts/check_starter_journey.py) on Linux, macOS and
+Windows. Keep the previous static release outside the published tree. Restore
+that exact artifact if a deployment fails, then verify the old bookmark and
+search before resuming invitations. The automated switch uses local directories.
+It leaves the production host untouched.
 
 For a Git preview, verify the exact pinned revision before sharing it. For a PyPI
 launch, wait for [fresh-install verification](PYPI.md) after publication. On a

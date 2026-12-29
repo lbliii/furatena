@@ -67,6 +67,8 @@ def selected(paths: list[str]) -> set[str]:
         ("src/furatena/catalog/_wide_probe.js", RENDER_LANES),
         ("src/furatena/catalog/graph.py", ALL_LANES),
         ("scripts/reader_journey.py", RENDER_LANES),
+        (".github/ISSUE_TEMPLATE/starter.yml", MANDATORY),
+        ("scripts/check_starter_journey.py", MANDATORY | {"release", "browser"}),
         ("scripts/check_distributions.py", MANDATORY | {"release"}),
         ("scripts/verify-unprivileged-image.sh", MANDATORY | {"image"}),
         ("scripts/check_htmx4_candidate.sh", MANDATORY | {"release", "browser"}),

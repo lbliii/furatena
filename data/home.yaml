@@ -11,7 +11,7 @@ visual:
   eyebrow: Write a guide
   title: Add a checkpoint
   description: >-
-    Search for “checkpoint” to find the guide. A support tool can use the
+    Search for “Add a checkpoint” to find the guide. A support tool can use the
     catalog to link straight to this heading.
   cta_label: See what an agent found
   cta_href: "#report"
@@ -62,11 +62,11 @@ quick_start:
   eyebrow: First guide
   title: Preview a guide
   commands: |-
-    uvx --python 3.14t --from furatena fura init my-docs
+    uvx --python 3.14t --from git+https://github.com/lbliii/furatena.git@main fura init my-docs
     cd my-docs
     uv run fura serve
   caption: >-
-    With uv installed, run these commands. Open /docs/guides/write-a-guide/
+    Install uv and Git for this preview. Open /docs/guides/write-a-guide/
     and edit content/docs/guides/write-a-guide.md.
 explore:
   title: Explore Furatena

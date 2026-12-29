@@ -31,28 +31,12 @@ def _skin_argument(value: str) -> str:
 
 def _publisher_dependency() -> str:
     """Carry an official Git install into CI without copying arbitrary install URLs."""
-    from importlib.metadata import PackageNotFoundError, distribution
+    from furatena.project.starter_info import official_revision
 
-    release = f"furatena=={__version__}"
-    try:
-        origin = distribution("furatena").origin
-    except PackageNotFoundError:
-        return release
-    repository = "https://github.com/lbliii/furatena"
-    if getattr(origin, "url", "").removesuffix(".git") not in {
-        repository,
-        "ssh://git@github.com/lbliii/furatena",
-    }:
-        return release
-    vcs = getattr(origin, "vcs_info", None)
-    commit = getattr(vcs, "commit_id", None)
-    if (
-        getattr(vcs, "vcs", None) == "git"
-        and isinstance(commit, str)
-        and re.fullmatch("[0-9a-f]{40}", commit)
-    ):
-        return f"furatena @ git+{repository}.git@{commit}"
-    return release
+    commit = official_revision()
+    if commit:
+        return f"furatena @ git+https://github.com/lbliii/furatena.git@{commit}"
+    return f"furatena=={__version__}"
 
 
 def _repository_files(starter: str, name: str, *, skin: str) -> dict[str, str]:

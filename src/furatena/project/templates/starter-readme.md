@@ -20,6 +20,20 @@ uv run fura build
 ```
 <!-- /fura:commands -->
 
+## Recover and get help
+
+If Studio says **Draft not saved**, keep the tab open and choose **Retry autosave**.
+Wait for **Private draft saved**. Use **Review** to update the Markdown file.
+For a failed build, correct the named file or restore the last working
+`docs.yaml`, then rerun `uv run fura build --full`. Keep the previous release
+outside `public/`. If a deployment fails, restore that release on your host
+and check a bookmarked heading and search before trying again.
+
+Run `uv run --quiet python -m furatena.project.starter_info` for a local report.
+Review the JSON before copying it into [starter feedback](https://github.com/lbliii/furatena/issues/new?template=starter.yml).
+Keep logs, repository URLs, credentials and private text out of public issues.
+[Report security concerns privately](https://github.com/lbliii/furatena/security/policy).
+
 ## Publish
 
 Commit the project and push it to GitHub. The workflow in
