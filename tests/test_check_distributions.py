@@ -46,3 +46,16 @@ def test_wheel_rejects_stale_theme_assets(tmp_path: Path, monkeypatch: pytest.Mo
         archive.writestr("furatena/themes/removed/skin.css", "body {}")
     with pytest.raises(RuntimeError, match="stale runtime files"):
         _assert_archive_complete(wheel, {"furatena/__init__.py"})
+
+
+def test_release_proof_stops_before_running_cli_on_draft_leak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from scripts.check_distributions import _PRIVATE_MARKER, _check_starter_release
+
+    target = tmp_path / "public/search/results.json"
+    target.parent.mkdir(parents=True)
+    target.write_text(_PRIVATE_MARKER)
+    with pytest.raises(RuntimeError, match=r"public/search/results\.json"):
+        _check_starter_release("must-not-run", tmp_path, {})

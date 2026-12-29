@@ -90,7 +90,12 @@ Start from clean, up-to-date `main` with at least one pending fragment in
    - **pypi-publish**: uploads those same distributions via Trusted Publishing.
      It never rebuilds the package.
    - **verify-pypi**: installs `furatena==x.y.z` directly from PyPI on Python
-     3.14t (`PYTHON_GIL=0`) and verifies `fura --version` and `fura --help`.
+     3.14t (`PYTHON_GIL=0`) and checks the exact version and CLI help. It creates a
+     site in a temporary directory, resolves the generated project independently,
+     checks the source, builds under a project subpath and runs the starter
+     question. A failure holds downstream rollout. The uploaded version remains
+     available. Pause invitations and use the last verified install instructions
+     until a corrected version passes.
    - **reader-rollout**: runs the [library rollout](RELEASING.md#library-release-automation)
      for stable releases. If that final job fails, retry the rollout without
      republishing the package.

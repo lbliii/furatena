@@ -2,12 +2,34 @@
 
 **Catch a documentation error on the team’s current site before asking it to move.** Start with teams maintaining public Python guides for two supported releases. A release lead needs to know which instructions still work, a writer needs to fix a miss, and a developer needs the right command for the installed version.
 
+## Soft launch first
+
+Start with a small invitation to [break and repair one guide](../content/furatena/docs/operations/check-and-lint.md#try-a-broken-guide).
+A maintainer can try the preview in a disposable folder, keep their host and stop
+without migrating content. The Git preview and the stable package are separate
+offers. PyPI 0.9.1 supports the publishing quickstart. Reserve the guide-check
+pitch for a build that actually includes it.
+
+| Before inviting anyone | Evidence to keep | Hold invitations if |
+| --- | --- | --- |
+| Install the advertised build in a clean directory | Record the revision, OS, Python, exact commands, elapsed time and help needed. Run the generated project from its own environment. | A dependency resolves to a different build, the handoff needs a checkout or the instructions fail. |
+| Edit, find and repair a guide | Follow [one edit](../content/furatena/docs/get-started/one-edit.md) through desktop and phone search, Markdown and catalog. Rename a bookmarked heading, see the failure, then restore and rebuild. Target 15 minutes to the first useful failure. | A broken link passes, recovery fails, search opens the wrong passage or a skipped check claims success. |
+| Check the public boundary | [Package qualification](../scripts/check_distributions.py) installs wheel and source independently. Keep a draft marker out of the public files. Verify the deployed subpath and the [public reader checks](CI.md). | Any private marker escapes, an unreviewed example runs or the public site is inaccessible. |
+| Prepare support and recovery | Link a [public issue form](https://github.com/lbliii/furatena/issues/new) with redaction instructions. Record a known working revision and rehearse reverting a broken change. | There is no working fallback, or reproducing a failure requires private reports. |
+
+For a Git preview, verify the exact pinned revision before sharing it. For a PyPI
+launch, wait for [fresh-install verification](PYPI.md) after publication. On a
+blocker, pause invitations, point people to the last verified path, fix the
+smallest reproduction and repeat the failed journey. Track first attempts,
+completions, time, help and abandonment with consent. Keep internal rehearsals
+separate from customer evidence.
+
 ## Build order
 
 | Priority | Outcome | Decision to advance |
 | --- | --- | --- |
 | P0 · Check existing docs | A maintainer catches and fixes a real regression with the installed package. | The team can repeat the check on its own repository and host. |
-| P0 · Compare outcomes | Readers and agents try the same tasks on the current site and a Furatena preview. | Meet the evidence and safety criteria below and achieve the team’s agreed improvement. |
+| After first adopters · Compare outcomes | Readers and agents try the same tasks on the current site and a Furatena preview. | Meet the evidence and safety criteria below and achieve the team’s agreed improvement. |
 | P1 · Publish a correction | A writer turns a missed question into a permanent check. | The team reviews, publishes, restores and ships a second correction independently. |
 | P1 · Move one section | Preserve links, appearance, editions and access during a reversible cutover. | The operator rehearses switching back and the team accepts the measured cost. |
 | P2 · Expand | Address a recurring blocker for a team ready to adopt. | Fund the specific hosting, federation or API workflow that team needs. |
@@ -25,11 +47,11 @@ These are investment priorities. Keep current reliability, accessibility and vis
 | [Report agent evidence and example outcomes](https://github.com/lbliii/furatena/issues/989) | Combine the results while keeping browser destination, cited passage and command outcome distinct. Never run unreviewed examples automatically. |
 | [Ship the starter and workflow](https://github.com/lbliii/furatena/issues/990) | Show a broken heading and an incorrect output under a valid heading. Explain how to repair each and block publication on required failures. |
 
-Start the browser and agent work in parallel once the question format is ready. Time an outside maintainer from opening an existing repository to a useful finding. **Target 15 minutes** without cloning Furatena or changing hosts. Record any help needed and verify that the correction clears the failure.
+The linked implementation is on main. During the preview, time a maintainer from opening an existing repository to a useful finding. **Target 15 minutes** without cloning Furatena or changing hosts. Record any help needed and verify that the correction clears the failure.
 
-## P0 · Compare outcomes on two releases
+## After first adopters · Compare outcomes on two releases
 
-Start [reserving questions and agreeing on outcomes](https://github.com/lbliii/furatena/issues/991) alongside the question format. Three independent teams contribute 30 held-out support questions in total. Include paraphrases, incompatible commands, obsolete guides, unsupported features and controlled restricted sources. Keep tuning examples separate. Agree on the minimum improvement in task completion or staff time before running the trial.
+The [independent comparison](https://github.com/lbliii/furatena/issues/991) gates switching claims and migration investment. Run it once participating teams can consent. Reserve their questions before tuning. Three independent teams contribute 30 held-out support questions in total. Include paraphrases, incompatible commands, obsolete guides, unsupported features and controlled restricted sources. Keep tuning examples separate. Agree on the minimum improvement in task completion or staff time before running the trial.
 
 [Compare both systems](https://github.com/lbliii/furatena/issues/992) on the same revisions and access scopes. Record the first browser link, ranked evidence, edition, citation and appropriate refusals. Score the actual agent answer separately. Have a reader try the instructions and assess useful alternate destinations. Measure resolution time and the effort to maintain each workflow.
 

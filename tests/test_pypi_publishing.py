@@ -80,6 +80,26 @@ def test_python_publish_workflow_matches_trusted_publishing_pattern() -> None:
     assert "fura --version" in source
 
 
+def test_pypi_verifies_the_generated_project_before_rollout() -> None:
+    job = yaml.safe_load(WORKFLOW.read_text())["jobs"]["verify-pypi"]
+    script = next(step["run"] for step in job["steps"] if "run" in step)
+    commands = [
+        'grep -Fxq "Furatena ${version}"',
+        'if [[ "$verified" != true ]]',
+        'cd "$(mktemp -d)"',
+        '--from "furatena==${version}" fura init my-docs',
+        "cd my-docs",
+        "uv sync --no-cache --python 3.14t",
+        'test "$(uv run fura --version)" = "Furatena ${version}"',
+        "uv run fura check --content-only --warnings-as-errors",
+        'FURA_BASE_URL="https://example.org/manual" uv run fura build',
+        "uv run fura evals --questions questions.json --public-dir public",
+    ]
+    positions = [script.index(command) for command in commands]
+    assert positions == sorted(positions)
+    assert "--run-reviewed" not in script
+
+
 def test_pypi_runbook_documents_trusted_publisher_registration() -> None:
     docs = (REPO / "docs" / "PYPI.md").read_text(encoding="utf-8")
     decision = (REPO / "docs" / "OSS_DISTRIBUTION_DECISION.md").read_text(encoding="utf-8")

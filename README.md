@@ -3,8 +3,9 @@
 Furatena publishes Markdown guides as a searchable website. Try a small edit
 to the starter guide. Give readers a way to check that a command worked.
 
-Already have a site? [Check one guide on your current host](content/furatena/docs/operations/check-and-lint.md#test-a-guide-you-already-have)
-with a build that includes `fura evals --questions`.
+[Try a broken guide and repair it](content/furatena/docs/operations/check-and-lint.md#try-a-broken-guide) in a disposable preview.
+Already have a site? [Check a guide on your current host](content/furatena/docs/operations/check-and-lint.md#test-a-guide-you-already-have).
+These checks require a newer build than PyPI 0.9.1. The quickstart below works with 0.9.1.
 
 ## Quickstart
 

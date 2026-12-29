@@ -73,6 +73,39 @@ fura theme list
 Live **`/catalog.json`** export is validated against **`catalog-v3.schema.json`**
 shipped in `src/furatena/catalog/schemas/`.
 
+## Try a broken guide
+
+See how a release can build successfully and still break a reader’s bookmark.
+This preview needs [uv](https://docs.astral.sh/uv/) and Git. PyPI 0.9.1 can
+publish a guide but lacks this check. Start in a directory without a
+`guide-preview` folder. The starter pins the Git revision it installs in
+`pyproject.toml` so the local project and its Pages workflow use the same code.
+
+<!-- fura:commands guide-preview -->
+```sh
+uvx --python 3.14t --from git+https://github.com/lbliii/furatena.git@main fura init guide-preview
+cd guide-preview
+uv run fura build
+uv run fura evals --questions questions.json --public-dir public
+```
+<!-- /fura:commands -->
+
+Look for **link: passed**. The other checks say **skipped** because this
+run uses local HTML without a browser, a reader server or permission to run code.
+
+1. Open `content/docs/guides/write-a-guide.md` and rename **Count the steps** to **Count each step**.
+2. Repeat the last two commands. The build succeeds. The check fails on `#count-the-steps`, the link a reader saved.
+3. Restore **Count the steps**. Repeat the build and check. Confirm the link passes again.
+
+If you see `unrecognized arguments: --questions`, check `uv run fura evals --help`
+inside the new directory. Keep an existing project intact and try the preview in
+a fresh directory. A locally built wheel can share a version number with an older
+PyPI package. Running the project can then install that older release.
+
+[Report a problem](https://github.com/lbliii/furatena/issues/new) with the command,
+the expected result, your OS and the package version or Git revision. Use a
+minimal public example. Omit private questions, raw reports and credentials.
+
 ## Test a guide you already have
 
 Use a Furatena build that lists `--questions` in `fura evals --help`. You
@@ -105,7 +138,9 @@ fura evals --questions questions.json --public-dir public --json > before.json
 Rename the heading and rebuild. Repeat the command without redirecting output,
 adding `--baseline before.json`. Restore the heading or deliberately change
 the expected target after reviewing inbound links. A direct link check uses
-the first target. It verifies the file and heading. It cannot establish search
+the first target. It checks the file and requires a unique heading ID outside
+templates, scripting fallbacks and HTML marked hidden. Use a browser preview
+to check CSS visibility. A direct link cannot establish search
 rank or the correctness of the instructions.
 
 ### Check a search result

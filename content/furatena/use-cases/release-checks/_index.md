@@ -45,6 +45,12 @@ Restore “Add a checkpoint” to preserve existing links. If the move was inten
 2. **Try the rename** Change the heading in `content/docs/guides/write-a-guide.md`. Run `uv run fura build` and repeat the check.
 3. **Verify the fix** Restore the heading and rebuild. Run the check again, then read the passage to confirm the commands still work.
 
+## Check the link without a browser
+
+[Break and repair a guide in a disposable preview](/docs/operations/check-and-lint/#try-a-broken-guide).
+The built-in check verifies the destination before Pages uploads the site.
+Use the browser check below to verify which result search returns first.
+
 ## Run the browser check
 
 Save this as `check_search.py` in `my-docs`. It uses Furatena’s default static search page. If you customize the result links, adapt the selector to your theme.

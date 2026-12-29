@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from furatena.project.blocks import BLOCKS, expand_commands
+from furatena.project.blocks import BLOCKS, expand_commands, render_block
 from furatena.project.render import (
     quickstart,
     starter_quickstart,
@@ -117,6 +117,16 @@ def test_readme_and_starter_readme_share_one_quickstart(tmp_path: Path) -> None:
         assert command in starter
     assert DEFAULT_SPEC.install() in readme
     assert "<!-- fura:commands starter-quickstart -->" in starter
+
+
+def test_guide_preview_uses_the_official_install_and_the_pages_check() -> None:
+    preview = render_block("guide-preview")
+    assert "git+https://github.com/lbliii/furatena.git@main" in preview
+    assert "init guide-preview\ncd guide-preview" in preview
+    check = DEFAULT_SPEC.run("evals --questions questions.json --public-dir public")
+    assert preview.index(DEFAULT_SPEC.command(Step.BUILD)) < preview.index(check)
+    assert check in GITHUB_PAGES.workflow()
+    assert "--run-reviewed" not in preview
 
 
 def test_command_blocks_in_the_repository_match_the_model() -> None:
