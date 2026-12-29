@@ -1362,8 +1362,13 @@ main#author-studio-workspace:not([data-view="preview"]) [data-studio-view="write
   }
 }
 @container studio (width <= 20rem) {
-  /* Borrow half the page inset on each side for wide system fonts. */
-  .fura-writing-bar { margin-inline: calc(-1 * var(--studio-gap)); }
+  /* Keep Review inside the reader's clipped column. The menu beside it
+     already provides space between the icon and the label. */
+  .fura-writing-bar .fura-review { margin-inline-start: 0; }
+  .fura-writing-bar .fura-review > summary {
+    font-size: .75rem;
+    padding-inline: calc(var(--studio-unit) / 2);
+  }
 }
 .fura-writing-bar :is(a, button[type="button"]):hover,
 .fura-menu summary:hover, .fura-menu[open] > summary, .fura-writing-bar button[aria-pressed="true"] {

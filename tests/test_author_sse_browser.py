@@ -368,6 +368,9 @@ async def _expect_review_toolbar(page: Page) -> None:
             const minimum = matchMedia("(pointer: coarse), (width < 64rem)").matches ? 40 : 30;
             const bounds = bar.getBoundingClientRect();
             const issues = [];
+            const column = bar.closest(".fura-inline-editor")?.getBoundingClientRect();
+            if (column && (bounds.left < column.left - 1 || bounds.right > column.right + 1))
+                issues.push("toolbar clipped by the article column");
             if (bar.scrollWidth > bar.clientWidth || document.documentElement.scrollWidth > innerWidth)
                 issues.push("horizontal overflow");
             const status = bar.querySelector(".fura-save-state");
