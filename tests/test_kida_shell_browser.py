@@ -1030,7 +1030,14 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             await expect(page).to_have_url(re.compile("section=operations"))
             assert "global" not in parse_qs(urlsplit(page.url).query)
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            await page.locator(".search-workspace-panel__reset").click()
+            count = page.locator(".search-workspace__intro #search-page-count")
+            await expect(count).to_have_text(re.compile(r"^\d+ results?$"))
+            await expect(page.locator(".search-workspace-panel__topics")).to_have_count(0)
+            await page.get_by_role("link", name="Clear search and filters").click()
+            await expect(count).to_be_empty()
+            await expect(query).to_be_focused()
+            await expect(page.locator(".search-workspace__clear")).to_be_hidden()
+            await expect(section).to_have_value("")
             await expect(page.locator("#search-page-input")).to_have_value("")
             await expect(
                 page.locator("form.search-workspace__command input[name=mount]")
@@ -2070,17 +2077,16 @@ async def test_static_search_keeps_the_prefix_and_filters_without_live_requests(
                 "Next article"
             )
             counts = page.locator(".search-shell-scope-rail__count")
+            await expect(page.locator("#search-page-count")).to_have_text("2 results")
             # The first article links to Next and is itself a search hit.
             await expect(counts.first).to_have_text("2")
             await query.fill("<b>unused</b>")
             await expect(results).to_contain_text("<b>unused</b>")
             await expect(counts.first).to_have_attribute("hidden", "")
             await expect(results.locator("b")).to_have_count(0)
-            summary = page.locator(".search-workspace-panel__summary")
-            await expect(summary).to_have_css("display", "flex")
-            await expect(summary.get_by_role("link", name="Reset")).to_have_css(
-                "text-decoration-line", "underline"
-            )
+            await expect(page.locator("#search-page-count")).to_have_text("0 results")
+            await expect(page.locator(".search-workspace-panel__summary")).to_have_count(0)
+            await expect(page.get_by_role("link", name="Clear search and filters")).to_be_visible()
             assert requests.count("/search") == 1
             assert "/search/suggest" not in requests
         finally:
