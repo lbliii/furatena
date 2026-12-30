@@ -300,6 +300,13 @@
     --fura-on-accent: var(--strong, var(--bg));
   }
   #main:has(.docs-bar, :where(main#author-dashboard, main#author-studio-workspace)) {padding-top:0}
+  @media (pointer: coarse), (width < 64rem) {
+    /* Error pages use the site header directly, outside the reader bar. */
+    #main #page-root :is(.docs-bar, header) :is(.nav-search-trigger, [data-fura-theme-switch], .theme-dropdown__button) {
+      min-width:var(--reader-target);min-height:var(--reader-target);
+      &:focus-visible {outline:var(--reader-focus-ring);outline-offset:-2px}
+    }
+  }
   #page-root:has(.docs-bar) {
     --bar-height:68px;
     .docs-bar[data-rail-search] .nav-search-trigger {display:none}
@@ -343,7 +350,7 @@
       .brand-mark {color:var(--accent)}
       :is(.nav-search-trigger,.theme-dropdown__button,.chirp-theme-shell__mobile-toggle,.fura-navbar-dropdown__trigger) {
         color:var(--ink);background:transparent;box-shadow:none;border:0;
-        border-radius:6px;min-height:36px;font:500 14px/1.4 var(--interface);
+        border-radius:6px;min-height:max(36px,var(--reader-target));font:500 14px/1.4 var(--interface);
         &:hover, &:focus-visible {background:var(--selection)}
       }
       :is(.theme-dropdown__icon,.theme-dropdown__chevron,.nav-search-trigger svg) {color:var(--ink)}
@@ -434,7 +441,7 @@
     #page-root:has(.docs-bar) {
       --bar-height: 60px;
       .docs-bar {padding-left: 46px}
-      .header-appshell .theme-dropdown__button {padding:4px 8px;min-width:36px}
+      .header-appshell .theme-dropdown__button {padding:4px 8px}
       .header-appshell .fura-navbar__brand {min-width:0;overflow:hidden}
       .header-appshell .brand-word {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .docs-sidebar-toggle[aria-expanded="true"] {
@@ -788,7 +795,15 @@
         padding:6px 10px;min-height:var(--reader-row);background:none;border:0;border-radius:var(--reader-radius);cursor:pointer;overflow-wrap:anywhere;
       }
       small {display:block;font-weight:400;color:var(--muted);margin-top:3px}
-      button[popovertargetaction] {float:right;font:22px/1 var(--interface);padding:6px 10px}
+      button[popovertargetaction] {
+        float:inline-end;min-width:var(--reader-target);text-align:center;
+        font:22px/1 var(--interface);padding:6px;
+      }
+      summary {
+        min-height:var(--reader-row);align-content:center;cursor:pointer;
+        &:is(:hover,:focus-visible) {text-decoration:underline}
+      }
+      :is(summary,button):focus-visible {outline:var(--reader-focus-ring);outline-offset:-2px}
       pre {color:var(--ink);background:var(--paper);padding:14px;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 var(--mono)}
     }
     #docs-sidebar {
@@ -1000,6 +1015,36 @@
     animation: none;
     box-shadow: none;
   }
+  /* Section choices are a single native field, even without a site skin. */
+  .fura-root :is(#search-modal .search-suggestion-filters, #page-root .search-workspace__scope-select) {
+    box-sizing: border-box;
+    /* WebKit ignores min-height on native selects. */
+    height: var(--reader-row);
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 var(--reader-control-gap);
+    font: 500 14px/1.4 var(--interface, system-ui);
+    color: var(--ink, CanvasText);
+    background-color: var(--bg, Canvas);
+    border: 1px solid var(--hair, var(--color-border));
+    border-radius: var(--reader-radius);
+    cursor: pointer;
+    &:hover { border-color: var(--accent, currentColor); }
+    &:focus-visible { outline: var(--reader-focus-ring); outline-offset: 1px; }
+    @media (pointer: coarse), (width < 64rem) { font-size: var(--reader-field-size); }
+  }
+  .fura-root #page-root .search-workspace__scope {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* Keep one section control. The form still submits the current section
+     while the desktop rail is visible. The base drawer includes 1024px. */
+  @media (width > 1024px) {
+    #page-root .chirp-theme-search-layout:has(.search-shell-scope-rail__item) {
+      & .search-workspace__scope,
+      & .search-discovery__block:has(.search-discovery__hint + .search-discovery__nav) { display: none; }
+    }
+  }
   /* Search lives outside #page-root, so resolve the pack palette here too. */
   .fura-root #search-modal {
     --color-primary: var(--accent, var(--fura-accent, LinkText));
@@ -1012,7 +1057,7 @@
     color: var(--color-text-primary);
     font-family: var(--interface, system-ui);
 
-    [hidden], .search-modal__status:empty { display: none; }
+    [hidden], .search-modal__result[hidden], .search-modal__status:empty { display: none; }
     .search-modal__container {
       background: var(--card, var(--color-bg-primary));
       border-color: var(--color-border);
@@ -1024,8 +1069,14 @@
       flex: none;
     }
     .search-modal__header { gap: 4px; padding: 6px 10px; }
+    .search-suggestion-filters {
+      flex: none;
+      align-self: flex-start;
+      margin: var(--reader-control-gap) 10px 0;
+      max-width: calc(100% - 20px);
+    }
     .search-modal__input-wrapper {
-      min-width: 0; min-height: var(--reader-row); gap: var(--reader-control-gap);
+      min-width: 0; min-height: var(--reader-row); gap: var(--reader-control-gap); cursor: text;
       padding: 0 9px; border-radius: var(--reader-radius);
     }
     .search-modal__input {
@@ -1064,7 +1115,10 @@
         content: "#" / ""; width: 16px; flex: none;
         font-family: var(--mono, monospace); text-align: center; color: var(--color-primary);
       }
-      &:is(:hover, :focus-visible, .is-active) { background: var(--option-fill); }
+      &:is(:active, :focus-visible, .is-active) { background: var(--option-fill); }
+      @media (hover: hover) {
+        &:hover { background: var(--option-fill); }
+      }
     }
     .search-modal__results { min-height: 0; overscroll-behavior: contain; }
     .search-modal__empty:has(.docs-section-shortcuts) { padding: .25rem; }
@@ -1100,7 +1154,14 @@
     .search-modal__result-link:is(.is-active, [aria-selected=true]) {
       box-shadow: inset 3px 0 var(--color-primary);
     }
-    :is(.search-modal__close, .search-modal__result-link):is(:hover, :focus-visible, .is-active) {
+    /* Touch browsers may keep :hover at the old pointer location after
+       a preview or a command replaces the list. */
+    @media (hover: hover) {
+      :is(.search-modal__close, .search-modal__result-link):hover {
+        background: var(--option-fill); color: var(--color-text-primary);
+      }
+    }
+    :is(.search-modal__close, .search-modal__result-link):is(:active, :focus-visible, .is-active) {
       background: var(--option-fill);
       color: var(--color-text-primary);
     }
@@ -1748,6 +1809,7 @@
   .docs-section-shortcuts [data-current-outline] {
     border-top: 1px solid var(--color-border); margin-top: .5rem; padding-block-start: .8rem;
     & > span { display: block; font-size: .8rem; text-align: start; padding-inline: .9rem; color: var(--color-text-secondary); }
+    & > span button { min-height: var(--reader-row); }
     & > a::before { content: "#" / ""; color: var(--color-primary); font-family: monospace; }
   }
 }

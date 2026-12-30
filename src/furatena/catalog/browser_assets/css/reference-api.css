@@ -734,7 +734,7 @@
           & [data-http-rows] {
             border: 1px solid var(--api-rule); border-radius: .3rem; gap: 0;
             & [data-kind] {
-              padding-inline: .4rem 0; gap: .2rem; grid-template-columns: 1rem 3.3rem minmax(0,4fr) minmax(0,6fr) 2rem;
+              padding-inline: .4rem 0; gap: .2rem; grid-template-columns: var(--http-toggle) 3.3rem minmax(0,4fr) minmax(0,6fr) var(--http-remove);
               & + [data-kind] { border-top: 1px solid var(--api-rule); }
               & span { display: block; grid-column: 2; grid-row: 1; text-align: center; font: 500 .75rem/1.5 var(--interface,system-ui); color: var(--api-soft); }
               & input:not([type=checkbox]) { border: 0; box-shadow: none; border-radius: 0; border-left: 1px solid var(--api-rule); }
@@ -742,7 +742,7 @@
               & input:focus-visible { outline: 2px solid var(--api-accent); outline-offset: -2px; }
               & button { font-size: 1rem; }
               @container (max-width:24rem) {
-                grid-template-columns: 1rem 3.3rem minmax(0,1fr) 2rem;
+                grid-template-columns: var(--http-toggle) 3.3rem minmax(0,1fr) var(--http-remove);
                 & input:nth-child(3) { grid-area: 2 / 3 / 3 / 5; border-top: 1px solid var(--api-rule); }
                 & button { grid-area: 1 / 4; }
               }
@@ -901,15 +901,24 @@
     & input::placeholder { color: var(--api-soft); opacity: 1; }
     & [data-env], & [data-http-rows], & [data-http-add] { grid-column: 1/-1; }
     & [data-env] { font: .77rem/1.5 var(--mono,monospace); color: var(--api-soft); }
-    & [data-http-rows] { container-type: inline-size; display: grid; gap: .3rem; &:empty { display: none; } }
+    & [data-http-rows] {
+      --http-toggle: 1rem;
+      --http-remove: 2rem;
+      @media (pointer: coarse), (width < 64rem) {
+        --http-toggle: var(--reader-touch);
+        --http-remove: var(--reader-touch);
+      }
+      container-type: inline-size; display: grid; gap: .3rem; &:empty { display: none; }
+    }
     & [data-kind] {
       & > span { display: none; }
-      display: grid; grid-template-columns: 1rem 4fr 5fr 2rem; align-items: center; gap: .35rem; min-width: 0;
-      & input[type=checkbox] { width: 1rem; padding: 0; accent-color: var(--api-accent); cursor: pointer; }
+      display: grid; grid-template-columns: var(--http-toggle) 4fr 5fr var(--http-remove); align-items: center; gap: .35rem; min-width: 0;
+      & > label { place-items: center; min-height: var(--reader-row); cursor: pointer; }
+      & input[type=checkbox] { width: 1rem; min-height: 0; height: 1rem; padding: 0; accent-color: var(--api-accent); cursor: pointer; }
       &:has(:not(:checked)[type=checkbox]) input:not([type=checkbox]) { opacity: .6; text-decoration: line-through; }
       & button { font-size: 1rem; line-height: 1; border-color: transparent; }
       @container (max-width: 24rem) {
-        grid-template-columns: 1rem minmax(0,1fr) 2rem;
+        grid-template-columns: var(--http-toggle) minmax(0,1fr) var(--http-remove);
         & input:nth-child(3) { grid-area: 2 / 2 / 3 / 4; }
         & button { grid-area: 1 / 3; }
         & + [data-kind] { padding-top: .35rem; border-top: 1px solid var(--api-rule); }
@@ -945,6 +954,25 @@
   }
 }
 
+/* Keep the highlighted text, editable body and line numbers aligned as the
+   field grows to the touch type size. Leave read-only samples compact. */
+@media screen and (pointer: coarse), screen and (width < 64rem) {
+  #page-root #page-content .docs-content .fura-request {
+    & :is(summary, [data-body-key], [data-insert-body]) {
+      min-height: var(--reader-row);
+      align-content: center;
+    }
+    & .fura-request__editor .fura-http :is(input:not([type=checkbox]), select, button) {
+      min-height: var(--reader-row);
+    }
+    /* WebKit's native menu can ignore min-height. */
+    #main & select { height: var(--reader-row); }
+    #main & :is(input:not([type=checkbox],[type=radio]), select, textarea, .fura-json-source, .fura-json-lines) {
+      font-size: var(--reader-field-size);
+    }
+  }
+}
+
 /* Reuse the reader's hit targets for the in-page and expanded API client. */
 @media screen {
   #page-root #page-content :is(.fura-request, .fura-hero__title, .fura-api-reference__source) {
@@ -972,7 +1000,7 @@
     }
     & .fura-request__bar {
       column-gap: 6px; row-gap: 0; padding: 2px 8px;
-      & [data-lang] { min-height: var(--reader-target); }
+      & [data-lang] { min-height: var(--reader-target); min-width: var(--reader-target); }
       & [data-api-copy=response] { margin-inline-start: 0; }
       & [data-response-metrics] { margin-inline-end: auto; font-size: 12px; }
     }

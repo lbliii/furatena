@@ -73,7 +73,8 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
         padding-block: 4px;
         min-height: var(--reader-row);
         border-radius: var(--reader-radius);
-        @media (width >= 64rem) { font-size: 13px; }
+        @media (width >= 64rem) and (pointer: fine) { font-size: 13px; }
+        @media (pointer: coarse), (width < 64rem) { font-size: var(--reader-field-size); }
       }
     }
     [data-reader-guide] { display:flex; align-items:center; gap:4px; padding:0 2px; }
@@ -197,7 +198,17 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
 }
 /* Reader headings and snippets must follow the panel, even on a fixed-color cover. */
 #page-root .recovery-results :is(h2, p, strong) { color: inherit; }
-#page-root .recovery-results a { color: var(--ink, CanvasText); text-decoration: underline; }
+#page-root .recovery-results a {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--reader-row);
+  min-width: var(--reader-target);
+  align-content: center;
+  color: var(--ink, CanvasText);
+  text-decoration: underline;
+  &:is(:hover, :focus-visible) { text-decoration-thickness: 2px; }
+}
 .fura-error .recovery-results :is(ol, ul) { padding-inline-start: 1.5rem; }
 
 /* The static search index supplies the trail and section independently. */
@@ -207,8 +218,6 @@ fura-doc-tabs .fura-tab-panel__label[hidden] { display: none; }
   color: var(--muted, currentColor);
 }
 .fura-error .recovery-results .recovery-title {
-  display: block;
-  width: fit-content;
   margin-block: .2rem;
   font-size: 1.125rem;
   font-weight: 600;

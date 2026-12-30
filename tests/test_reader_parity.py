@@ -13,7 +13,7 @@ from typing import Literal
 from urllib.parse import unquote, urlsplit
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+from playwright.sync_api import Browser, Locator, Page, Route, expect, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
 from furatena.catalog.docs_app import DocsApp
@@ -1168,6 +1168,17 @@ async def _check_reference_reader(reference_manual: Path) -> None:
             snippet = client.locator("[data-snippet]")
             assert 'os.environ["API_PASSWORD"]' in await snippet.inner_text()
             assert "return=minimal" in await snippet.inner_text()
+            toggle = client.get_by_role("checkbox", name="Include Header")
+            assert await toggle.evaluate("""el => {
+                const label = el.labels[0];
+                return label.offsetWidth >= 40 && label.offsetHeight >= 40;
+            }""")
+            assert await name.evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 16")
+            await toggle.locator("..").click(position={"x": 4, "y": 5})
+            assert not await toggle.is_checked()
+            assert "return=minimal" not in await snippet.inner_text()
+            await toggle.check()
+            assert "return=minimal" in await snippet.inner_text()
             await name.fill("Authorization")
             assert await client.get_by_role("button", name="Copy example", exact=True).is_disabled()
             await name.fill("Prefer")
@@ -1422,18 +1433,132 @@ def test_expand_code_and_filter_quick_search_with_keyboard(page: Page) -> None:
     page.keyboard.press("Control+k")
     search = page.locator("#search-modal-input")
     search.fill("guide")
-    filters = page.get_by_role("group", name="Filter suggestions by section")
-    expect(filters).to_be_visible()
-    filters.get_by_role("button").last.click()
-    expect(search).to_be_focused()
+    picker = page.get_by_role("combobox", name="Filter suggestions by section")
+    expect(picker).to_be_visible()
+    options = picker.locator("option")
     visible = page.locator("#search-modal .search-modal__result-link:visible")
-    badges = visible.locator(".search-modal__result-badge").all_inner_texts()
+    total = visible.count()
+    expect(options.first).to_have_text(f"All sections ({total})")
+    dialog = page.locator("#search-modal")
+    dialog.get_by_role("button", name="Close search").press("Tab")
+    expect(picker).to_be_focused()
+    picker.select_option(index=options.count() - 1)
+    expect(picker).to_be_focused()
+    badges = visible.locator(".search-modal__result-badge").all_text_contents()
     assert len(set(badges)) == 1
+    expect(options.last).to_have_text(f"{badges[0]} ({len(badges)})")
+    page.keyboard.press("Control+k")
+    expect(search).to_be_focused()
     search.press("ArrowUp")
     expect(visible.last).to_have_attribute("aria-selected", "true")
     assert page.locator("#search-option-0").count() == 1
+    picker.select_option(index=0)
+    expect(visible).to_have_count(total)
     search.clear()
-    expect(filters).to_be_hidden()
+    expect(picker).to_be_hidden()
+    search.fill("guide")
+    expect(picker).to_be_visible()
+    expect(picker).to_have_value("")
+    expect(visible).to_have_count(total)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.parametrize("width", [320, 1280])
+def test_search_section_pickers_fit_the_reader(page: Page, width: int) -> None:
+    # Leave room for the phone keyboard. The section field must fit in a
+    # single reader row and leave the first suggestion directly actionable.
+    page.set_viewport_size({"width": width, "height": 420 if width == 320 else 800})
+    _visit(page, "docs/get-started/")
+    page.keyboard.press("Control+k")
+    page.locator("#search-modal-input").fill("guide")
+    picker = page.get_by_role("combobox", name="Filter suggestions by section")
+    expect(picker).to_be_visible()
+    first = page.locator("#search-modal-results-list").get_by_role("option").first
+    expect(first).to_be_in_viewport()
+
+    def check_field(field: Locator) -> None:
+        expect(field).to_be_visible()
+        assert field.evaluate("""el => {
+            const css = getComputedStyle(el), rect = el.getBoundingClientRect();
+            return rect.height >= parseFloat(css.getPropertyValue('--reader-row'))
+                && rect.height <= parseFloat(css.getPropertyValue('--reader-touch')) + 4
+                && rect.left >= 0 && rect.right <= innerWidth
+                && el === document.elementFromPoint(rect.left + 5, rect.bottom - 5);
+        }""")
+
+    check_field(picker)
+    page.locator("[data-search-all]").click()
+    expect(page.locator("#search-page-input")).to_have_value("guide")
+    section = page.locator("#search-page-section")
+    rail = page.get_by_role("navigation", name="Catalog sections")
+    if width == 320:
+        check_field(section)
+        expect(rail).to_be_hidden()
+    else:
+        expect(section).to_be_hidden()
+        expect(rail).to_be_visible()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_responsive
+def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path: Path) -> None:
+    # Branded sites like Milo use the Docs layout without Vanilla's CSS.
+    from tests.test_builtin_layouts import _write_site
+
+    root, _ = _write_site(tmp_path)
+    with (root / "docs.yaml").open("a") as stream:
+        stream.write("\npresentation:\n  layout: docs\n")
+    for section in ("tutorials", "guides"):
+        folder = root / "content" / section
+        folder.mkdir()
+        (folder / "_index.md").write_text(
+            f"---\ntitle: Install {section}\ndescription: Learn to install the package.\n---\n"
+            "## Example\n\n```mermaid\nflowchart LR\nA --> B[Install]\n```\n"
+        )
+    args = ["--app-root", str(root), "build", "--full", "--base-path", "/manual"]
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        result = worker.submit(run_command, args).result()
+    assert result is None or result.ok, result
+    tab = browser.new_page(viewport={"width": 390, "height": 700}, has_touch=True)
+    try:
+        _serve_export(tab, root / "public")
+        _visit(tab, "guides/")
+        tab.keyboard.press("Control+k")
+        tab.locator("#search-modal-input").fill("install")
+        result = tab.locator("#search-modal-results-list [role=option]").filter(
+            has_text="Install tutorials"
+        )
+        expect(result.locator(".search-modal__result-snippet")).to_have_text(
+            "Learn to install the package."
+        )
+        tab.keyboard.press("Escape")
+        _visit(tab, "search/?q=install")
+        picker = tab.locator("#search-page-section")
+        rail = tab.locator(".search-shell-scope-rail")
+        expect(picker).to_be_visible()
+        picker.select_option("guides")
+        expect(tab).to_have_url(re.compile(r"section=guides"))
+        reset = tab.locator(".search-workspace-panel__summary .search-workspace-panel__reset")
+        expect(reset).to_be_visible()
+        assert reset.evaluate("""el => {
+            const target = parseFloat(getComputedStyle(el).getPropertyValue('--reader-touch'));
+            return el.offsetWidth >= target && el.offsetHeight >= target;
+        }""")
+        for width in (1280, 1024, 320):
+            tab.set_viewport_size({"width": width, "height": 700})
+            expect(picker).to_have_value("guides")
+            if width > 1024:
+                expect(picker).to_be_hidden()
+                expect(rail).to_be_visible()
+                expect(tab.locator(".search-discovery__nav")).to_be_hidden()
+                expect(rail.locator('[aria-current="true"]')).to_contain_text("Guides")
+            else:
+                expect(picker).to_be_visible()
+                expect(rail).to_be_hidden()
+    finally:
+        tab.close()
 
 
 @pytest.mark.browser
@@ -1464,12 +1589,12 @@ def test_search_replaces_prompt_and_announces_one_empty_state(page: Page) -> Non
     _visit(page, "docs/get-started/")
     page.keyboard.press("Control+k")
     dialog = page.locator("#search-modal")
-    field = dialog.get_by_role("combobox")
+    field = dialog.get_by_role("combobox", name="Search", exact=True)
     prompt = dialog.locator("#search-modal-empty")
     expect(field).to_be_focused()
     expect(prompt).to_be_visible()
     field.fill("Zircon")
-    expect(dialog.get_by_role("option").first).to_be_visible()
+    expect(dialog.get_by_role("listbox").get_by_role("option").first).to_be_visible()
     expect(dialog.locator("mark").first).to_have_text("Zircon")
     expect(prompt).to_be_hidden()
     field.fill("zzzznosuchtopic9821")

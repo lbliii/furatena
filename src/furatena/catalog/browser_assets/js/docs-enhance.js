@@ -999,7 +999,9 @@
       const type = document.createElement('span');
       type.textContent = kind;
       type.title = kind;
-      row.append(toggle,key,entry,remove,type);
+      const include = document.createElement('label');
+      include.append(toggle);
+      row.append(include,key,entry,remove,type);
       rows.append(row);
       return key;
     }
@@ -1058,7 +1060,7 @@
         if (result.auth) env.textContent = (language === 'js' ? 'Node.js · ' : 'Environment · ') + labels[result.auth];
         const used = new Set(result.key ? [result.key.toLowerCase()] : []);
         for (const row of rows.children) {
-          const [toggle,name,field] = row.children;
+          const [toggle,name,field] = row.querySelectorAll('input');
           const include = toggle.checked && !!(name.value || field.value);
           const param = row.dataset.kind === 'Query';
           const normalized = name.value.toLowerCase();
@@ -1089,7 +1091,7 @@
     const controls = [url,scheme,cookie,key];
     function snapshot() {
       return {settings:controls.map(field => field.value),rows:Array.from(rows.children,row => {
-        const [toggle,key,field] = row.children;
+        const [toggle,key,field] = row.querySelectorAll('input');
         return [row.dataset.kind,key.value,field.value,toggle.checked];
       })};
     }
@@ -1836,6 +1838,8 @@
       } else paintExample(code, snippet.textContent);
       (panel.closest('#page-root') || document.body).append(dialog);
       dialog.addEventListener('close', () => dialog.remove(), {once: true});
+      // WebKit does not focus a tapped button. Give the dialog a return target.
+      expand.focus({preventScroll: true});
       dialog.showModal();
     };
   }
