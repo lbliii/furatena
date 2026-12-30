@@ -6,6 +6,13 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.10.1] — 2026-12-30
+
+### Fixed
+
+- Quick search now shows one section picker with match counts, keeping more results visible above the phone keyboard across Docs themes. Mobile search keeps the query editable when filters appear. Reader menus, topic filters, recovery links and API request controls are easier to tap. ([#1002](https://github.com/lbliii/furatena/issues/1002))
+
+
 ## [0.10.0] — 2026-12-29
 
 ### Added
