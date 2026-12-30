@@ -11,6 +11,7 @@ from kida.template import Markup
 from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
 from furatena.catalog.catalog_nav import section_label
 from furatena.catalog.safe_html import trusted_escaped_markup
+from furatena.catalog.search import _page_match, _page_query
 from furatena.catalog.semantic import HybridHit, HybridSearchResult, hybrid_search
 
 if TYPE_CHECKING:
@@ -737,25 +738,38 @@ def hybrid_search_hits(
         subject=subject,
         include_private=include_private,
     )
-    # Only promote exact headings on already ranked, authorized pages. A
-    # semantic chunk can point to a different passage on the same page.
+    # Keep explicit page requests at the top of the page. A semantic
+    # chunk can point to an unrelated passage on the same authorized page.
     needle = query.strip().casefold()
+    target = _page_query(needle)
     resolved = []
     for hit in result.hits:
-        if not hit.node.meta.get("api_operation") and hit.node.title.casefold() != needle:
+        if hit.node.title.casefold() == needle or _page_match(hit.node.url, hit.node.title, target):
+            if not hit.anchor:
+                hit = replace(hit, chunk_id=None)
+        elif not hit.node.meta.get("api_operation"):
             for entry in hit.node.toc:
                 if entry.anchor and entry.text.strip().casefold() == needle:
                     hit = replace(hit, anchor=entry.anchor, heading=entry.text, chunk_id=None)
                     break
         resolved.append(hit)
-    resolved.sort(key=lambda hit: _destination_rank(hit.node.title, hit.heading, needle))
+    resolved.sort(
+        key=lambda hit: _destination_rank(hit.node.title, hit.node.url, hit.heading, needle, target)
+    )
     return replace(result, hits=tuple(resolved))
 
 
-def _destination_rank(title: str, heading: str, needle: str) -> int:
-    if title.casefold() == needle or title.casefold().startswith(needle + " "):
+def _destination_rank(title: str, url: str, heading: str, needle: str, target: str) -> int:
+    if title.casefold() == needle:
         return 0
-    return 1 if heading.strip().casefold() == needle else 2
+    page = _page_match(url, title, target)
+    if page == 2:
+        return 1
+    if heading.strip().casefold() == needle:
+        return 2
+    if page or title.casefold().startswith(needle + " "):
+        return 3
+    return 4
 
 
 def build_search_page_cards(
@@ -828,12 +842,15 @@ def build_search_page_cards(
     if preserve_rank:
         return cards
     needle = query.strip().casefold()
+    target = _page_query(needle)
     cards.sort(
         key=lambda card: (
             _destination_rank(
                 getattr(card.node, "title", ""),
+                getattr(card.node, "url", ""),
                 card.matches[0].label if card.matches else "",
                 needle,
+                target,
             ),
             -card.score,
             getattr(card.node, "title", "").lower(),

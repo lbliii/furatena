@@ -978,33 +978,97 @@
     animation: none;
     box-shadow: none;
   }
-  /* Section choices are a single native field, even without a site skin. */
-  .fura-root :is(#search-modal .search-suggestion-filters, #page-root .search-workspace__scope-select) {
+  /* One field, two independent targets. Keep the native menu and keyboard
+     behavior. Only the closed caption is allowed to truncate. */
+  .fura-root :is(#search-modal, #page-root .search-workspace__input-wrap) .search-scope-control:not([hidden]) {
+    position: relative;
+    display: flex;
+    align-items: center;
     box-sizing: border-box;
-    /* WebKit ignores min-height on native selects. */
+    flex: none;
+    width: auto;
+    min-width: var(--reader-target);
+    max-width: 50%;
     height: var(--reader-row);
-    min-width: 0;
-    max-width: 100%;
-    padding: 0 var(--reader-control-gap);
-    font: var(--font-weight-medium) var(--ui-text-14)/var(--ui-leading-140) var(--interface, system-ui);
-    color: var(--ink, CanvasText);
-    background-color: var(--bg, Canvas);
-    border: var(--fura-stroke) solid var(--hair, var(--color-border));
-    border-radius: var(--reader-radius);
-    cursor: pointer;
-    &:hover { border-color: var(--accent, currentColor); }
-    &:focus-visible { outline: var(--reader-focus-ring); outline-offset: var(--fura-stroke); }
-    @media (pointer: coarse), (width < 64rem) { font-size: var(--reader-field-size); }
+    color: var(--quiet, var(--color-text-secondary));
+    font: var(--font-weight-medium) var(--ui-text-13)/var(--ui-leading-140) var(--interface, system-ui);
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+    }
+    &::before {
+      inset-inline-start: 0;
+      height: 60%;
+      border-inline-start: var(--fura-stroke) solid var(--hair, var(--color-border));
+    }
+    &::after {
+      inset-inline-end: var(--ui-space-10);
+      width: var(--ui-size-6); height: var(--ui-size-6);
+      border: solid currentColor;
+      border-width: 0 var(--fura-stroke) var(--fura-stroke) 0;
+      transform: translateY(-25%) rotate(45deg);
+    }
+    &:is(:hover, :focus-within), &:has(option:checked:not(:first-child)) {
+      color: var(--accent, var(--color-primary));
+    }
+    &:has(:focus-visible) { outline: var(--reader-focus-ring); outline-offset: calc(-1 * var(--fura-focus-width)); }
+    & > select, & > span {
+      appearance: none;
+      box-sizing: border-box;
+      width: 100%; min-width: 0; max-width: 100%;
+      margin: 0; padding-block: 0;
+      padding-inline: var(--ui-space-10) var(--ui-space-24);
+      border: 0; background: transparent; color: inherit;
+      font: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    & > select {
+      height: var(--reader-row); min-height: 0;
+      &:focus-visible { outline: none; }
+      & option { color: CanvasText; background-color: Canvas; }
+    }
+    & > select:has(+ span) {
+      position: absolute; inset: 0; opacity: 0;
+      @media (pointer: coarse) { font-size: var(--reader-field-size); }
+    }
+    & .search-scope-short { display: none; }
+    @media (width < 370px) {
+      & > span:has(.search-scope-short) { font-size: 0; }
+      & .search-scope-short { display: inline; font-size: var(--ui-text-13); }
+    }
+    & > span { pointer-events: none; text-transform: capitalize; }
   }
-  .fura-root #page-root .search-workspace__scope {
-    min-width: 0;
-    max-width: 100%;
+
+  .fura-root #search-modal .search-modal__input-wrapper:has(.search-scope-control:not([hidden])) {
+    padding-inline-end: 0;
+    @media (width < 400px) {
+      & .search-modal__icon { display: none; }
+    }
+  }
+
+  .fura-root #page-root .search-workspace__input-wrap:has(.search-workspace__scope) {
+    display: flex; align-items: center; gap: 0;
+    padding: 0; min-height: var(--reader-row); height: auto;
+    border-radius: var(--reader-radius);
+    border: var(--fura-stroke) solid var(--hair, var(--color-border));
+    background: var(--vanilla-soft, var(--surface, var(--color-bg-elevated)));
+    &:focus-within { border-color: var(--accent, var(--color-primary)); }
+    &:has(.search-workspace__input:focus-visible) { outline: var(--reader-focus-ring); }
+    & .search-workspace__submit { position: static; order: -1; flex: none; }
+    & .search-workspace__input {
+      flex: 1; min-width: 0; height: var(--reader-row);
+      padding: 0; padding-inline-end: var(--reader-control-gap); border: 0; background: transparent;
+      outline: none; box-shadow: none;
+    }
+    & .search-workspace__scope { max-width: min(42%, calc(var(--ui-size-step-rem) * 12)); }
+    & .search-workspace__loading:not(.htmx-request) { display: none; }
   }
   /* Keep one section control. The form still submits the current section
      while the desktop rail is visible. The base drawer includes 1024px. */
   @media (width > 1024px) {
     #page-root .chirp-theme-search-layout:has(.search-shell-scope-rail__item) {
-      & .search-workspace__scope,
+      & .search-workspace__input-wrap .search-workspace__scope:not([hidden]),
       & .search-discovery__block:has(.search-discovery__hint + .search-discovery__nav) { display: none; }
     }
   }
@@ -1032,12 +1096,6 @@
       flex: none;
     }
     .search-modal__header { gap: var(--ui-space-4); padding: var(--ui-space-6) var(--ui-space-10); }
-    .search-suggestion-filters {
-      flex: none;
-      align-self: flex-start;
-      margin: var(--reader-control-gap) var(--ui-space-10) 0;
-      max-width: calc(100% - 20px);
-    }
     .search-modal__input-wrapper {
       min-width: 0; min-height: var(--reader-row); gap: var(--reader-control-gap); cursor: text;
       padding: 0 var(--ui-space-9); border-radius: var(--reader-radius);
@@ -1574,7 +1632,7 @@
 }
 #page-root [data-directory-controls] span {
   font: var(--font-weight-medium) var(--ui-text-rem-82)/var(--ui-leading-140) var(--interface, system-ui);
-  max-width: 44%;
+  max-width: 50%;
 }
 #page-root [data-directory-controls] input, #page-root [data-directory-more] {
   min-height: var(--ui-size-44);
@@ -1795,10 +1853,35 @@
     border-radius: var(--ui-radius-rem-55); padding: var(--ui-space-rem-65); margin-block: var(--ui-space-rem-70); font-size: var(--font-size-16);
     border: var(--fura-stroke) solid var(--rule); background: var(--panel);
   }
-  .fura-root #search-modal .search-modal__result-content {
-    align-items: baseline;
-    & .search-modal__result-title { min-width: 0; overflow-wrap: anywhere; }
-    & .search-modal__result-badge { flex-shrink: 0; max-width: 35%; overflow-wrap: anywhere; }
+  /* A destination owns the title line. Optional section, parent and excerpt
+     share the next line. Only suggestions limit this context to two lines. */
+  .fura-root :is(#search-modal, #search-results-panel) :is(.search-modal__result-link, .search-page__result-link) {
+    & .search-modal__result-content {
+      display: block; margin: 0;
+      & .search-modal__result-title {
+        display: block; overflow-wrap: anywhere; line-height: var(--ui-leading-140);
+      }
+    }
+    & .search-modal__result-detail {
+      margin-block-start: var(--reader-tool-gap);
+      color: var(--quiet, var(--color-text-secondary));
+      font: var(--font-weight-normal) var(--ui-text-rem-81-25)/var(--ui-leading-145) var(--interface, system-ui);
+      overflow-wrap: anywhere;
+      &:not(:has(> span)) { display: none; }
+      & :is(.search-modal__result-badge, .fura-suggestion-path) {
+        display: inline; margin: 0; padding: 0; border: 0; background: transparent;
+        color: inherit; font: inherit; font-weight: var(--font-weight-semibold);
+        text-transform: capitalize;
+      }
+      & .fura-suggestion-path::before { content: " › " / ""; }
+      & .search-modal__result-snippet {
+        display: inline; white-space: normal; font: inherit; color: inherit;
+      }
+      & .search-modal__result-badge ~ .search-modal__result-snippet::before { content: " · " / ""; }
+    }
+    &.search-modal__result-link .search-modal__result-detail {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    }
   }
 }
 @media print { [data-tree-filter] { display: none; } }

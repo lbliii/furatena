@@ -122,18 +122,18 @@ input = true
         <div class="search-workspace__loading htmx-indicator" id="search-page-loading" aria-hidden="true">
           <span class="search-page__spinner"></span>
         </div>
+        {% if section_options | length > 1 %}
+        <div class="search-workspace__scope search-scope-control">
+          <label class="sr-only" for="search-page-section">Section scope</label>
+          <select id="search-page-section" name="section" class="search-workspace__scope-select">
+            <option value="">All sections</option>
+            {% for item in section_options %}
+            <option value="{{ item.value }}"{% if active_section == item.value %} selected{% end %}>{{ item.label }}</option>
+            {% end %}
+          </select>
+        </div>
+        {% end %}
       </div>
-      {% if section_options | length > 1 %}
-      <div class="search-workspace__scope">
-        <label class="sr-only" for="search-page-section">Section scope</label>
-        <select id="search-page-section" name="section" class="search-workspace__scope-select">
-          <option value="">All sections</option>
-          {% for item in section_options %}
-          <option value="{{ item.value }}"{% if active_section == item.value %} selected{% end %}>{{ item.label }}</option>
-          {% end %}
-        </select>
-      </div>
-      {% end %}
       {% if not (search_scope | default('')) and (search_mount_rail ?? ()) | length > 2 %}
       <label class="search-workspace__global">
         <input id="search-page-global" type="checkbox" role="switch" name="global" value="1"{% if global_search %} checked{% end %}{% if not search_query %} disabled{% end %}>

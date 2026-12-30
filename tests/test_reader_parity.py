@@ -1449,14 +1449,17 @@ def test_expand_code_and_filter_quick_search_with_keyboard(page: Page) -> None:
     visible = page.locator("#search-modal .search-modal__result-link:visible")
     total = visible.count()
     expect(options.first).to_have_text(f"All sections ({total})")
-    dialog = page.locator("#search-modal")
-    dialog.get_by_role("button", name="Close search").press("Tab")
+    search.press("Tab")
     expect(picker).to_be_focused()
-    picker.select_option(index=options.count() - 1)
+    picker.select_option("guides")
     expect(picker).to_be_focused()
-    badges = visible.locator(".search-modal__result-badge").all_text_contents()
-    assert len(set(badges)) == 1
-    expect(options.last).to_have_text(f"{badges[0]} ({len(badges)})")
+    expect(visible.first).to_have_attribute("data-search-section", "guides")
+    expect(
+        page.locator("#search-modal .search-modal__result-link:not([data-search-section=guides])")
+    ).to_have_count(0)
+    expect(page.locator("[data-search-all]")).to_have_attribute(
+        "href", re.compile("section=guides")
+    )
     page.keyboard.press("Control+k")
     expect(search).to_be_focused()
     search.press("ArrowUp")
@@ -1498,12 +1501,25 @@ def test_search_section_pickers_fit_the_reader(page: Page, width: int) -> None:
         }""")
 
     check_field(picker)
+    search = page.locator("#search-modal-input")
+    assert search.evaluate("""el => {
+        const input = el.getBoundingClientRect(), picker = el.parentElement.querySelector("select").getBoundingClientRect();
+        return input.width >= 90 && input.right <= picker.left && input.top < picker.bottom && input.bottom > picker.top;
+    }""")
+    picker.select_option("guides")
+    search.fill("guide missing-result-zq")
+    expect(first).to_have_count(0)
+    expect(picker).to_have_value("guides")
+    search.fill("guide")
+    expect(first).to_have_attribute("data-search-section", "guides")
     page.locator("[data-search-all]").click()
     expect(page.locator("#search-page-input")).to_have_value("guide")
     section = page.locator("#search-page-section")
+    expect(section).to_have_value("guides")
     rail = page.get_by_role("navigation", name="Catalog sections")
     if width == 320:
         check_field(section)
+        expect(page.locator(".search-workspace__input-wrap #search-page-section")).to_be_visible()
         expect(rail).to_be_hidden()
     else:
         expect(section).to_be_hidden()

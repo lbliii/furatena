@@ -325,6 +325,34 @@ class TestHybridSearchRoutes:
         assert "Create a site" in first
         assert "search-modal__result-badge" not in first
 
+    @pytest.mark.parametrize(
+        ("query", "path"),
+        [
+            ("install", "get-started/installation"),
+            ("furatena+install", "get-started/installation"),
+            ("quick+start", "get-started/quickstart"),
+            ("getting+started", "get-started"),
+            ("cli", "reference/cli"),
+        ],
+    )
+    def test_page_query_opens_the_guide_on_both_surfaces(
+        self, docs_client: TestClient, query: str, path: str
+    ) -> None:
+        async def check() -> None:
+            for endpoint, marker in (
+                ("/search/suggest", "search-modal__result-link"),
+                ("/search", "search-product-card"),
+            ):
+                response = await docs_client.get(
+                    f"{endpoint}?q={query}",
+                    headers={"HX-Request": "true", "HX-Target": "search-results-panel"},
+                )
+                assert response.status == 200
+                first = response.text.split(marker, 1)[1].split("</a>", 1)[0]
+                assert f'href="/docs/{path}/"' in first, (endpoint, first[:350])
+
+        asyncio.run(check())
+
     def test_search_hx_partial_returns_results_panel(self, docs_client: TestClient) -> None:
         async def _fetch() -> str:
             resp = await docs_client.get(
