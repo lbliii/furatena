@@ -596,6 +596,62 @@ def test_reader_questions_reach_the_answer(page: Page, workers: bool) -> None:
 
 
 @pytest.mark.parametrize("workers", [True, False])
+def test_page_navigation_beats_incidental_headings(page: Page, workers: bool) -> None:
+    """The first suggestion and full result must agree, including the fragment."""
+    entries = [
+        {
+            "title": "Package an app for the desktop",
+            "url": "/pkg/docs/desktop/",
+            "sections": [{"heading": "Install", "anchor": "install", "body": "Install the app."}],
+        },
+        {"title": "Pipeline", "url": "/pkg/docs/pipeline/"},
+        {"title": "pkg.cli", "url": "/pkg/api/pkg/cli/"},
+        {"title": "Package CLI commands", "url": "/pkg/docs/reference/cli/"},
+        {
+            "title": "Build an install wizard",
+            "url": "/pkg/docs/tutorial/wizard/",
+            "sections": [{"heading": "Build the wizard", "anchor": "build", "body": ""}],
+        },
+        {"title": "Create a page", "url": "/pkg/docs/get-started/"},
+        {"title": "Run a small example", "url": "/pkg/docs/get-started/quickstart/"},
+        {
+            "title": "Install bengal-pkg with Python",
+            "url": "https://production.test/pkg/docs/get-started/installation/",
+            "sections": [
+                {"heading": "Install", "anchor": "install", "body": "pip install bengal-pkg"},
+                {"heading": "Verify", "anchor": "verify", "body": "Check the installed version."},
+            ],
+        },
+    ]
+    if not workers:
+        page.add_init_script("window.Worker = undefined")
+    page.route("**/search.json*", lambda route: route.fulfill(json={"entries": entries}))
+    guide = "/pkg/docs/get-started/installation/"
+    for query, destination in (
+        ("install", guide),
+        ("installation", guide),
+        ("pkg install", guide),
+        ("How do I install pkg?", guide),
+        ("pip install bengal-pkg", guide),
+        ("pip", guide + "#install"),
+        ("verify installation", guide + "#verify"),
+        ("getting started", "/pkg/docs/get-started/"),
+        ("quick start", "/pkg/docs/get-started/quickstart/"),
+        ("CLI", "/pkg/docs/reference/cli/"),
+        ("pkg.cli", "/pkg/api/pkg/cli/"),
+        ("install wizard", "/pkg/docs/tutorial/wizard/"),
+    ):
+        page.goto("https://manual.test/search/?" + urlencode({"q": query}))
+        first = page.locator("#search-results-panel .search-page__result-link").first
+        assert first.get_attribute("href") == destination, query
+        suggested = page.evaluate(
+            """async q => (await FuraStaticSearch.suggest(q)).querySelector('a')?.getAttribute('href')""",
+            query,
+        )
+        assert suggested == destination, query
+
+
+@pytest.mark.parametrize("workers", [True, False])
 def test_heading_beats_repeated_body_mentions(page: Page, workers: bool) -> None:
     entries = [
         {

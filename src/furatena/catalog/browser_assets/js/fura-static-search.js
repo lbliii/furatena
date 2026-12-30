@@ -65,15 +65,16 @@
     // Suggestions prioritize navigational matches. Full results always search
     // every relevant body, even when the title list alone fills the first page.
     var needle = query.trim().toLowerCase();
+    const word = shortWord(needle);
+    const names = text => word ? word.test(text) : text.toLowerCase().includes(needle);
     if (stale(request) || (kind === "page" && !needle) ||
-        (kind === "suggest" && entries.filter(e => e.title.toLowerCase().includes(needle)).length >= 6)) {
+        (kind === "suggest" && entries.filter(e => names(e.title)).length >= 6)) {
       return entries;
     }
     var outlines = await readBlock(new URL(headings, readerIndex).href);
     var outlined = outlinedEntries ??= entries.map((entry, i) => ({...entry, sections: outlines[i]}));
     if (stale(request) || (kind === "suggest" && outlined.some(entry =>
-        entry.title.toLowerCase().includes(needle) || entry.sections.some(section =>
-          section.heading?.toLowerCase().includes(needle))))) return outlined;
+        names(entry.title) || entry.sections.some(section => names(section.heading || ""))))) return outlined;
 
     var queue = parts.filter(([start, count]) => !fullEntries[start] &&
       (!filters || entries.slice(start, start + count).some(entry => accepts(entry, filters))));
@@ -149,10 +150,11 @@
 
   // Rank the page and choose its destination in one pass. A heading match
   // contributes once per query term to the page, once to the section.
-  function rankEntry(entry, needle, terms) {
+  function rankEntry(entry, needle, terms, word, setup) {
     var title = (entry.title || "").toLowerCase();
     var desc = (entry.description || "").toLowerCase();
     var snippet = (entry.snippet || "").toLowerCase();
+    let whole = word && (word.test(title) || word.test(desc) || word.test(snippet));
     var leadingTitle = title === needle || title.startsWith(needle + " ");
     var total = title.includes(needle) ? 20 : 0;
     if (leadingTitle) total += 32;
@@ -171,9 +173,13 @@
       var heading = (section.heading || "").toLowerCase();
       // Fold the longest field once for subsequent keystrokes.
       var body = section.body ? (section.foldedBody ??= section.body.toLowerCase()) : "";
+      if (word && !whole && ((heading.includes(needle) && word.test(heading)) ||
+          (body.includes(needle) && word.test(body)))) whole = true;
       var role = namesRole(section, needle);
       var exact = heading.includes(needle);
       var score = exact ? 12 : 0;
+      // A concrete command is useful even on sites without an install page.
+      const command = setup && /(?:^|\n)(?:python -m |uv )?pip install [a-z0-9]/.test(body);
       // A long API reference can repeat the same word in dozens of symbols.
       // Count each heading signal once, but still compare every destination.
       if (exact && !phraseCounted) {
@@ -200,20 +206,22 @@
         if (!role) score += headingPoints + (inBody ? 3 : 0);
         else if (inBody && !title.includes(term)) score += 3;
       });
+      if (command) score += 16;
       var phrase = role || (multi && (exact || body.includes(needle)));
       if (score > 0 && (!best || (role && !best.role) ||
           (role === best.role && ((phrase && !best.phrase) ||
           (phrase === best.phrase && score > best.score))))) {
-        best = { section: section, score: score, phrase: phrase, role: role };
+        best = { section: section, score: score, phrase: phrase, role: role, command };
       }
     });
     if (leadingTitle && !roleMatch) best = null;
-    if (best && !best.phrase && multi && snippet.includes(needle)) best = null;
+    if (best && !best.phrase && multi && (title.includes(needle) || snippet.includes(needle))) best = null;
     var route = routeRelevance(entry.title, needle);
     return {
       entry: entry,
       exact: title === needle,
-      score: total + (roleMatch ? 14 : 0) + (route >= 3 ? 12 : 0),
+      whole: Boolean(whole),
+      score: total + (best?.command ? 16 : 0) + (roleMatch ? 14 : 0) + (route >= 3 ? 12 : 0),
       route: route,
       phrase: Boolean(best && best.phrase) ||
         (multi && (title.includes(needle) || desc.includes(needle) || snippet.includes(needle))),
@@ -317,7 +325,10 @@
     var exact = (entry.title || "").toLowerCase() === needle;
     // Keep an answer at the top of its page when a section only echoes
     // incidental words. Explicit headings and named roles can stand alone.
-    var atTop = exact || (title >= 2 && entry.title.endsWith("?"));
+    // A descriptive title can already name the task. Do not repeat it as
+    // an answer fragment when the introduction uses the same heading.
+    var atTop = exact || (title >= 2 &&
+      (entry.title.endsWith("?") || best?.section.heading === entry.title));
     var specific = best && (best.role || best.phrase || best.heading >= 2 ||
       best.score > 3 * Math.max(title, summary, intro));
     return {
@@ -329,26 +340,85 @@
     };
   }
 
+  // "pip" in a command beats "pipeline". Partial input remains searchable.
+  function shortWord(needle) {
+    return /^[a-z0-9]{2,4}$/.test(needle) ?
+      new RegExp("(?:^|[^\\p{L}\\p{N}])" + needle + "(?![\\p{L}\\p{N}])", "iu") : null;
+  }
+
+  // Match the final route segment, never the host, mount or parent folders.
+  // Keep this vocabulary in sync with the live catalog in search.py.
+  function pageTerms(text) {
+    return text.replace(/[-_\s]+/g, " ").trim()
+      .replace(/\binstallation\b/g, "install")
+      .replace(/\b(?:configure|configuration)\b/g, "config")
+      .replace(/\bgetting started\b/g, "get started")
+      .replace(/\bquick start\b/g, "quickstart");
+  }
+
+  function pageQuery(needle) {
+    return pageTerms(needle.replace(/^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+/, "")
+      .replace(/\?$/, "").replace(/^(?:python -m |uv )?pip install\b/, "install"));
+  }
+
+  const leafNames = new WeakMap();
+  function pageMatch(entry, query) {
+    if (!query || !entry.url || operationTitle.test(entry.title)) return 0;
+    let leaf = leafNames.get(entry);
+    if (leaf === undefined) {
+      const path = entry.url.replace(/^(?:https?:)?\/\/[^/]+/i, "").split(/[?#]/, 1)[0].replace(/\/+$/, "");
+      leaf = pageTerms(path.slice(path.lastIndexOf("/") + 1).toLowerCase());
+      leafNames.set(entry, leaf);
+    }
+    if (!leaf) return 0;
+    // A bare "cli" usually means the CLI guide. The literal "pkg.cli"
+    // still names the module, even if both URLs end in /cli/.
+    if (leaf === query) return /^\w+(?:\.\w+)+$/.test(entry.title) ? 1 : 2;
+    // Keep qualifiers such as "wizard" or "plugins" meaningful. A package
+    // name can precede or follow the task in a short navigational query.
+    if (leaf !== "install" || !(" " + query + " ").includes(" install ")) return 0;
+    const title = pageTerms((entry.title || "").toLowerCase()).split(" ");
+    return query.split(" ").every(word => word === leaf || title.includes(word)) ? 2 : 0;
+  }
+
   function searchEntries(entries, query, limit, language) {
     var needle = query.trim().toLowerCase();
     if (!needle) return [];
     var terms = tokenize(needle);
     if (!terms.length) terms = [needle];
     var question = questionTerms(needle);
+    const target = pageQuery(needle);
+    const setup = target === "install" || target === "pip";
+    const word = shortWord(needle);
     return entries
       .map(function (entry) {
-        if (question) return rankQuestion(entry, needle, question);
-        return rankEntry(entry, needle, terms);
+        const hit = question ? rankQuestion(entry, needle, question) : rankEntry(entry, needle, terms, word, setup);
+        hit.page = pageMatch(entry, target);
+        if (target === "pip" && hit.whole && pageMatch(entry, "install")) hit.score += 24;
+        if (!hit.page && hit.sectionMatch?.section.heading && target.includes(" ")) {
+          // "verify installation" also names the Verify heading on Installation.
+          const heading = pageTerms(hit.sectionMatch.section.heading.toLowerCase());
+          const topic = (" " + target + " ").replace(" " + heading + " ", " ").trim();
+          if (topic !== target && pageMatch(entry, topic)) hit.score += 24;
+        }
+        if (hit.page) {
+          hit.score += 32;
+          if (!hit.sectionMatch?.role) hit.sectionMatch = null;
+        }
+        return hit;
       })
       .filter(function (hit) {
         return hit.score > 0;
       })
       .sort(function (a, b) {
         return Number(b.exact) - Number(a.exact) ||
+          Number(b.page === 2) - Number(a.page === 2) ||
           Number(b.sectionMatch?.section.heading?.toLowerCase() === needle) -
             Number(a.sectionMatch?.section.heading?.toLowerCase() === needle) ||
+          b.page - a.page ||
           Number(b.phrase) - Number(a.phrase) ||
           Number(b.entry.lang === language) - Number(a.entry.lang === language) ||
+          Number(b.whole) - Number(a.whole) ||
           b.score - a.score || b.route - a.route ||
           (a.entry.title || "").localeCompare(b.entry.title || "");
       })
