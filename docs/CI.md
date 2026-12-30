@@ -746,7 +746,10 @@ Chirp, Kida, Milo, Patitas, Pounce, Rosettes and Zoomies use the shared
 staged Pages directory before publishing. It serves the library under its
 production URL prefix on loopback. Plume exercises the landing page and Docs
 reader in light and dark mode on phone and desktop with current, compact and
-roomy profiles. The action uses the Chromium installed for the Pages theme
+roomy profiles. Plume flags headings that split a word across lines and solid
+wrapper colors exposed around rounded panels. Review the [limits of these
+checks](https://lbliii.github.io/plume/docs/cli/#stress-test-a-theme) when
+investigating a report. The action uses the Chromium installed for the Pages theme
 audit. Keep its Playwright version aligned with that install.
 
 The `docs-theme-stress` artifact contains an offline `index.html` and a
