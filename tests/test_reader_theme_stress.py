@@ -72,3 +72,33 @@ def test_stress_reports_survive_a_failed_check() -> None:
     assert "always()" in upload["if"]
     assert upload["with"]["if-no-files-found"] == "error"
     assert upload["with"]["path"].endswith("/docs-theme-stress/")
+
+
+def test_library_studio_separates_owned_and_generated_styles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pages = tmp_path / "pages"
+    (pages / "docs").mkdir(parents=True)
+    (pages / "index.html").write_text("Landing")
+    (pages / "docs/index.html").write_text("Reader")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PLUME", "local-plume")
+    monkeypatch.setattr(sys, "argv", ["run.py", "example", str(pages), "--studio", "--no-open"])
+    calls = []
+
+    def plume(command: list, *, env: dict, check: bool) -> None:
+        assert check and "PYTHON_GIL" not in env
+        assert command[:3] == ["local-plume", "theme", "studio"]
+        assert "--no-open" in command and "--output" not in command
+        assert [command[i + 1] for i, arg in enumerate(command) if arg == "--reference-css"] == [
+            str(pages / "docs-theme"),
+            str(pages / "docs-assets"),
+        ]
+        config = command[command.index("--config") + 1]
+        calls.append(tomllib.loads(config.read_text())["tool"]["plume"].get("design"))
+
+    monkeypatch.setattr(subprocess, "run", plume)
+    runpy.run_path(str(ACTION / "run.py"), run_name="__main__")
+    (tmp_path / "site/presentation").mkdir(parents=True)
+    runpy.run_path(str(ACTION / "run.py"), run_name="__main__")
+    assert calls == [None, {"include": ["site/presentation"]}]
