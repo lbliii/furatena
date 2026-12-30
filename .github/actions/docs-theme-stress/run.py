@@ -45,15 +45,19 @@ TOOLS = [
 
 
 def export(library: str, destination: Path, release_feed: bool) -> Path:
+    publisher = [
+        "uv",
+        "run",
+        "--no-project",
+        "--python",
+        "3.14t",
+        "--with-requirements",
+        "site/publisher.txt",
+    ]
+    env = {**os.environ, "PYTHON_GIL": "0", "FURA_OUTPUT_ROOT": str(destination)}
     subprocess.run(
         [
-            "uv",
-            "run",
-            "--no-project",
-            "--python",
-            "3.14t",
-            "--with-requirements",
-            "site/publisher.txt",
+            *publisher,
             "fura",
             "--app-root",
             "site",
@@ -67,9 +71,11 @@ def export(library: str, destination: Path, release_feed: bool) -> Path:
             f"https://lbliii.github.io/{library}",
             *(["--release-feed"] if release_feed else []),
         ],
-        env={**os.environ, "PYTHON_GIL": "0", "FURA_OUTPUT_ROOT": str(destination)},
+        env=env,
         check=True,
     )
+    # Each project stages its public assets and any library-specific extras.
+    subprocess.run([*publisher, "python", "site/verify_pages.py"], env=env, check=True)
     return destination / "pages"
 
 
@@ -150,4 +156,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
