@@ -223,7 +223,7 @@
 .page-footer {
   margin-top: auto;
   padding-top: var(--space-6);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--fura-stroke) solid var(--color-border);
 }
 
 /* Main Content Area */

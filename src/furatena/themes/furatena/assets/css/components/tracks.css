@@ -78,7 +78,7 @@
     max-height: calc(100svh - var(--track-header-offset));
     padding: var(--fura-spacing-md);
     background: var(--track-surface-tint);
-    border-inline-end: 1px solid var(--fura-border);
+    border-inline-end: var(--fura-stroke) solid var(--fura-border);
     box-shadow: var(--fura-shadow-lg);
     overflow-y: auto;
     translate: -100% 0;
@@ -100,11 +100,11 @@
     position: fixed;
     inset-block-end: var(--fura-spacing-lg);
     inset-inline-start: var(--fura-spacing-lg);
-    z-index: calc(var(--fura-z-sticky) + 1);
+    z-index: calc(var(--fura-z-sticky) + var(--ui-layer-raised));
     align-items: center;
     justify-content: center;
     padding: var(--fura-spacing-sm);
-    border: 1px solid var(--fura-border);
+    border: var(--fura-stroke) solid var(--fura-border);
     border-radius: var(--fura-radius-full);
     background: var(--fura-surface);
     color: var(--fura-text);
@@ -180,7 +180,7 @@
   position: absolute;
   inset-block: var(--fura-spacing-md);
   inset-inline-start: 0;
-  width: 0.25rem;
+  width: var(--size-1);
   border-radius: var(--fura-radius-full);
   background: var(--fura-accent);
 }
@@ -236,7 +236,7 @@
   scroll-margin-top: calc(var(--track-header-offset) + var(--fura-spacing-md));
   min-width: 0;
   padding-block-start: var(--fura-spacing-lg);
-  border-block-start: 1px solid var(--fura-border-subtle);
+  border-block-start: var(--fura-stroke) solid var(--fura-border-subtle);
 }
 
 .chirp-theme-track-sections > .chirp-theme-track-section:first-child {
@@ -255,14 +255,11 @@
 .chirp-theme-track-section__number {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: var(--size-9);
+  height: var(--size-9);
   border-radius: var(--fura-radius-full);
   background: color-mix(in srgb, var(--fura-accent) 14%, var(--fura-surface));
   color: var(--fura-accent);
-  font-family: var(--fura-code-font-family);
-  font-size: var(--fura-ui-base);
-  font-weight: var(--fura-ui-font-weight-bold);
   line-height: 1;
 }
 
@@ -273,14 +270,12 @@
 .chirp-theme-track-section__title {
   margin: 0;
   font-family: var(--font-display, inherit);
-  line-height: var(--fura-line-height-tight);
+  line-height: var(--line-height-tight);
 }
 
 .chirp-theme-track-section__lede {
   margin: var(--fura-spacing-2xs) 0 0;
   color: var(--fura-text-muted);
-  font-size: var(--fura-ui-lg);
-  line-height: var(--fura-line-height-normal);
   text-wrap: pretty;
 }
 
@@ -294,7 +289,7 @@
   align-items: flex-start;
   gap: var(--fura-spacing-sm);
   padding: var(--fura-spacing-lg);
-  border: 1px dashed var(--fura-border);
+  border: var(--fura-stroke) dashed var(--fura-border);
   border-radius: var(--fura-radius);
   background: color-mix(in srgb, var(--fura-surface-alt) 60%, transparent);
   color: var(--fura-text-muted);
@@ -309,12 +304,12 @@
   justify-content: center;
   margin-block-start: var(--fura-spacing-xl);
   padding-block-start: var(--fura-spacing-lg);
-  border-block-start: 1px solid var(--fura-border-subtle);
+  border-block-start: var(--fura-stroke) solid var(--fura-border-subtle);
 }
 
 /* Broken tracks.yaml reference — keep the anchor, mute the block. */
 .chirp-theme-track-section--missing {
-  opacity: 0.72;
+  opacity: var(--ui-opacity-72);
 }
 
 .chirp-theme-track-section--missing .chirp-theme-track-section__number {
@@ -332,7 +327,7 @@
   align-items: flex-start;
   gap: var(--fura-spacing-sm);
   padding: var(--fura-spacing-2xl);
-  border: 1px dashed var(--fura-border);
+  border: var(--fura-stroke) dashed var(--fura-border);
   border-radius: var(--fura-radius-lg);
   background: color-mix(in srgb, var(--fura-surface-alt) 55%, transparent);
 }
@@ -368,7 +363,7 @@
 .chirp-theme-track-sidebar__card--siblings {
   margin-block-start: var(--fura-spacing-lg);
   padding-block-start: var(--fura-spacing-md);
-  border-block-start: 1px solid var(--fura-border-subtle);
+  border-block-start: var(--fura-stroke) solid var(--fura-border-subtle);
 }
 
 /* Bullet kill + UA list-indent reset. The fura-list scope already resets
@@ -399,7 +394,7 @@
   gap: var(--fura-spacing-sm);
   width: 100%;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: var(--size-11);
   padding-block: var(--fura-spacing-xs);
   padding-inline: var(--fura-spacing-sm);
   border-radius: var(--fura-radius-sm);
@@ -508,10 +503,10 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: var(--size-7);
+  height: var(--size-7);
   border-radius: var(--fura-radius-full);
-  border: 2px solid var(--fura-border);
+  border: var(--ui-stroke-strong) solid var(--fura-border);
   background: var(--fura-surface);
   color: var(--fura-text-muted);
   font-size: var(--fura-ui-xs);
@@ -538,7 +533,7 @@
 .chirp-theme-track-progress__connector {
   flex: 1 1 auto;
   min-width: var(--fura-spacing-md);
-  height: 2px;
+  height: var(--ui-size-2);
   margin-inline: var(--fura-spacing-2xs);
   border-radius: var(--fura-radius-full);
   background: var(--fura-border);
@@ -574,7 +569,7 @@
   min-width: 0;
   height: 100%;
   padding: var(--fura-spacing-lg);
-  border: 1px solid var(--fura-border);
+  border: var(--fura-stroke) solid var(--fura-border);
   border-radius: var(--fura-radius-lg);
   background:
     linear-gradient(
@@ -612,8 +607,8 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: var(--size-9);
+  height: var(--size-9);
   border-radius: var(--fura-radius);
   background: color-mix(in srgb, var(--fura-accent) 14%, var(--fura-surface));
   color: var(--fura-accent);
@@ -681,8 +676,8 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--size-6);
+  height: var(--size-6);
   border-radius: var(--fura-radius-full);
   background: color-mix(in srgb, var(--fura-accent) 12%, var(--fura-surface-alt));
   color: var(--fura-accent);
@@ -702,7 +697,7 @@
 .chirp-theme-track-card__chip--more {
   color: var(--fura-text-muted);
   font-style: italic;
-  padding-inline-start: calc(1.5rem + var(--fura-spacing-sm));
+  padding-inline-start: calc(var(--space-6) + var(--fura-spacing-sm));
 }
 
 .chirp-theme-track-card__cta {
@@ -711,7 +706,7 @@
   padding-block-start: var(--fura-spacing-xs);
   /* Lift the CTA above the whole-card link overlay so it stays clickable. */
   position: relative;
-  z-index: 1;
+  z-index: var(--ui-layer-raised);
 }
 
 .chirp-theme-tracks-empty {
@@ -720,7 +715,7 @@
   align-items: center;
   gap: var(--fura-spacing-sm);
   padding: var(--fura-spacing-3xl) var(--fura-spacing-xl);
-  border: 1px dashed var(--fura-border);
+  border: var(--fura-stroke) dashed var(--fura-border);
   border-radius: var(--fura-radius-lg);
   background: color-mix(in srgb, var(--fura-surface-alt) 50%, transparent);
   text-align: center;
@@ -770,7 +765,7 @@
   gap: var(--fura-spacing-sm);
   margin-block-end: var(--fura-spacing-lg);
   padding: var(--fura-spacing-sm) var(--fura-spacing-md);
-  border: 1px solid color-mix(in srgb, var(--fura-accent) 35%, var(--fura-border));
+  border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-accent) 35%, var(--fura-border));
   border-radius: var(--fura-radius);
   background: color-mix(in srgb, var(--fura-accent) 10%, var(--fura-surface));
   box-shadow: var(--fura-shadow-sm);

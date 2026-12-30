@@ -61,6 +61,20 @@ The contract lane also runs `fura docs-reference --check`. Parser, default,
 configuration, or environment drift fails until the generated CLI/configuration
 reference is refreshed and reviewed with the implementation change.
 
+### Audit styles
+
+Run `make style-check` for the same Plume audit that runs on every pull request,
+including drafts. It installs a pinned CLI in an isolated uv environment. It checks
+the sources in `[tool.plume.design]` for literal styles, broken token references,
+conflicting declarations and missing interaction states. Inspect the reported rule
+and its cascade before removing an earlier declaration. A clean scan still needs
+a rendered comparison because the two reader layouts load different stylesheets.
+
+The shared reader scale lives in `src/furatena/catalog/browser_assets/css/reader-scale.css`.
+Both layouts ship it in their existing stylesheet. Prefer an existing semantic role
+for theme changes. Keep site artwork in the site tokens and standalone settings
+defaults in the settings stylesheet.
+
 ### Preview theme changes
 
 Use the Plume CLI from a separate environment with its `visual` extra and Chromium.

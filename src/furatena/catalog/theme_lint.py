@@ -103,6 +103,7 @@ def check_theme_assets(docs: DocsConfig) -> tuple[list[str], list[str]]:
         "docs-directives.css",
         "reader-directives.css",
         "reader-shell.css",
+        "reader-scale.css",
         "reference-api.css",
         "reference-cli.css",
         "reference-python.css",

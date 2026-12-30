@@ -30,7 +30,7 @@
 }
 
 .search-modal::backdrop {
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--ui-shadow-60);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -55,7 +55,7 @@ body.search-modal-open {
 .search-modal__backdrop {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: var(--ui-layer-behind);
 }
 
 /* ============================================
@@ -74,18 +74,18 @@ body.search-modal-open {
   flex-direction: column;
   /* Frosted glass with subtle gradient overlay */
   background: linear-gradient(180deg,
-    rgba(255, 255, 255, 0.9),
-    rgba(250, 250, 250, 0.85));
+    var(--ui-highlight-90),
+    var(--fura-snow-85));
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: var(--fura-stroke) solid var(--ui-highlight-30);
   border-radius: var(--border-radius-xl, 16px);
   box-shadow:
-    0 25px 50px -12px rgba(0, 0, 0, 0.25),
-    0 0 0 1px rgba(0, 0, 0, 0.05),
+    0 calc(var(--ui-shadow-step-px) * 25) calc(var(--ui-shadow-step-px) * 50) calc(var(--ui-shadow-step-px) * -12) var(--ui-shadow-25),
+    var(--ui-depth-ring) var(--ui-shadow-5),
     var(--neumorphic-subtle);
   overflow: hidden;
-  animation: search-modal-enter 0.15s ease-out;
+  animation: search-modal-enter var(--duration-150) var(--ui-timing-ease-out);
   isolation: isolate;
   position: relative;
 }
@@ -93,9 +93,9 @@ body.search-modal-open {
 /* Dark mode: frosted dark glass */
 [data-theme="dark"] .search-modal__container {
   background: linear-gradient(180deg,
-    rgba(30, 30, 32, 0.92),
-    rgba(24, 24, 26, 0.88));
-  border-color: rgba(255, 255, 255, 0.08);
+    var(--fura-slate-92),
+    var(--fura-night-88));
+  border-color: var(--ui-highlight-8);
 }
 
 /* Fallback for browsers without backdrop-filter */
@@ -116,7 +116,7 @@ body.search-modal-open {
   top: 0;
   left: 0;
   right: 0;
-  height: 1px;
+  height: var(--ui-hairline);
   background: linear-gradient(90deg,
     transparent 0%,
     color-mix(in srgb, var(--color-primary) 40%, transparent) 20%,
@@ -124,7 +124,7 @@ body.search-modal-open {
     color-mix(in srgb, var(--color-primary) 40%, transparent) 80%,
     transparent 100%);
   border-radius: var(--border-radius-xl, 16px) var(--border-radius-xl, 16px) 0 0;
-  z-index: 10;
+  z-index: var(--z-10);
 }
 
 @keyframes search-modal-enter {
@@ -145,15 +145,15 @@ body.search-modal-open {
 .search-modal__header {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-  background: rgba(255, 255, 255, 0.5);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: var(--fura-stroke) solid var(--ui-shadow-6);
+  background: var(--ui-highlight-50);
 }
 
 [data-theme="dark"] .search-modal__header {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-  background: rgba(0, 0, 0, 0.2);
+  border-bottom-color: var(--ui-highlight-6);
+  background: var(--ui-shadow-20);
 }
 
 /* ============================================
@@ -163,23 +163,23 @@ body.search-modal-open {
 .search-modal__scopes {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-  padding: 0.625rem 1rem;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  gap: var(--space-1-5);
+  padding: var(--space-2-5) var(--space-4);
+  border-bottom: var(--fura-stroke) solid var(--ui-shadow-6);
 }
 
 [data-theme="dark"] .search-modal__scopes {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
+  border-bottom-color: var(--ui-highlight-6);
 }
 
 .search-modal__scope {
-  padding: 0.3125rem 0.75rem;
+  padding: calc(var(--ui-space-step-rem) * 0.3125) var(--space-3);
   font-size: var(--text-xs, 0.75rem);
   font-weight: var(--weight-medium, 500);
   font-family: inherit;
   color: var(--color-text-secondary);
   background: transparent;
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-full, 9999px);
   cursor: pointer;
   transition: all var(--transition-fast, 0.15s);
@@ -191,8 +191,8 @@ body.search-modal-open {
 }
 
 .search-modal__scope:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 .search-modal__scope--active {
@@ -203,7 +203,7 @@ body.search-modal-open {
 
 .search-modal__scope--active:hover {
   color: var(--color-text-inverse, #fff);
-  background: color-mix(in srgb, var(--color-primary) 88%, black);
+  background: color-mix(in srgb, var(--color-primary) 88%, var(--ui-black));
 }
 
 .search-modal__input-wrapper {
@@ -211,15 +211,15 @@ body.search-modal-open {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--border-radius-medium, 8px);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   background: var(--color-bg-primary);
   /* Neumorphic inset - like a text field carved into surface */
   box-shadow:
-    inset 1px 1px 2px rgba(0, 0, 0, 0.06),
-    inset -0.5px -0.5px 1px rgba(255, 255, 255, 0.4);
+    inset var(--ui-shadow-step-px) var(--ui-shadow-step-px) calc(var(--ui-shadow-step-px) * 2) var(--ui-shadow-6),
+    inset var(--ui-depth-bevel-light) var(--ui-highlight-40);
   transition: all var(--transition-fast, 0.15s);
 }
 
@@ -227,9 +227,9 @@ body.search-modal-open {
   border-color: var(--color-primary);
   /* Neumorphic focus - deeper inset with glow */
   box-shadow:
-    inset 1.5px 1.5px 3px rgba(0, 0, 0, 0.08),
-    inset -0.5px -0.5px 1px rgba(255, 255, 255, 0.3),
-    0 0 0 3px color-mix(in srgb, var(--color-primary) 15%, transparent);
+    inset calc(var(--ui-shadow-step-px) * 1.5) calc(var(--ui-shadow-step-px) * 1.5) calc(var(--ui-shadow-step-px) * 3) var(--ui-shadow-8),
+    inset var(--ui-depth-bevel-light) var(--ui-highlight-30),
+    var(--ui-depth-ring-wide) color-mix(in srgb, var(--color-primary) 15%, transparent);
 }
 
 .search-modal__icon {
@@ -240,7 +240,7 @@ body.search-modal-open {
 
 .search-modal__input {
   flex: 1;
-  padding: 0.25rem 0.5rem;
+  padding: var(--space-1) var(--space-2);
   font-size: var(--text-lg, 1.125rem);
   font-family: inherit;
   color: var(--color-text-primary);
@@ -276,17 +276,17 @@ body.search-modal-open {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--ui-size-24);
+  height: var(--ui-size-24);
 }
 
 .search-modal__spinner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--color-border);
+  width: var(--ui-size-18);
+  height: var(--ui-size-18);
+  border: var(--ui-stroke-strong) solid var(--color-border);
   border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
+  border-radius: var(--ui-radius-circle);
+  animation: spin var(--ui-duration-600) var(--ease-linear) infinite;
 }
 
 @keyframes spin {
@@ -297,11 +297,11 @@ body.search-modal-open {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.375rem 0.625rem;
+  padding: var(--space-1-5) var(--space-2-5);
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-secondary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-medium, 6px);
   box-shadow: var(--neumorphic-subtle);
   cursor: pointer;
@@ -330,35 +330,33 @@ body.search-modal-open {
    ============================================ */
 
 .search-modal__recent {
-  padding: 0.75rem;
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-3);
+  border-bottom: var(--fura-stroke) solid var(--color-border);
 }
 
 .search-modal__section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.5rem;
-  padding: 0 0.5rem;
 }
 
 .search-modal__section-title {
   font-size: var(--text-xs, 0.75rem);
   font-weight: var(--weight-semibold, 600);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--ui-tracking-wide-50);
   color: var(--color-text-tertiary);
 }
 
 .search-modal__clear-recent {
-  padding: 0.25rem 0.5rem;
+  padding: var(--space-1) var(--space-2);
   font-size: var(--text-xs, 0.75rem);
   font-weight: var(--weight-medium, 500);
   color: var(--color-text-tertiary);
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-secondary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-small, 4px);
   box-shadow: var(--neumorphic-subtle);
   cursor: pointer;
@@ -385,10 +383,10 @@ body.search-modal-open {
 .search-modal__recent-item {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem;
+  gap: var(--space-2);
+  padding: var(--space-2);
   border-radius: var(--border-radius-medium, 8px);
-  border: 1px solid transparent;
+  border: var(--fura-stroke) solid transparent;
   transition: all var(--transition-fast, 0.15s);
   position: relative;
 }
@@ -416,7 +414,7 @@ body.search-modal-open {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 3px;
+  width: var(--ui-size-3);
   background: var(--gradient-border);
   border-radius: var(--border-radius-medium, 8px) 0 0 var(--border-radius-medium, 8px);
 }
@@ -425,7 +423,7 @@ body.search-modal-open {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   color: var(--color-text-primary);
   text-decoration: none;
 }
@@ -446,14 +444,14 @@ body.search-modal-open {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--ui-size-24);
+  height: var(--ui-size-24);
   padding: 0;
   color: var(--color-text-tertiary);
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-secondary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-small, 4px);
   box-shadow: var(--neumorphic-subtle);
   cursor: pointer;
@@ -483,14 +481,14 @@ body.search-modal-open {
 .search-modal__results {
   flex: 1;
   overflow-y: auto;
-  padding: 0.5rem;
+  padding: var(--space-2);
   position: relative;
 }
 
 .search-modal__results-list {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -500,7 +498,7 @@ body.search-modal-open {
 .search-modal__result-item {
   list-style: none;
   border-radius: var(--border-radius-medium, 8px);
-  border: 1px solid transparent;
+  border: var(--fura-stroke) solid transparent;
   transition: all var(--transition-fast, 0.15s);
   position: relative;
 }
@@ -530,14 +528,14 @@ body.search-modal-open {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 3px;
+  width: var(--ui-size-3);
   background: var(--gradient-border);
   border-radius: var(--border-radius-medium, 8px) 0 0 var(--border-radius-medium, 8px);
 }
 
 .search-modal__result-link {
   display: block;
-  padding: 0.75rem;
+  padding: var(--space-3);
   color: inherit;
   text-decoration: none;
 }
@@ -545,8 +543,8 @@ body.search-modal-open {
 .search-modal__result-content {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.25rem;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
 }
 
 .search-modal__result-title {
@@ -559,11 +557,11 @@ body.search-modal-open {
   font-size: var(--text-xxs, 0.625rem);
   font-weight: var(--weight-medium, 500);
   color: var(--color-text-tertiary);
-  padding: 0.1875rem 0.5rem;
+  padding: var(--ui-space-rem-18-75) var(--space-2);
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-tertiary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-full, 9999px);
   box-shadow: var(--neumorphic-subtle);
 }
@@ -572,7 +570,7 @@ body.search-modal-open {
   margin: 0;
   font-size: var(--text-body-sm, 0.875rem);
   color: var(--color-text-secondary);
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -581,10 +579,10 @@ body.search-modal-open {
 
 .search-modal__result-snippet {
   display: block;
-  margin-top: 0.125rem;
+  margin-top: var(--space-0-5);
   font-size: var(--text-body-sm, 0.875rem);
   color: var(--color-text-secondary);
-  line-height: 1.4;
+  line-height: var(--ui-leading-140);
 }
 
 .search-modal__result-badge {
@@ -593,26 +591,26 @@ body.search-modal-open {
   max-inline-size: 42%;
   overflow-wrap: anywhere;
   margin-inline-start: auto;
-  padding: 0.125rem 0.375rem;
-  font-size: 0.625rem;
+  padding: var(--space-0-5) var(--space-1-5);
+  font-size: var(--font-size-10);
   font-weight: var(--weight-medium, 500);
   color: var(--color-text-tertiary);
   background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-full, 9999px);
 }
 
 .search-modal__view-all-wrap {
-  margin: 0.5rem 0 0;
-  padding: 0.5rem 0.75rem 0;
-  border-top: 1px solid var(--color-border);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3) 0;
+  border-top: var(--fura-stroke) solid var(--color-border);
   text-align: center;
 }
 
 .search-modal__view-all {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--space-1-5);
   font-size: var(--text-sm, 0.875rem);
   font-weight: var(--weight-medium, 500);
   color: var(--color-primary);
@@ -626,16 +624,16 @@ body.search-modal-open {
 /* Highlight matches */
 .search-modal__result-title mark,
 .search-modal__result-excerpt mark {
-  background: rgba(255, 215, 0, 0.3);
+  background: var(--fura-match-30);
   color: inherit;
   font-weight: var(--weight-semibold, 600);
-  padding: 0 0.125rem;
-  border-radius: 2px;
+  padding: 0 var(--space-0-5);
+  border-radius: var(--ui-radius-2);
 }
 
 [data-theme="dark"] .search-modal__result-title mark,
 [data-theme="dark"] .search-modal__result-excerpt mark {
-  background: rgba(255, 215, 0, 0.2);
+  background: var(--fura-match-20);
 }
 
 /* ============================================
@@ -643,7 +641,7 @@ body.search-modal-open {
    ============================================ */
 
 .search-modal__results-group {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .search-modal__results-group:last-child {
@@ -654,19 +652,19 @@ body.search-modal-open {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.375rem 0.75rem;
-  margin-bottom: 0.375rem;
+  padding: var(--space-1-5) var(--space-3);
+  margin-bottom: var(--space-1-5);
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-tertiary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-small, 4px);
   box-shadow: var(--neumorphic-subtle);
   font-size: var(--text-xs, 0.75rem);
   font-weight: var(--weight-semibold, 600);
   color: var(--color-text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: calc(var(--ui-tracking-fixed) * 0.5);
 }
 
 .search-modal__section-header--collapsible:hover {
@@ -674,8 +672,8 @@ body.search-modal-open {
 }
 
 .search-modal__section-header--collapsible:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 .search-modal__section-title {
@@ -683,7 +681,7 @@ body.search-modal-open {
 }
 
 .search-modal__section-toggle {
-  font-size: 0.625rem;
+  font-size: var(--font-size-10);
   color: var(--color-text-tertiary);
   transition: transform var(--transition-fast, 0.15s);
 }
@@ -691,26 +689,26 @@ body.search-modal-open {
 .search-modal__section-items {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 /* Autodoc badge for API results */
 .search-modal__autodoc-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.1875rem 0.375rem;
+  padding: var(--ui-space-rem-18-75) var(--space-1-5);
   margin-inline-start: auto;
-  font-size: 0.625rem;
+  font-size: var(--font-size-10);
   font-weight: var(--weight-semibold, 600);
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--color-info, #3b82f6) 15%, var(--color-bg-elevated)),
     color-mix(in srgb, var(--color-info, #3b82f6) 10%, var(--color-bg-secondary)));
   color: var(--color-info, #3b82f6);
-  border: 1px solid color-mix(in srgb, var(--color-info, #3b82f6) 30%, transparent);
+  border: var(--fura-stroke) solid color-mix(in srgb, var(--color-info, #3b82f6) 30%, transparent);
   border-radius: var(--border-radius-small, 4px);
   box-shadow: var(--neumorphic-subtle);
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: calc(var(--ui-tracking-fixed) * 0.3);
   flex-shrink: 0;
 }
 
@@ -718,7 +716,7 @@ body.search-modal-open {
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--color-info, #60a5fa) 20%, var(--color-bg-elevated)),
     color-mix(in srgb, var(--color-info, #60a5fa) 12%, var(--color-bg-secondary)));
-  color: #60a5fa;
+  color: var(--fura-search-highlight);
   border-color: color-mix(in srgb, var(--color-info, #60a5fa) 35%, transparent);
 }
 
@@ -732,18 +730,18 @@ body.search-modal-open {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 3rem 1rem;
+  padding: var(--space-12) var(--space-4);
   text-align: center;
   color: var(--color-text-tertiary);
 }
 
 .search-modal__no-results svg {
-  margin-bottom: 1rem;
-  opacity: 0.4;
+  margin-bottom: var(--space-4);
+  opacity: var(--ui-opacity-40);
 }
 
 .search-modal__no-results-text {
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--space-2);
   font-size: var(--text-body, 1rem);
   font-weight: var(--weight-medium, 500);
   color: var(--color-text-secondary);
@@ -763,39 +761,39 @@ body.search-modal-open {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  background: rgba(255, 255, 255, 0.5);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--fura-stroke) solid var(--ui-shadow-6);
+  background: var(--ui-highlight-50);
 }
 
 [data-theme="dark"] .search-modal__footer {
-  border-top-color: rgba(255, 255, 255, 0.06);
-  background: rgba(0, 0, 0, 0.2);
+  border-top-color: var(--ui-highlight-6);
+  background: var(--ui-shadow-20);
 }
 
 .search-modal__hints {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .search-modal__hint {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--space-1-5);
   font-size: var(--text-xs, 0.75rem);
   color: var(--color-text-tertiary);
 }
 
 .search-modal__hint kbd {
-  padding: 0.1875rem 0.375rem;
+  padding: var(--ui-space-rem-18-75) var(--space-1-5);
   font-size: var(--text-xxs, 0.625rem);
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-secondary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-small, 4px);
   box-shadow: var(--neumorphic-subtle);
 }
@@ -803,7 +801,7 @@ body.search-modal-open {
 .search-modal__powered-by {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--space-1-5);
   font-size: var(--text-xs, 0.75rem);
   color: var(--color-text-tertiary);
 }
@@ -825,9 +823,9 @@ body.search-modal-open {
 .nav-search-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  height: 1.75rem; /* Match theme button height */
-  padding: 0 0.5rem;
+  gap: var(--space-1);
+  height: var(--size-7); /* Match theme button height */
+  padding: 0 var(--space-2);
   font-size: var(--text-xs, 0.75rem);
   font-family: inherit;
   font-weight: var(--weight-medium, 500);
@@ -835,7 +833,7 @@ body.search-modal-open {
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-secondary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-medium, 6px);
   box-shadow: var(--neumorphic-subtle);
   cursor: pointer;
@@ -856,9 +854,9 @@ body.search-modal-open {
 
 .nav-search-trigger svg {
   flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  opacity: 0.7;
+  width: var(--ui-size-14);
+  height: var(--ui-size-14);
+  opacity: var(--ui-opacity-70);
 }
 
 .nav-search-trigger:hover svg {
@@ -874,15 +872,15 @@ body.search-modal-open {
 .nav-search-shortcut {
   display: inline-flex;
   align-items: center;
-  padding: 0.125rem 0.3125rem;
-  font-size: 0.625rem;
+  padding: var(--space-0-5) calc(var(--ui-space-step-rem) * 0.3125);
+  font-size: var(--font-size-10);
   font-family: var(--font-mono);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--ui-tracking-tight-20);
   color: var(--color-text-tertiary);
   background: linear-gradient(180deg,
     var(--color-surface, var(--color-bg-elevated)),
     var(--color-bg-secondary));
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--border-radius-small, 4px);
   box-shadow: var(--neumorphic-subtle);
 }
@@ -894,7 +892,7 @@ body.search-modal-open {
   }
 
   .nav-search-trigger {
-    padding: 0.375rem;
+    padding: var(--space-1-5);
   }
 }
 
@@ -912,7 +910,7 @@ body.search-modal-open {
     max-height: 100%;
     height: 100%;
     border-radius: 0;
-    animation: search-modal-enter-mobile 0.2s ease-out;
+    animation: search-modal-enter-mobile var(--duration-200) var(--ui-timing-ease-out);
   }
 
   @keyframes search-modal-enter-mobile {
@@ -927,7 +925,7 @@ body.search-modal-open {
   }
 
   .search-modal__header {
-    padding: 0.75rem;
+    padding: var(--space-3);
   }
 
   .search-modal__input {
@@ -935,11 +933,11 @@ body.search-modal-open {
   }
 
   .search-modal__footer {
-    padding: 0.5rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
   }
 
   .search-modal__hints {
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .search-modal__hint span {
@@ -957,10 +955,10 @@ body.search-modal-open {
 
 .sr-only {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: var(--ui-hairline);
+  height: var(--ui-hairline);
   padding: 0;
-  margin: -1px;
+  margin: calc(var(--ui-space-step-px) * -1);
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
@@ -970,8 +968,8 @@ body.search-modal-open {
 /* Focus visible styles */
 .search-modal__result-item:focus-visible,
 .search-modal__recent-item:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: -2px;
+  outline: var(--fura-focus-width) solid var(--color-border-focus);
+  outline-offset: calc(-1 * var(--ui-stroke-strong));
 }
 
 /* ============================================
@@ -986,15 +984,15 @@ body.search-modal-open {
 [data-theme="dark"] .search-modal__input-wrapper {
   /* Deeper inset for dark mode */
   box-shadow:
-    inset 1.5px 1.5px 3px rgba(0, 0, 0, 0.3),
-    inset -0.5px -0.5px 1px rgba(255, 255, 255, 0.05);
+    inset calc(var(--ui-shadow-step-px) * 1.5) calc(var(--ui-shadow-step-px) * 1.5) calc(var(--ui-shadow-step-px) * 3) var(--ui-shadow-30),
+    inset var(--ui-depth-bevel-light) var(--ui-highlight-5);
 }
 
 [data-theme="dark"] .search-modal__input-wrapper:focus-within {
   box-shadow:
-    inset 2px 2px 4px rgba(0, 0, 0, 0.4),
-    inset -0.5px -0.5px 1px rgba(255, 255, 255, 0.03),
-    0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
+    inset calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 4) var(--ui-shadow-40),
+    inset var(--ui-depth-bevel-light) var(--ui-highlight-3),
+    var(--ui-depth-ring-wide) color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
 
 /* Dark mode highlight matches - use primary color tint */
@@ -1012,14 +1010,14 @@ body.search-modal-open {
   0%,
   100% {
     box-shadow:
-      0 -2px 15px 0 color-mix(in srgb, var(--color-primary) 8%, transparent),
-      0 -1px 5px 0 color-mix(in srgb, var(--color-primary) 5%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -2) calc(var(--ui-shadow-step-px) * 15) 0 color-mix(in srgb, var(--color-primary) 8%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -1) calc(var(--ui-shadow-step-px) * 5) 0 color-mix(in srgb, var(--color-primary) 5%, transparent);
   }
 
   50% {
     box-shadow:
-      0 -4px 25px 0 color-mix(in srgb, var(--color-primary) 18%, transparent),
-      0 -2px 10px 0 color-mix(in srgb, var(--color-primary) 12%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -4) calc(var(--ui-shadow-step-px) * 25) 0 color-mix(in srgb, var(--color-primary) 18%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -2) calc(var(--ui-shadow-step-px) * 10) 0 color-mix(in srgb, var(--color-primary) 12%, transparent);
   }
 }
 
@@ -1028,20 +1026,20 @@ body.search-modal-open {
   0%,
   100% {
     box-shadow:
-      0 -3px 20px 0 color-mix(in srgb, var(--color-primary) 15%, transparent),
-      0 -1px 8px 0 color-mix(in srgb, var(--color-primary) 10%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -3) calc(var(--ui-shadow-step-px) * 20) 0 color-mix(in srgb, var(--color-primary) 15%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -1) calc(var(--ui-shadow-step-px) * 8) 0 color-mix(in srgb, var(--color-primary) 10%, transparent);
   }
 
   50% {
     box-shadow:
-      0 -6px 35px 0 color-mix(in srgb, var(--color-primary) 30%, transparent),
-      0 -3px 15px 0 color-mix(in srgb, var(--color-primary) 20%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -6) calc(var(--ui-shadow-step-px) * 35) 0 color-mix(in srgb, var(--color-primary) 30%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -3) calc(var(--ui-shadow-step-px) * 15) 0 color-mix(in srgb, var(--color-primary) 20%, transparent);
   }
 }
 
 /* Apply glow to the thin accent line */
 .search-modal__container::before {
-  animation: modal-top-glow 8s ease-in-out infinite;
+  animation: modal-top-glow var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 [data-theme="dark"] .search-modal__container::before {
@@ -1051,7 +1049,7 @@ body.search-modal-open {
     color-mix(in srgb, var(--color-primary) 70%, transparent) 50%,
     color-mix(in srgb, var(--color-primary) 50%, transparent) 80%,
     transparent 100%);
-  animation: modal-top-glow-dark 8s ease-in-out infinite;
+  animation: modal-top-glow-dark var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 /* Reduced motion */
@@ -1062,10 +1060,10 @@ body.search-modal-open {
 
   .search-modal__container::before {
     animation: none;
-    box-shadow: 0 2px 8px 0 color-mix(in srgb, var(--color-primary) 10%, transparent);
+    box-shadow: 0 calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 8) 0 color-mix(in srgb, var(--color-primary) 10%, transparent);
   }
 
   .search-modal__spinner {
-    animation-duration: 1.5s;
+    animation-duration: var(--ui-duration-1500);
   }
 }

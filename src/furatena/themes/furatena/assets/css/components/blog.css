@@ -17,7 +17,7 @@
 .chirp-theme-blog-article__footer {
   margin-top: var(--fura-spacing-xl);
   padding-top: var(--fura-spacing);
-  border-top: 1px solid var(--fura-border-subtle);
+  border-top: var(--fura-stroke) solid var(--fura-border-subtle);
 }
 
 .chirp-theme-blog__featured-grid .chirp-theme-post-card--featured {
@@ -28,7 +28,7 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border: 1px solid var(--fura-border-subtle);
+  border: var(--fura-stroke) solid var(--fura-border-subtle);
   border-radius: var(--fura-radius);
   background: var(--fura-surface-alt);
 }
@@ -91,7 +91,7 @@
   color: var(--fura-text);
   font-family: var(--font-display);
   font-size: var(--fura-font-xl);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--ui-tracking-tight-10);
 }
 
 /* Related post cards carry an excerpt-only preview (never the full rendered

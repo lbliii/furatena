@@ -82,7 +82,7 @@
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-3);
   /* Clean separation - border only, no background */
-  border-inline-end: 1px solid var(--color-border-light, var(--color-border));
+  border-inline-end: var(--fura-stroke) solid var(--color-border-light, var(--color-border));
 }
 
 /* Hide empty sidebars */
@@ -168,7 +168,7 @@ body[data-type="autodoc-rest"] .docs-main>.page-navigation {
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-5);
   /* Clean separation - border only, no background */
-  border-inline-start: 1px solid var(--color-border-light, var(--color-border));
+  border-inline-start: var(--fura-stroke) solid var(--color-border-light, var(--color-border));
 }
 
 /* ============================================
@@ -279,7 +279,7 @@ body[data-type="autodoc-rest"] .docs-main>.page-navigation {
     max-height: calc(100vh - 60px);
     padding: var(--space-4);
     background: var(--color-bg-primary);
-    border-inline-end: 1px solid var(--color-border);
+    border-inline-end: var(--fura-stroke) solid var(--color-border);
     box-shadow: var(--elevation-high);
     transform: translateX(-100%);
     transition: transform var(--transition-base);
@@ -308,7 +308,7 @@ body[data-type="autodoc-rest"] .docs-main>.page-navigation {
   right: 0;
   bottom: 0;
   background: var(--color-bg-overlay);
-  z-index: calc(var(--z-sticky) - 1);
+  z-index: calc(var(--z-sticky) - var(--ui-layer-raised));
   opacity: 0;
   transition: opacity var(--transition-base);
 }
@@ -339,7 +339,7 @@ body[data-type="autodoc-rest"] .docs-main>.page-navigation {
 
 .docs-sidebar::-webkit-scrollbar,
 .docs-toc::-webkit-scrollbar {
-  width: 6px;
+  width: var(--ui-size-6);
 }
 
 .docs-sidebar::-webkit-scrollbar-track,
@@ -350,7 +350,7 @@ body[data-type="autodoc-rest"] .docs-main>.page-navigation {
 .docs-sidebar::-webkit-scrollbar-thumb,
 .docs-toc::-webkit-scrollbar-thumb {
   background: var(--color-border);
-  border-radius: 3px;
+  border-radius: var(--ui-radius-3);
 }
 
 .docs-sidebar::-webkit-scrollbar-thumb:hover,
@@ -446,15 +446,15 @@ body[data-type="autodoc-rest"] .docs-main>.page-navigation {
 }
 
 .grid-2 {
-  --grid-min: calc(50% - var(--grid-gap) / 2);
+  --grid-min: calc(50% - var(--grid-gap, var(--space-component-gap)) / 2);
 }
 
 .grid-3 {
-  --grid-min: calc(33.333% - var(--grid-gap) * 2 / 3);
+  --grid-min: calc(33.333% - var(--grid-gap, var(--space-component-gap)) * 2 / 3);
 }
 
 .grid-4 {
-  --grid-min: calc(25% - var(--grid-gap) * 3 / 4);
+  --grid-min: calc(25% - var(--grid-gap, var(--space-component-gap)) * 3 / 4);
 }
 
 /* ============================================

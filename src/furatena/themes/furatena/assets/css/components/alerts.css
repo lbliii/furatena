@@ -6,7 +6,7 @@
 .alert {
   padding: var(--space-4) var(--space-5);
   margin: var(--space-6) 0;
-  border: 1px solid transparent;
+  border: var(--fura-stroke) solid transparent;
   border-radius: var(--radius-md);
   line-height: var(--leading-relaxed);
   transition: transform var(--transition-smooth) var(--ease-smooth),

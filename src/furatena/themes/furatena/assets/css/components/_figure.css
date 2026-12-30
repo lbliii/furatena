@@ -104,16 +104,16 @@
 .figure a {
   display: block;
   text-decoration: none;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--duration-200) var(--ui-timing-ease);
 }
 
 .figure a:hover {
-  opacity: 0.9;
+  opacity: var(--ui-opacity-90);
 }
 
 .figure a:focus {
-  outline: 2px solid var(--color-focus, #4fc3f7);
-  outline-offset: 4px;
+  outline: var(--fura-focus-width) solid var(--color-focus, #4fc3f7);
+  outline-offset: var(--ui-stroke-wide);
   border-radius: var(--radius-md, 8px);
 }
 
@@ -124,14 +124,14 @@
 .figure.figure-error {
   padding: var(--spacing-4, 1rem);
   background-color: var(--color-error-bg, rgba(220, 53, 69, 0.1));
-  border: 1px solid var(--color-error-border, rgba(220, 53, 69, 0.3));
+  border: var(--fura-stroke) solid var(--color-error-border, rgba(220, 53, 69, 0.3));
   border-radius: var(--radius-md, 8px);
 }
 
 .figure.figure-error .error {
   margin: 0 0 var(--spacing-2, 0.5rem);
   color: var(--color-error, #dc3545);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .figure.figure-error code {
@@ -175,14 +175,14 @@
 .audio-embed.audio-error {
   padding: var(--spacing-4, 1rem);
   background-color: var(--color-error-bg, rgba(220, 53, 69, 0.1));
-  border: 1px solid var(--color-error-border, rgba(220, 53, 69, 0.3));
+  border: var(--fura-stroke) solid var(--color-error-border, rgba(220, 53, 69, 0.3));
   border-radius: var(--radius-md, 8px);
 }
 
 .audio-embed.audio-error .error {
   margin: 0 0 var(--spacing-2, 0.5rem);
   color: var(--color-error, #dc3545);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .audio-embed.audio-error code {
@@ -232,7 +232,7 @@
 @media print {
   .figure {
     page-break-inside: avoid;
-    margin-block: 1em;
+    margin-block: var(--ui-space-step-em);
   }
 
   .figure img {
@@ -252,7 +252,7 @@
     content: "[Audio content - see online version]";
     display: block;
     font-style: italic;
-    color: #666;
+    color: var(--fura-neutral-mid);
   }
 }
 
@@ -263,7 +263,7 @@
 @media (prefers-color-scheme: dark) {
   .figure img {
     /* Slight opacity reduction for better contrast */
-    opacity: 0.95;
+    opacity: var(--ui-opacity-95);
   }
 
   .figure figcaption {

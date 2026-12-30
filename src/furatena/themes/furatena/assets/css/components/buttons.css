@@ -12,14 +12,14 @@ a.button,
 button {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.5rem;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-6);
   font-size: var(--type-ui-button);
   font-weight: var(--weight-semibold);
   line-height: var(--type-leading-body);
   text-align: center;
   text-decoration: none;
-  border: 2px solid transparent;
+  border: var(--ui-stroke-strong) solid transparent;
   border-radius: var(--radius-lg);
   /* Increased from --radius-md (4px → 8px) */
   cursor: pointer;
@@ -56,11 +56,11 @@ button {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.25) 50%,
+    var(--ui-highlight-25) 50%,
     transparent 100%
   );
   transform: skewX(-20deg);
-  transition: left 0.6s ease;
+  transition: left var(--ui-duration-600) var(--ui-timing-ease);
   pointer-events: none;
 }
 
@@ -71,8 +71,8 @@ button {
 /* Modern color mixing for hover state */
 @supports (color: color-mix(in srgb, white, black)) {
   .button-primary:hover {
-    background: color-mix(in srgb, var(--button-primary-base) 90%, black);
-    color: white;
+    background: color-mix(in srgb, var(--button-primary-base) 90%, var(--ui-black));
+    color: var(--ui-white);
   }
 }
 
@@ -80,7 +80,7 @@ button {
 @supports not (color: color-mix(in srgb, white, black)) {
   .button-primary:hover {
     background-color: var(--button-primary-hover-fallback);
-    color: white;
+    color: var(--ui-white);
   }
 }
 
@@ -98,10 +98,10 @@ button {
 .button:active {
   transform: translate3d(0, 1px, 0) scale(0.94);
   box-shadow:
-    inset 1px 1px 2px rgba(0, 0, 0, 0.2),
-    inset -0.5px -0.5px 1px rgba(255, 255, 255, 0.1),
-    0 1px 1px rgba(0, 0, 0, 0.1);
-  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out;
+    inset var(--ui-shadow-step-px) var(--ui-shadow-step-px) calc(var(--ui-shadow-step-px) * 2) var(--ui-shadow-20),
+    inset var(--ui-depth-bevel-light) var(--ui-highlight-10),
+    0 var(--ui-shadow-step-px) var(--ui-shadow-step-px) var(--ui-shadow-10);
+  transition: transform calc(var(--ui-motion-step) * 8) var(--ui-timing-ease-out), box-shadow calc(var(--ui-motion-step) * 8) var(--ui-timing-ease-out);
 }
 
 /* Spring-back effect on release */
@@ -110,12 +110,12 @@ button {
               background-color var(--motion-medium),
               border-color var(--motion-medium),
               box-shadow var(--motion-medium),
-              transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+              transform var(--duration-300) var(--ease-bounce);
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-border-focus);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 /* Button text and icon alignment */
@@ -125,7 +125,7 @@ button {
 
 .button-icon {
   display: inline-flex;
-  font-size: 1.25em;
+  font-size: calc(var(--ui-text-step-em) * 1.25);
   line-height: 1;
 }
 
@@ -143,7 +143,7 @@ button {
 
 @supports (color: color-mix(in srgb, white, black)) {
   .button-secondary:hover {
-    background-color: color-mix(in srgb, var(--gray-500) 90%, black);
+    background-color: color-mix(in srgb, var(--gray-500) 90%, var(--ui-black));
     color: var(--color-text-inverse);
   }
 }
@@ -163,7 +163,7 @@ button {
 
 @supports (color: color-mix(in srgb, white, black)) {
   .button-success:hover {
-    background-color: color-mix(in srgb, var(--color-success) 90%, black);
+    background-color: color-mix(in srgb, var(--color-success) 90%, var(--ui-black));
     color: var(--color-text-inverse);
   }
 }
@@ -183,7 +183,7 @@ button {
 
 @supports (color: color-mix(in srgb, white, black)) {
   .button-danger:hover {
-    background-color: color-mix(in srgb, var(--color-danger) 90%, black);
+    background-color: color-mix(in srgb, var(--color-danger) 90%, var(--ui-black));
     color: var(--color-text-inverse);
   }
 }
@@ -272,10 +272,10 @@ button {
 /* Outline style */
 .button-outline {
   background: linear-gradient(180deg,
-      rgba(255, 255, 255, 0.95),
-      rgba(250, 250, 250, 0.98));
+      var(--ui-highlight-95),
+      var(--fura-snow-98));
   border-color: currentColor;
-  border-width: 2px;
+  border-width: var(--ui-stroke-strong);
   /* Neumorphic shadow for outline buttons - standardized */
   box-shadow: var(--neumorphic-base);
 }
@@ -287,8 +287,8 @@ button {
 
 .button-outline.button-primary:hover {
   background: linear-gradient(180deg,
-      rgba(255, 255, 255, 0.98),
-      rgba(245, 245, 245, 0.95));
+      var(--ui-highlight-98),
+      var(--fura-mist-95));
   /* Neumorphic hover - standardized */
   box-shadow: var(--neumorphic-hover);
   transform: translate3d(0, calc(-1 * var(--motion-distance-1)), 0);
@@ -296,13 +296,13 @@ button {
 
 .button-outline.button-primary:active {
   background: linear-gradient(180deg,
-      rgba(238, 238, 238, 0.96),
-      rgba(226, 226, 226, 0.93));
+      var(--fura-fog-96),
+      var(--fura-cloud-93));
   /* Neumorphic pressed */
   box-shadow:
-    inset 2px 2px 3px rgba(0, 0, 0, 0.18),
-    inset -1px -1px 2px rgba(255, 255, 255, 0.25),
-    0 1px 1px rgba(0, 0, 0, 0.05);
+    inset calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 3) var(--ui-shadow-18),
+    inset calc(var(--ui-shadow-step-px) * -1) calc(var(--ui-shadow-step-px) * -1) calc(var(--ui-shadow-step-px) * 2) var(--ui-highlight-25),
+    0 var(--ui-shadow-step-px) var(--ui-shadow-step-px) var(--ui-shadow-5);
   transform: translate3d(0, 1px, 0) scale(0.98);
 }
 
@@ -313,8 +313,8 @@ button {
 
 .button-outline.button-secondary:hover {
   background: linear-gradient(180deg,
-      rgba(255, 255, 255, 0.98),
-      rgba(245, 245, 245, 0.95));
+      var(--ui-highlight-98),
+      var(--fura-mist-95));
   /* Neumorphic hover - standardized */
   box-shadow: var(--neumorphic-hover);
   transform: translate3d(0, calc(-1 * var(--motion-distance-1)), 0);
@@ -322,8 +322,8 @@ button {
 
 .button-outline.button-secondary:active {
   background: linear-gradient(180deg,
-      rgba(238, 238, 238, 0.96),
-      rgba(226, 226, 226, 0.93));
+      var(--fura-fog-96),
+      var(--fura-cloud-93));
   box-shadow: var(--neumorphic-pressed);
   transform: translate3d(0, 1px, 0) scale(0.98);
 }
@@ -335,8 +335,8 @@ button {
 
 .button-outline.button-success:hover {
   background: linear-gradient(180deg,
-      rgba(255, 255, 255, 0.98),
-      rgba(245, 245, 245, 0.95));
+      var(--ui-highlight-98),
+      var(--fura-mist-95));
   /* Neumorphic hover - standardized */
   box-shadow: var(--neumorphic-hover);
   transform: translate3d(0, calc(-1 * var(--motion-distance-1)), 0);
@@ -344,8 +344,8 @@ button {
 
 .button-outline.button-success:active {
   background: linear-gradient(180deg,
-      rgba(238, 238, 238, 0.96),
-      rgba(226, 226, 226, 0.93));
+      var(--fura-fog-96),
+      var(--fura-cloud-93));
   box-shadow: var(--neumorphic-pressed);
   transform: translate3d(0, 1px, 0) scale(0.98);
 }
@@ -357,8 +357,8 @@ button {
 
 .button-outline.button-danger:hover {
   background: linear-gradient(180deg,
-      rgba(255, 255, 255, 0.98),
-      rgba(245, 245, 245, 0.95));
+      var(--ui-highlight-98),
+      var(--fura-mist-95));
   /* Neumorphic hover - standardized */
   box-shadow: var(--neumorphic-hover);
   transform: translate3d(0, calc(-1 * var(--motion-distance-1)), 0);
@@ -366,8 +366,8 @@ button {
 
 .button-outline.button-danger:active {
   background: linear-gradient(180deg,
-      rgba(238, 238, 238, 0.96),
-      rgba(226, 226, 226, 0.93));
+      var(--fura-fog-96),
+      var(--fura-cloud-93));
   box-shadow: var(--neumorphic-pressed);
   transform: translate3d(0, 1px, 0) scale(0.98);
 }
@@ -378,13 +378,13 @@ button {
 
 /* Small */
 .button-sm {
-  padding: 0.375rem 1rem;
+  padding: var(--space-1-5) var(--space-4);
   font-size: var(--type-ui-button);
 }
 
 /* Large */
 .button-lg {
-  padding: 0.875rem 2rem;
+  padding: var(--space-3-5) var(--space-8);
   font-size: var(--type-ui-button);
 }
 
@@ -394,7 +394,7 @@ button {
 
 .button-group {
   display: inline-flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -421,8 +421,8 @@ a.button {
   .button,
   .btn,
   a.button {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--ui-size-44);
+    min-width: var(--ui-size-44);
   }
 }
 

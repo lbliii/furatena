@@ -52,6 +52,7 @@ def write_reader_css(path: Path, base: str) -> Path:
     css = BROWSER_ASSETS / "css"
     content = "\n".join(
         (
+            (css / "reader-scale.css").read_text("utf-8"),
             base,
             (css / "syntax.css").read_text("utf-8"),
             (css / "reader-shell.css").read_text("utf-8"),

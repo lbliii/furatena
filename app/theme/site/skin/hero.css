@@ -4,7 +4,7 @@
    * Colors come from showcase tokens (--color-primary*) in tokens.css.
    */
   .chirp-theme-docs-layout__hero {
-    padding: 0.6rem 0 0.9rem 1.05rem;
+    padding: var(--ui-space-rem-60) 0 var(--ui-space-rem-90) var(--ui-space-rem-105);
     border: 0;
     border-radius: 0;
     background: linear-gradient(
@@ -18,9 +18,9 @@
   .chirp-theme-docs-layout__hero::before {
     content: "";
     position: absolute;
-    inset: 0.75rem auto 0.9rem 0;
-    width: 0.25rem;
-    border-radius: 999px;
+    inset: var(--space-3) auto var(--ui-space-rem-90) 0;
+    width: var(--size-1);
+    border-radius: var(--fura-radius-full);
     background: var(--color-primary);
   }
 
@@ -33,7 +33,7 @@
   }
 
   .chirp-theme-docs-layout__hero .fura-hero__metadata {
-    border-radius: 999px;
+    border-radius: var(--fura-radius-full);
     background: var(--color-primary-light);
     color: var(--color-primary-dark);
     border: 0;

@@ -2665,6 +2665,13 @@ async def test_vanilla_reader_without_scripts(tmp_path: Path) -> None:
             await expect(page.locator('.vanilla-sidebar a[href="/docs/next/"]')).to_be_visible()
             for width in (1360, 820, 390, 320):
                 await page.set_viewport_size({"width": width, "height": 844})
+                # Reference controls share reader defaults even without the Docs skin.
+                row, ring = await page.locator("#page-root").evaluate(
+                    """el => ['--reader-row', '--reader-focus-ring'].map(
+                        name => getComputedStyle(el).getPropertyValue(name).trim())"""
+                )
+                assert row == ("40px" if width < 1024 else "32px")
+                assert "solid" in ring
                 assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 await expect(page.get_by_role("heading", level=1)).to_be_in_viewport()
                 assert await page.locator("pre").evaluate("el => el.scrollWidth > el.clientWidth")

@@ -46,7 +46,8 @@ def test_registry_matches_installed_snapshot_and_styles() -> None:
         ("reader-variant-v1.schema.json", variant_schema()),
     ]:
         assert json.loads((root / "catalog/schemas" / filename).read_text()) == expected
-    css = (root / "themes/furatena/assets/css/components/docs-reader.css").read_text()
+    css = (root / "catalog/browser_assets/css/reader-scale.css").read_text()
+    css += (root / "themes/furatena/assets/css/components/docs-reader.css").read_text()
     for name, role in reader_contract()["roles"].items():
         assert name in css
         assert role["default"] in css

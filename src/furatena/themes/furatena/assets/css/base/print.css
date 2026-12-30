@@ -14,8 +14,8 @@
     color-scheme: light;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
-    background: #fff !important;
-    color: #111c24 !important;
+    background: var(--ui-white) !important;
+    color: var(--fura-print-ink) !important;
     /* Light-theme ink and paper, including forced dark and OLED. */
     --fura-bg: #ffffff !important;
     --fura-bg-subtle: #f4f1eb !important;
@@ -60,21 +60,21 @@
   #main {
     height: auto !important;
     min-height: 0 !important;
-    background: #fff !important;
-    color: #111c24 !important;
+    background: var(--ui-white) !important;
+    color: var(--fura-print-ink) !important;
     background-image: none !important;
   }
 
   body {
-    font-size: 12pt;
-    line-height: 1.45;
+    font-size: calc(var(--ui-text-step-pt) * 12);
+    line-height: var(--ui-leading-145);
     break-after: auto;
   }
 
   /* Dark legible descendants on a white sheet. Later rules restore
      table, code, and card fills. */
   body :where(*) {
-    color: #111c24 !important;
+    color: var(--fura-print-ink) !important;
     background-color: transparent !important;
     background-image: none !important;
     filter: none !important;
@@ -84,8 +84,8 @@
   html[data-theme="oled"],
   html[data-theme="dark"] body,
   html[data-theme="oled"] body {
-    background: #fff !important;
-    color: #111c24 !important;
+    background: var(--ui-white) !important;
+    color: var(--fura-print-ink) !important;
     color-scheme: light;
   }
 
@@ -196,7 +196,7 @@
   h4,
   h5,
   h6 {
-    color: #111c24 !important;
+    color: var(--fura-print-ink) !important;
     break-inside: avoid;
     break-after: avoid;
     page-break-inside: avoid;
@@ -204,24 +204,24 @@
   }
 
   h1 {
-    font-size: 22pt !important;
+    font-size: calc(var(--ui-text-step-pt) * 22) !important;
     margin-top: 0;
   }
 
   h2 {
-    font-size: 16pt !important;
-    border-bottom: 1pt solid #ccc;
-    padding-bottom: 0.2em;
+    font-size: calc(var(--ui-text-step-pt) * 16) !important;
+    border-bottom: var(--ui-print-rule) solid var(--fura-neutral-light);
+    padding-bottom: calc(var(--ui-space-step-em) * 0.2);
   }
 
   h3 {
-    font-size: 13pt !important;
+    font-size: calc(var(--ui-text-step-pt) * 13) !important;
   }
 
   h4,
   h5,
   h6 {
-    font-size: 12pt !important;
+    font-size: calc(var(--ui-text-step-pt) * 12) !important;
   }
 
   p {
@@ -235,16 +235,16 @@
     break-before: avoid;
     page-break-inside: avoid;
     page-break-before: avoid;
-    font-size: 9pt;
+    font-size: calc(var(--ui-text-step-pt) * 9);
     font-style: italic;
-    color: #333f49 !important;
+    color: var(--fura-print-secondary) !important;
   }
 
   a,
   a:visited {
-    color: #111c24 !important;
+    color: var(--fura-print-ink) !important;
     text-decoration: underline;
-    text-underline-offset: 0.12em;
+    text-underline-offset: calc(var(--ui-rule-step-em) * 0.12);
     overflow-wrap: anywhere;
   }
 
@@ -253,7 +253,7 @@
     padding: 0 !important;
     border: 0 !important;
     background: transparent !important;
-    color: #111c24 !important;
+    color: var(--fura-print-ink) !important;
     text-decoration: underline;
   }
 
@@ -261,9 +261,9 @@
   code,
   kbd,
   samp {
-    background-color: #f3f6f4 !important;
-    color: #111c24 !important;
-    border-color: #c5cdc8 !important;
+    background-color: var(--fura-print-code) !important;
+    color: var(--fura-print-ink) !important;
+    border-color: var(--fura-print-rule-color) !important;
     overflow-wrap: anywhere !important;
     word-wrap: break-word !important;
   }
@@ -277,18 +277,18 @@
   }
 
   pre {
-    padding: 8pt !important;
-    font-size: 9pt;
-    line-height: 1.4;
-    border: 1pt solid #c5cdc8 !important;
+    padding: calc(var(--ui-space-step-pt) * 8) !important;
+    font-size: calc(var(--ui-text-step-pt) * 9);
+    line-height: var(--ui-leading-140);
+    border: var(--ui-print-rule) solid var(--fura-print-rule-color) !important;
   }
 
   :where(p, li, dd, td, th) code {
     white-space: pre-wrap !important;
     overflow-wrap: anywhere !important;
     border: 0 !important;
-    padding: 0 0.15em;
-    font-size: 0.92em;
+    padding: 0 calc(var(--ui-space-step-em) * 0.15);
+    font-size: calc(var(--ui-text-step-em) * 0.92);
   }
 
   .fura-callout,
@@ -300,9 +300,9 @@
   .chirp-theme-home__metric-card,
   .chirp-theme-home__outcome-card,
   .chirp-theme-home__source-card {
-    background-color: #fff !important;
-    color: #111c24 !important;
-    border: 1pt solid #c5cdc8 !important;
+    background-color: var(--ui-white) !important;
+    color: var(--fura-print-ink) !important;
+    border: var(--ui-print-rule) solid var(--fura-print-rule-color) !important;
     break-inside: auto !important;
     page-break-inside: auto !important;
   }
@@ -310,14 +310,14 @@
   .fura-callout__title {
     break-after: avoid;
     page-break-after: avoid;
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
   }
 
   table {
     width: 100% !important;
     max-width: 100% !important;
     border-collapse: collapse !important;
-    border: 1pt solid #c5cdc8 !important;
+    border: var(--ui-print-rule) solid var(--fura-print-rule-color) !important;
     break-inside: auto !important;
     page-break-inside: auto !important;
   }
@@ -337,29 +337,29 @@
 
   th,
   td {
-    border: 1pt solid #c5cdc8 !important;
-    padding: 4pt 6pt !important;
-    color: #111c24 !important;
+    border: var(--ui-print-rule) solid var(--fura-print-rule-color) !important;
+    padding: calc(var(--ui-space-step-pt) * 4) calc(var(--ui-space-step-pt) * 6) !important;
+    color: var(--fura-print-ink) !important;
     overflow-wrap: anywhere;
     word-wrap: break-word;
-    background-color: #fff !important;
+    background-color: var(--ui-white) !important;
   }
 
   thead :where(th, td) {
-    background-color: #e4ddd2 !important;
-    font-weight: bold;
+    background-color: var(--fura-print-header) !important;
+    font-weight: var(--font-weight-bold);
   }
 
   tbody tr:nth-child(even) > :where(th, td) {
-    background-color: #f4f1eb !important;
+    background-color: var(--fura-print-stripe) !important;
   }
 
   tbody tr:nth-child(odd) > :where(th, td):first-child {
-    background-color: #e7f0ea !important;
+    background-color: var(--fura-print-key) !important;
   }
 
   tbody tr:nth-child(even) > :where(th, td):first-child {
-    background-color: #dce8e1 !important;
+    background-color: var(--fura-print-key-stripe) !important;
   }
 
   ul,
@@ -396,14 +396,14 @@
   */
   [data-fura-print-notes] {
     display: block !important;
-    margin-top: 16pt;
-    padding-top: 8pt;
-    border-top: 1pt solid #c5cdc8;
-    background: #fff !important;
+    margin-top: calc(var(--ui-space-step-pt) * 16);
+    padding-top: calc(var(--ui-space-step-pt) * 8);
+    border-top: var(--ui-print-rule) solid var(--fura-print-rule-color);
+    background: var(--ui-white) !important;
     background-image: none !important;
-    color: #111c24 !important;
-    font-size: 9pt;
-    line-height: 1.4;
+    color: var(--fura-print-ink) !important;
+    font-size: calc(var(--ui-text-step-pt) * 9);
+    line-height: var(--ui-leading-140);
     break-before: auto;
     break-inside: auto;
     page-break-before: auto;
@@ -418,21 +418,21 @@
   }
 
   [data-fura-print-notes] > :first-child {
-    font-weight: bold;
-    font-size: 10pt !important;
+    font-weight: var(--font-weight-bold);
+    font-size: calc(var(--ui-text-step-pt) * 10) !important;
   }
 
   [data-fura-print-notes] a,
   [data-fura-print-notes] a:visited {
-    color: #111c24 !important;
+    color: var(--fura-print-ink) !important;
     overflow-wrap: anywhere;
     word-wrap: break-word;
   }
 
   [data-fura-print-notes] :where(ol, ul) {
     display: block !important;
-    margin: 0.4em 0 0;
-    padding-inline-start: 1.5em;
+    margin: calc(var(--ui-space-step-em) * 0.4) 0 0;
+    padding-inline-start: calc(var(--ui-space-step-em) * 1.5);
     list-style: decimal;
     break-inside: auto !important;
     page-break-inside: auto !important;
@@ -449,7 +449,7 @@
   }
 
   @page {
-    margin: 2cm;
+    margin: calc(var(--ui-space-step-cm) * 2);
 
     @top-right {
       content: counter(page);

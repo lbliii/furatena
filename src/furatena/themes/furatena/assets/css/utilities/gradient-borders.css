@@ -60,15 +60,15 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1px;
+  padding: var(--ui-space-1);
   background: var(--gradient-border);
   -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
+    linear-gradient(var(--ui-white) 0 0) content-box,
+    linear-gradient(var(--ui-white) 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-  opacity: 0.6;
+  opacity: var(--ui-opacity-60);
   transition: opacity var(--transition-base);
 }
 
@@ -80,17 +80,17 @@
 /* Subtle variant */
 .gradient-border-subtle::before {
   background: var(--gradient-border-subtle);
-  opacity: 0.4;
+  opacity: var(--ui-opacity-40);
 }
 
 .gradient-border-subtle:hover::before {
-  opacity: 0.7;
+  opacity: var(--ui-opacity-70);
 }
 
 /* Strong variant */
 .gradient-border-strong::before {
   background: var(--gradient-border-strong);
-  opacity: 0.8;
+  opacity: var(--ui-opacity-80);
 }
 
 .gradient-border-strong:hover::before {
@@ -102,27 +102,27 @@
    ============================================ */
 
 [data-theme="dark"] .gradient-border::before {
-  opacity: 0.4; /* More subtle in dark mode */
+  opacity: var(--ui-opacity-40); /* More subtle in dark mode */
 }
 
 [data-theme="dark"] .gradient-border:hover::before {
-  opacity: 0.7;
+  opacity: var(--ui-opacity-70);
 }
 
 [data-theme="dark"] .gradient-border-subtle::before {
-  opacity: 0.2;
+  opacity: var(--ui-opacity-20);
 }
 
 [data-theme="dark"] .gradient-border-subtle:hover::before {
-  opacity: 0.5;
+  opacity: var(--ui-opacity-50);
 }
 
 [data-theme="dark"] .gradient-border-strong::before {
-  opacity: 0.6;
+  opacity: var(--ui-opacity-60);
 }
 
 [data-theme="dark"] .gradient-border-strong:hover::before {
-  opacity: 0.9;
+  opacity: var(--ui-opacity-90);
 }
 
 /* ============================================
@@ -131,7 +131,7 @@
 
 @supports not (-webkit-mask-composite: xor) {
   .gradient-border {
-    border: 1px solid var(--color-primary);
+    border: var(--fura-stroke) solid var(--color-primary);
     border-image: var(--gradient-border) 1;
   }
 
@@ -153,6 +153,6 @@
 
 /* Ensure sufficient contrast */
 .gradient-border:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-border-focus);
+  outline-offset: var(--fura-state-focus-offset);
 }
