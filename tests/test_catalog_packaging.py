@@ -165,3 +165,18 @@ def test_compact_projection_keeps_responsive_html_and_literal_code() -> None:
         "url": "/manual/page/",
         "body": """<img srcset='/manual/a.png 1x, /manual/b.png 2x'> {"url":"/literal"}""",
     }
+
+
+def test_streamed_corpus_preserves_unicode_breaks_fences_and_inline_code() -> None:
+    from io import StringIO
+
+    text = (
+        "🚀 [Start](/guide/)\r\n````md\n[Sample](/private/)\n```\n[Still code](/skip/)\n"
+        "````\n`[Code](/skip/)` [Page](/日本語/)\u2028[ref]: /guide/\n"
+    )
+    lines = (part for line in StringIO(text) for part in line.splitlines(keepends=True))
+    streamed = "".join(packaging._scoped_markdown_lines(lines, "/manual", frozenset()))
+    assert streamed == packaging.prefix_markdown_links(text, "/manual")
+    assert streamed == text.replace("/guide/", "/manual/guide/").replace(
+        "/日本語/", "/manual/日本語/"
+    )

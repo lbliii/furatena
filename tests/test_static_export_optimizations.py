@@ -413,6 +413,10 @@ def test_single_paragraph_matches_full_build_and_respects_structural_changes(
     source = site / "content/docs/leaf.md"
     original = "---\ntitle: Leaf\ndescription: Example\n---\n\n## Test\n\nFirst version.\n"
     source.write_text(original)
+    # Datadog has multiple guides with identical bodies but distinct summaries.
+    # The unique complete record must be enough to avoid a whole-site rebuild.
+    twin = source.with_name("twin.md")
+    twin.write_text(original.replace("description: Example", "description: Another"))
     args = [
         "--app-root",
         str(site),
@@ -460,6 +464,18 @@ def test_single_paragraph_matches_full_build_and_respects_structural_changes(
         with patch.object(freeze, "_freeze_shard", wraps=freeze._freeze_shard) as complete:
             main([*args, "--incremental"])
         complete.assert_called_once()
+
+    # If even the header is identical, never guess which record to splice.
+    source.write_text(original)
+    twin.write_text(original)
+    main([*args, "--full"])
+    source.write_text(original.replace("First version.", "Only on the leaf."))
+    with patch.object(freeze, "_freeze_shard", wraps=freeze._freeze_shard) as complete:
+        main([*args, "--incremental"])
+        complete.assert_called_once()
+    corpus = (site / "public/llms-full.txt").read_text()
+    assert corpus.count("Only on the leaf.") == 1
+    assert corpus.count("First version.") == 1
 
 
 def test_paragraph_edit_rebuilds_includes_and_rejects_damaged_cache(tmp_path: Path) -> None:
@@ -726,3 +742,52 @@ def test_large_backlink_list_keeps_project_prefix_with_and_without_js(tmp_path: 
     assert 'href="/project/docs/guides/intro/"' in fragment
     for i in range(51):
         assert f'href="/project/docs/source-{i}/"' in fragment
+
+
+def test_batched_export_separates_request_contexts_and_reuses_loops() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from contextvars import ContextVar
+
+    from furatena.catalog.static_export import _render_batches
+
+    state = ContextVar("state", default=-1)
+    state.set(500)
+
+    async def render(i: int):
+        assert state.get() == 500
+        state.set(i)
+        await asyncio.sleep(0)
+        return state.get(), asyncio.get_running_loop()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(_render_batches(pool, render, range(96), 2))
+    assert [i for i, _ in results] == list(range(96))
+    loops = {loop for _, loop in results}
+    assert len(loops) < len(results)
+    assert all(loop.is_closed() for loop in loops)
+    assert state.get() == 500
+
+
+def test_exported_assets_are_independent_even_when_cloning_is_unavailable(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import atomic_directory
+
+    source = tmp_path / "source"
+    source.write_bytes(b"original")
+    clone = tmp_path / "clone"
+    atomic_directory.copy_asset(source, clone)
+    clone.write_bytes(b"updated")
+    assert source.read_bytes() == b"original"
+
+    fallback = tmp_path / "fallback"
+    with (
+        patch.object(atomic_directory.sys, "platform", "darwin"),
+        patch.object(atomic_directory, "_clone_path", side_effect=OSError) as attempt,
+    ):
+        atomic_directory.copy_asset(source, fallback)
+        attempt.assert_called_once_with(source, fallback)
+    source.write_bytes(b"changed")
+    assert fallback.read_bytes() == b"original"
+    atomic_directory.copy_asset(source, clone)
+    assert clone.read_bytes() == b"changed"

@@ -9,7 +9,7 @@ import math
 import re
 import struct
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
@@ -56,27 +56,38 @@ class EmbeddingIndex:
                 self._build()
 
     def _build(self) -> None:
-        # Each chunk contributes once per distinct term to document frequency.
-        counts = [self._chunk_counts(chunk) for chunk in self.chunks]
-        doc_count = max(len(counts), 1)
-        df: Counter[str] = Counter()
-        for terms in counts:
-            df.update(terms.keys())
-        self._idf = {
-            term: math.log((doc_count + 1) / (freq + 1)) + 1.0 for term, freq in df.items()
-        }
-        # Store weights once, by term. A query only visits matching chunks.
-        # Keep each sparse list in its wire format, avoiding a dictionary of
-        # Python ordinals and floats for every term while freezing big sites.
-        postings = {term: bytearray() for term in df}
+        # Keep one spelling per term across the two passes. The old list of
+        # Counters retained millions of duplicate token strings on large sites.
+        vocabulary: dict[str, int] = {}
+        frequencies: list[int] = []
+        documents: list[tuple[list[int], tuple[int, ...]]] = []
+        for chunk in self.chunks:
+            counts = self._chunk_counts(chunk)
+            terms = []
+            for term in counts:
+                slot = vocabulary.setdefault(term, len(vocabulary))
+                if slot == len(frequencies):
+                    frequencies.append(1)
+                else:
+                    frequencies[slot] += 1
+                terms.append(slot)
+            documents.append((terms, tuple(counts.values())))
+
+        n = len(self.chunks)
+        idf = [math.log((n + 1) / (freq + 1)) + 1.0 for freq in frequencies]
+        postings = [bytearray() for _ in vocabulary]
         norms: list[float] = []
-        for index, terms in enumerate(counts):
-            vector = self._tfidf(terms)
-            norms.append(self._norm(vector))
-            for term, weight in vector.items():
-                postings[term].extend(_POSTING.pack(index, weight))
-            terms.clear()
-        self._postings = postings
+        for index, (slots, amounts) in enumerate(documents):
+            total = sum(amounts) or 1
+            weights = []
+            for slot, amount in zip(slots, amounts, strict=True):
+                weight = (amount / total) * idf[slot]
+                postings[slot].extend(_POSTING.pack(index, weight))
+                weights.append(weight)
+            norms.append(self._norm(weights))
+        del documents
+        self._idf = dict(zip(vocabulary, idf, strict=True))
+        self._postings = dict(zip(vocabulary, postings, strict=True))
         self._norms = norms
 
     @staticmethod
@@ -94,8 +105,8 @@ class EmbeddingIndex:
         return vector
 
     @staticmethod
-    def _norm(vector: dict[str, float]) -> float:
-        return math.sqrt(sum(value * value for value in vector.values()))
+    def _norm(weights: Iterable[float]) -> float:
+        return math.sqrt(sum(value * value for value in weights))
 
     def _rank(
         self,
@@ -142,7 +153,7 @@ class EmbeddingIndex:
         self._ensure_vectors()
         query_vec = self._tfidf(Counter(self._tokens(query)))
         return self._rank(
-            query_vec, self._norm(query_vec), limit=limit, mount=mount, edition=edition
+            query_vec, self._norm(query_vec.values()), limit=limit, mount=mount, edition=edition
         )
 
     def get_chunk(self, chunk_id: str) -> DocChunk | None:

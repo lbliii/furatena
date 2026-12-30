@@ -45,10 +45,10 @@ from furatena.catalog.embeddings import EmbeddingIndex
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.export import (
     _catalog_graph,
+    _llms_full_parts,
     api_operations_json,
     catalog_graph,
     compact_json,
-    llms_full_txt,
     llms_txt,
     meta_json,
     search_json,
@@ -313,7 +313,7 @@ class _BodyEdit:
 
     after: DocNode
     validation_graph: CatalogGraphRecord
-    corpus: str | None
+    corpus: bytes | None
 
     def write_page(self, root: Path) -> None:
         mount = root / "mounts" / self.after.mount
@@ -396,8 +396,9 @@ class _BodyEdit:
                 _write_bulk_json(search_path, index)
                 break
         if self.corpus is not None:
-            (root / "llms-full.txt").write_text(self.corpus, encoding="utf-8")
+            (root / "llms-full.txt").write_bytes(self.corpus)
 
+        del index
         path = root / "semantic.json"
         payload = json.loads(path.read_bytes())
         chunks = payload["chunks"]
@@ -424,8 +425,7 @@ def _prepare_body_edit(
     """Prove this edit cannot change any other page before reusing its projection."""
     import hashlib
 
-    from furatena.catalog.export import _page_record
-    from furatena.catalog.node_text import llm_text
+    from furatena.catalog.export import _llms_full_record, _page_record
     from furatena.catalog.sources import source_provider_for_config
 
     (mount,) = registry.mounts
@@ -503,13 +503,14 @@ def _prepare_body_edit(
         return None
     corpus = None
     if old in registry.doc_nodes():
-        original = (root / "llms-full.txt").read_text(encoding="utf-8")
-        previous = llm_text(old, source=old.body_md)
-        replacement = llm_text(updated, source=updated.body_md)
-        needle = f"\n{previous}\n\n---\n"
-        if not previous or not replacement or original.count(needle) != 1:
+        # Imports can share a body across several articles. Identify the whole
+        # entry, including its title and description, using the full writer.
+        # An identical second entry still requires the conservative rebuild.
+        original = (root / "llms-full.txt").read_bytes()
+        needle = _llms_full_record(registry, old, None).encode()
+        if original.count(needle) != 1:
             return None
-        corpus = original.replace(needle, f"\n{replacement}\n\n---\n", 1)
+        corpus = original.replace(needle, _llms_full_record(registry, updated, None).encode(), 1)
 
     shard._replace_body_edit(old, updated)
     registry._finalize_federated({mount.id: shard})
@@ -1257,10 +1258,8 @@ def _freeze_catalog_locked(
             suffixes=(".txt",),
         )
         if not change:
-            (out_dir / "llms-full.txt").write_text(
-                llms_full_txt(registry, site_name=docs_config.site.name),
-                encoding="utf-8",
-            )
+            with (out_dir / "llms-full.txt").open("w", encoding="utf-8") as stream:
+                stream.writelines(_llms_full_parts(registry, site_name=docs_config.site.name))
         (out_dir / "meta.json").write_text(
             json.dumps(meta_json(registry), indent=2) + "\n",
             encoding="utf-8",

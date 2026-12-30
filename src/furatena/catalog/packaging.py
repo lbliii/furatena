@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -196,7 +196,13 @@ def prefix_root_paths(text: str, base_path: str, *, routes: frozenset[str] = fro
     return _JSON_URL_RE.sub(json_repl, text)
 
 
-def _prefix_compact_json(raw: bytes, base_path: str, routes: frozenset[str]) -> bytes | bytearray:
+def _prefix_compact_json(raw: bytes, base_path: str, routes: frozenset[str]) -> bytes:
+    return b"".join(_compact_json_parts(raw, base_path, routes))
+
+
+def _compact_json_parts(
+    raw: bytes, base_path: str, routes: frozenset[str]
+) -> Iterator[bytes | memoryview]:
     """Scope a local bulk JSON projection without widening all its Unicode text.
 
     Only the compact freeze encoder guarantees these literal separators.
@@ -204,9 +210,11 @@ def _prefix_compact_json(raw: bytes, base_path: str, routes: frozenset[str]) -> 
     """
     prefix = normalize_base_path(base_path)
     if not prefix:
-        return raw
+        yield raw
+        return
     if b"srcset" in raw or b'="/' in raw:
-        return prefix_root_paths(raw.decode(), prefix, routes=routes).encode()
+        yield prefix_root_paths(raw.decode(), prefix, routes=routes).encode()
+        return
     offsets = [
         match.end() - 1
         for match in re.finditer(b'":"/', raw)
@@ -219,7 +227,6 @@ def _prefix_compact_json(raw: bytes, base_path: str, routes: frozenset[str]) -> 
 
     insert = prefix.encode()
     view = memoryview(raw)
-    result = bytearray()
     start = 0
     for offset in sorted(offsets):
         if raw.startswith(b"//", offset):
@@ -228,13 +235,10 @@ def _prefix_compact_json(raw: bytes, base_path: str, routes: frozenset[str]) -> 
             end = raw.find(raw[offset - 1 : offset], offset)
             if end < 0 or _already_scoped(raw[offset:end].decode(), prefix, routes):
                 continue
-        result.extend(view[start:offset])
-        result.extend(insert)
+        yield view[start:offset]
+        yield insert
         start = offset
-    if not start:
-        return raw
-    result.extend(view[start:])
-    return result
+    yield view[start:]
 
 
 def prefix_markdown_links(
@@ -245,6 +249,15 @@ def prefix_markdown_links(
     normalized = normalize_base_path(base_path)
     if not normalized:
         return text
+    if "](/" not in text and "]:" not in text:
+        return text
+    return "".join(_scoped_markdown_lines(text.splitlines(keepends=True), normalized, routes))
+
+
+def _scoped_markdown_lines(
+    lines: Iterable[str], normalized: str, routes: frozenset[str]
+) -> Iterator[str]:
+    """Keep fence state across lines, including when streaming a frozen corpus."""
     from furatena.catalog.rewrites import get_rewrite_table
 
     rewrites = get_rewrite_table()
@@ -260,29 +273,29 @@ def prefix_markdown_links(
         start, end = match.span(1)
         return match.string[match.start() : start] + target + match.string[end : match.end()]
 
-    lines: list[str] = []
     fence: str | None = None
-    for line in text.splitlines(keepends=True):
+    for line in lines:
         stripped = line.lstrip()
         if fence is not None:
             # A shorter example fence, an info string or the other delimiter
             # inside a code sample cannot close its surrounding block.
             if stripped.startswith(fence) and not stripped.lstrip(fence[0]).strip():
                 fence = None
-            lines.append(line)
-        elif (marker := re.match(r"(`{3,}|~{3,})", stripped)) and (
-            marker[0][0] == "~" or "`" not in stripped[marker.end() :]
+            yield line
+        elif (
+            stripped.startswith(("~~~", "```"))
+            and (marker := re.match(r"(`{3,}|~{3,})", stripped))
+            and (marker[0][0] == "~" or "`" not in stripped[marker.end() :])
         ):
             fence = marker[0]
-            lines.append(line)
+            yield line
+        elif "](" not in line and "]:" not in line:
+            yield line
         else:
             if "]:" in line:
                 line = _DEFINITION.sub(replace_link, line)
             parts = re.split(r"(`+[^`]*`+)", line)
-            lines.append(
-                "".join(
-                    part if index % 2 else re.sub(r"\]\((/[^)]*)\)", replace_link, part)
-                    for index, part in enumerate(parts)
-                )
+            yield "".join(
+                part if index % 2 else re.sub(r"\]\((/[^)]*)\)", replace_link, part)
+                for index, part in enumerate(parts)
             )
-    return "".join(lines)
