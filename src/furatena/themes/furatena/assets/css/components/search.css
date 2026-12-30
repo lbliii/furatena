@@ -2072,6 +2072,13 @@
 }
 
 .search-workspace-panel__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--reader-row);
+  min-width: var(--reader-target);
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0.25rem 0.625rem;
   border-radius: var(--border-radius-full, 9999px);
   border: 1px solid var(--color-border);
@@ -2081,7 +2088,7 @@
   background: var(--color-bg-elevated);
 }
 
-.search-workspace-panel__pill:hover,
+.search-workspace-panel__pill:is(:hover, :focus-visible),
 .search-workspace-panel__pill.is-active {
   border-color: var(--color-primary);
   color: var(--color-primary);

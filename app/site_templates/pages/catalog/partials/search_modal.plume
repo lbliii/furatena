@@ -30,7 +30,7 @@ input = true
   <div class="search-modal__backdrop" data-close-modal></div>
   <div class="search-modal__container">
     <header class="search-modal__header">
-      <div class="search-modal__input-wrapper">
+      <label class="search-modal__input-wrapper">
         <span class="search-modal__icon" aria-hidden="true">{{ docs_icon('magnifying-glass', 20) }}</span>
         <input type="search"
                id="search-modal-input"
@@ -44,7 +44,7 @@ input = true
                aria-expanded="false"
                aria-label="{{ t('Search') }}"
                aria-controls="search-modal-results-list">
-      </div>
+      </label>
       <button type="button" data-search-commands aria-pressed="false"
               aria-label="{{ t('Commands') }}" title="{{ t('Commands') }} (>)"
               data-copy="{{ t('Copy page link') }}" data-jump="{{ t('Jump to heading') }}"

@@ -1168,6 +1168,17 @@ async def _check_reference_reader(reference_manual: Path) -> None:
             snippet = client.locator("[data-snippet]")
             assert 'os.environ["API_PASSWORD"]' in await snippet.inner_text()
             assert "return=minimal" in await snippet.inner_text()
+            toggle = client.get_by_role("checkbox", name="Include Header")
+            assert await toggle.evaluate("""el => {
+                const label = el.labels[0];
+                return label.offsetWidth >= 40 && label.offsetHeight >= 40;
+            }""")
+            assert await name.evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 16")
+            await toggle.locator("..").click(position={"x": 4, "y": 5})
+            assert not await toggle.is_checked()
+            assert "return=minimal" not in await snippet.inner_text()
+            await toggle.check()
+            assert "return=minimal" in await snippet.inner_text()
             await name.fill("Authorization")
             assert await client.get_by_role("button", name="Copy example", exact=True).is_disabled()
             await name.fill("Prefer")
@@ -1502,7 +1513,10 @@ def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path
     for section in ("tutorials", "guides"):
         folder = root / "content" / section
         folder.mkdir()
-        (folder / "_index.md").write_text(f"---\ntitle: Install {section}\n---\nInstall now.")
+        (folder / "_index.md").write_text(
+            f"---\ntitle: Install {section}\ndescription: Learn to install the package.\n---\n"
+            "## Example\n\n```mermaid\nflowchart LR\nA --> B[Install]\n```\n"
+        )
     args = ["--app-root", str(root), "build", "--full", "--base-path", "/manual"]
     with ThreadPoolExecutor(max_workers=1) as worker:
         result = worker.submit(run_command, args).result()
@@ -1510,6 +1524,16 @@ def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path
     tab = browser.new_page(viewport={"width": 390, "height": 700}, has_touch=True)
     try:
         _serve_export(tab, root / "public")
+        _visit(tab, "guides/")
+        tab.keyboard.press("Control+k")
+        tab.locator("#search-modal-input").fill("install")
+        result = tab.locator("#search-modal-results-list [role=option]").filter(
+            has_text="Install tutorials"
+        )
+        expect(result.locator(".search-modal__result-snippet")).to_have_text(
+            "Learn to install the package."
+        )
+        tab.keyboard.press("Escape")
         _visit(tab, "search/?q=install")
         picker = tab.locator("#search-page-section")
         rail = tab.locator(".search-shell-scope-rail")

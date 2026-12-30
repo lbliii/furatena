@@ -1559,7 +1559,10 @@
     & .fura-jump:has(+ .fura-packages) {
       align-items: center;
       & > span { justify-self: end; padding-inline: .5rem; }
-      & input { grid-area: 1 / 1; min-width: 0; font-size: .95rem; border-radius: .6rem; }
+      & input {
+        grid-area: 1 / 1; min-width: 0; font-size: .95rem; border-radius: .6rem;
+        @media (pointer: coarse), (width < 64rem) { font-size: var(--reader-field-size); }
+      }
     }
     & .fura-py-origin { font-size: .84rem; margin: 0 0 1rem; color: var(--quiet); }
     & #modules:has(+ .fura-jump) {
