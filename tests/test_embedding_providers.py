@@ -237,3 +237,29 @@ def test_scoring_reuses_chunk_norms_and_preserves_cosine_weights(monkeypatch) ->
     assert index.similar("one") == [partial]
     assert index.similar("empty") == []
     assert len(calls) == len(index.chunks) + 4
+
+
+def test_postings_filter_before_cutoff_and_keep_source_order_on_ties() -> None:
+    from furatena.catalog.chunks import DocChunk
+
+    def chunk(key: str, mount: str, edition: str, title: str) -> DocChunk:
+        return DocChunk(key, key, "/", title, "", "blue green", mount, edition)
+
+    chunks = (
+        chunk("other", "beta", "current", "aaa"),
+        chunk("legacy", "alpha", "old", "aaa"),
+        chunk("z", "alpha", "current", "Guide"),
+        chunk("a", "alpha", "current", "GUIDE"),
+        chunk("b", "alpha", "current", "Guide"),
+    )
+    index = EmbeddingIndex(chunks)
+    hits = index.search("green blue green missing", mount="alpha", edition="current", limit=2)
+    assert [hit.chunk for hit in hits] == list(chunks[2:4])
+    assert hits[0].score == hits[1].score
+    assert (
+        hits[0].score < index.search("green blue green", mount="alpha", edition="current")[0].score
+    )
+    assert [hit.chunk for hit in index.similar("z", limit=1)] == [chunks[3]]
+    assert index.search("green", limit=0) == []
+    assert index.search("green", limit=-1) == index.search("green")[:-1]
+    assert EmbeddingIndex(()).search("green") == []

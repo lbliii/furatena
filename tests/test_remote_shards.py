@@ -2282,3 +2282,38 @@ async def test_remote_only_preview_serves_the_search_link_without_a_local_freeze
         assert (await http.get("/readyz")).status == 503
         with pytest.raises(KeyError):
             docs.catalog.edition_status_for("library", "1.2.3")
+
+
+def test_search_materializes_only_winners_across_ranked_shards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import remote_shards
+    from furatena.catalog.federated_search import FederatedShardSearchHit
+
+    alpha, alpha_objects = _artifact(tmp_path, "alpha", "needle-alpha")
+    beta, beta_objects = _artifact(tmp_path, "beta", "needle-beta")
+    transport = MemoryTransport(alpha_objects | beta_objects)
+    _install_hub(transport, _hub([beta, alpha]))
+    registry = _registry(tmp_path, transport, RecordingVerifier())
+    registry.refresh()
+
+    def ranked(shard, query, limit):
+        scores = {
+            "alpha": [(0.9, 0.3), (0.7, 0.5), (0.5, 0.4)],
+            "beta": [(0.9, 0.4), (0.7, 0.5), (0.4, 0.2)],
+        }
+        return tuple(
+            FederatedShardSearchHit(f"{shard.mount}-{i}", "Same", "", score, keyword, 0.1)
+            for i, (score, keyword) in enumerate(scores[shard.mount])
+        )
+
+    monkeypatch.setattr(registry, "_search_shard", ranked)
+    with patch.object(
+        remote_shards, "FederatedSearchHit", wraps=remote_shards.FederatedSearchHit
+    ) as created:
+        result = registry.search("needle", limit=3)
+    assert [hit.node_id for hit in result.hits] == ["beta-0", "alpha-0", "alpha-1"]
+    assert created.call_count == 3
+    assert result.searched_shards == ("alpha:latest", "beta:latest")
