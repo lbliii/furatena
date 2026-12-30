@@ -567,6 +567,7 @@
         "src/furatena/catalog/reader_review.py",
         "scripts/reader_journey.py",
         "scripts/theme_preview.py",
+        "studio.sh",
         "scripts/reader_live.py",
         "scripts/reader_rollout.py",
         "scripts/rollout_candidate.py",
