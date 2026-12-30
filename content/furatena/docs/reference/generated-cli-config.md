@@ -1159,8 +1159,8 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_OIDC_ISSUER` | read | '' | `furatena/catalog/signin_provider.py:158` |
 | `FURA_OIDC_JWKS_URL` | read | '' | `furatena/catalog/signin_provider.py:161` |
 | `FURA_OIDC_TOKEN_URL` | read | '' | `furatena/catalog/signin_provider.py:160` |
-| `FURA_OPERATION_LEASE_SECONDS` | read | '3600' | `furatena/catalog/operation_lease.py:221` |
-| `FURA_OPERATION_LOCK_TIMEOUT` | read | '30' | `furatena/catalog/operation_lease.py:216` |
+| `FURA_OPERATION_LEASE_SECONDS` | read | '3600' | `furatena/catalog/operation_lease.py:281` |
+| `FURA_OPERATION_LOCK_TIMEOUT` | read | '30' | `furatena/catalog/operation_lease.py:276` |
 | `FURA_OUTPUT_ROOT` | read | None | `furatena/catalog/site_upgrade.py:386` |
 | `FURA_PLATFORM_ROOT` | read | '', '/app/app' | `furatena/catalog/content_deployment.py:937`, `furatena/catalog/renderer_fingerprint.py:68` |
 | `FURA_PLAYGROUND_CONFIG` | read | None | `furatena/cli/commands/serve.py:174` |

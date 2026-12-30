@@ -1,9 +1,10 @@
-"""Publish only referenced local Hugo article images, with stable content URLs."""
+"""Publish only referenced local Hugo article images and videos, with stable content URLs."""
 
 from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import math
 import re
 from pathlib import Path
@@ -11,11 +12,11 @@ from urllib.parse import unquote
 from xml.etree import ElementTree
 
 # Protect examples and translation comments. Match only the URL in a Markdown
-# image or HTML img tag, leaving titles, alternate text and attributes intact.
+# image or HTML media tag, leaving titles, alternate text and attributes intact.
 _IMAGE = re.compile(
     r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?P=fence)[ \t]*$"
     r"|<!--[\s\S]*?-->|`+[^`\n]+`+"
-    r"""|(?:!\[(?:[^\[\]\n]|\n(?![ \t]*\n)|\[[^\[\]\n]*\])*\]\(\s*|<img\b[^>]*?\bsrc\s*=\s*["'])(?P<url>[^\s"')?#]+)""",
+    r"""|(?:!\[(?:[^\[\]\n]|\n(?![ \t]*\n)|\[[^\[\]\n]*\])*\]\(\s*|<(?P<tag>img|video|source)\b[^>]*?\ssrc\s*=\s*["'])(?P<url>[^\s"')?#]+)""",
     re.MULTILINE | re.IGNORECASE,
 )
 _TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif"}
@@ -52,15 +53,27 @@ class ArticleImages:
         self.output = output
         self.files: dict[Path, str] = {}
         self.missing: dict[str, str] = {}
+        self.videos: dict[Path, str] = {}
+        self.missing_videos: dict[str, str] = {}
 
     def rewrite(self, body: str, source: Path, roots: tuple[Path, ...], lang: str) -> str:
         def replace(match: re.Match[str]) -> str:
             url = match["url"]
-            if not url or url.startswith("//") or ":" in url:
+            if not url:
+                return match[0]
+            original = url
+            if match["tag"]:
+                url = html.unescape(url)
+            if url.startswith("//") or ":" in url:
                 return match[0]
             path = unquote(url).lstrip("/").removeprefix(f"{lang}/")
             ext = Path(path).suffix.lower()
-            if ext not in _TYPES or "\x00" in path:
+            video = (match["tag"] or "").lower() in {"video", "source"}
+            types = {".mp4", ".webm"} if video else _TYPES
+            files = self.videos if video else self.files
+            missing = self.missing_videos if video else self.missing
+            folder = "imported-videos" if video else "imported-images"
+            if ext not in types or "\x00" in path:
                 return match[0]
             # Image shortcodes often omit the static image directory. Keep
             # authored and bundle paths authoritative before trying this root.
@@ -79,7 +92,7 @@ class ArticleImages:
                     file.is_relative_to(folder) for folder in (self.root / "static", *roots)
                 ):
                     continue
-                if file not in self.files:
+                if file not in files:
                     try:
                         data = file.read_bytes()
                         if ext == ".svg":
@@ -88,16 +101,16 @@ class ArticleImages:
                         continue
                     name = hashlib.sha256(data).hexdigest() + ext
                     if self.output is not None:
-                        dest = self.output / "theme/assets/imported-images" / name
+                        dest = self.output / "theme/assets" / folder / name
                         if not dest.resolve().is_relative_to(self.output) or dest.is_symlink():
                             raise ValueError(
                                 "Choose an image destination inside the imported project directory."
                             )
                         dest.parent.mkdir(parents=True, exist_ok=True)
                         dest.write_bytes(data)
-                    self.files[file] = f"/docs-theme/imported-images/{name}"
-                return match[0][: -len(url)] + self.files[file]
-            self.missing.setdefault(url, str(source.relative_to(self.root)))
+                    files[file] = f"/docs-theme/{folder}/{name}"
+                return match[0][: -len(original)] + files[file]
+            missing.setdefault(url, str(source.relative_to(self.root)))
             return match[0]
 
         return _IMAGE.sub(replace, body)

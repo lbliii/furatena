@@ -170,21 +170,23 @@ class DocsTheme:
                 stylesheet_hrefs.append(f"/docs-theme/local/{skin.directives.name}")
             browser_reload_dirs.append(skin.styles.parent)
 
-        images = docs.root / "theme/assets/imported-images"
-        if images.is_dir() and not images.is_symlink():
-            if any(
-                path.is_symlink()
-                or not path.is_file()
-                or path.suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg"}
-                for path in images.iterdir()
-            ):
-                raise ValueError(
-                    "Keep only public article images in the imported-images directory."
+        for kind, extensions in (
+            ("images", {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg"}),
+            ("videos", {".mp4", ".webm"}),
+        ):
+            media = docs.root / f"theme/assets/imported-{kind}"
+            if media.is_dir() and not media.is_symlink():
+                if any(
+                    path.is_symlink() or not path.is_file() or path.suffix not in extensions
+                    for path in media.iterdir()
+                ):
+                    raise ValueError(
+                        f"Keep only public article {kind} in the imported-{kind} directory."
+                    )
+                static_mounts.append(
+                    ThemeAssets(url_prefix=f"/docs-theme/imported-{kind}", directory=media)
                 )
-            static_mounts.append(
-                ThemeAssets(url_prefix="/docs-theme/imported-images", directory=images)
-            )
-            browser_reload_dirs.append(images)
+                browser_reload_dirs.append(media)
 
         # This optional asset directory contains only public, generated references.
         reference = docs.root / "reference-data"

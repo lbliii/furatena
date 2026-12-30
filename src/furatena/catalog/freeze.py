@@ -40,7 +40,8 @@ from furatena.catalog.edition_projection import (
     write_edition_projection,
 )
 from furatena.catalog.edition_shards import EditionShardStatus, freeze_edition_shards
-from furatena.catalog.embedding_providers import build_embedding_index
+from furatena.catalog.embedding_providers import EmbeddingSearchIndex, build_embedding_index
+from furatena.catalog.embeddings import EmbeddingIndex
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.export import (
     _catalog_graph,
@@ -271,6 +272,15 @@ def _write_array(
         mirror.write(b"]")
 
 
+def _write_semantic(root: Path, index: EmbeddingSearchIndex) -> None:
+    _write_bulk_json(root / "semantic.json", index.to_json())
+    scoring = root / "semantic.tfidf"
+    if isinstance(index, EmbeddingIndex):
+        index.write_scoring(scoring)
+    else:
+        scoring.unlink(missing_ok=True)
+
+
 def _write_bulk_json(
     path: Path,
     payload: Mapping[str, object],
@@ -373,7 +383,6 @@ class _BodyEdit:
 
     def write_projections(self, root: Path, registry: CatalogRegistry, *, base_url: str) -> None:
         from furatena.catalog.chunks import chunk_node
-        from furatena.catalog.embeddings import EmbeddingIndex
         from furatena.catalog.export import _search_entry
         from furatena.catalog.node_text import node_document
 
@@ -399,14 +408,14 @@ class _BodyEdit:
             chunks[positions[0] : positions[-1] + 1] = [
                 asdict(chunk) for chunk in chunk_node(self.after)
             ]
-            _write_bulk_json(path, EmbeddingIndex.from_json(payload).to_json())
+            _write_semantic(root, EmbeddingIndex.from_json(payload))
         else:
             # An empty document had no position in the old chunk list.
             semantic = build_embedding_index(
                 accessible_nodes(registry, registry.nodes, permission=AccessPermission.EXPORT),
                 documents=registry.ast_documents(),
             )
-            _write_bulk_json(path, semantic.to_json())
+            _write_semantic(root, semantic)
 
 
 def _prepare_body_edit(
@@ -1279,7 +1288,7 @@ def _freeze_catalog_locked(
                 ),
                 documents=registry.ast_documents(),
             )
-            _write_bulk_json(out_dir / "semantic.json", semantic.to_json())
+            _write_semantic(out_dir, semantic)
         artifact_paths = [*required_agent_sidecars[:-1], *mount_discovery_paths]
         artifact_paths.extend(version_artifact_paths)
         artifact_paths.extend(

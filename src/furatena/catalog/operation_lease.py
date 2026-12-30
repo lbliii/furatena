@@ -7,6 +7,7 @@ import math
 import os
 import shutil
 import socket
+import sys
 import threading
 import time
 import uuid
@@ -62,6 +63,8 @@ class OperationLease:
                 expired_identity = self._expired_identity()
                 if expired_identity is not None:
                     self._reclaim_expired(expired_identity)
+                    continue
+                if self.name == "deployment" and self._recover_dead_deployment():
                     continue
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
@@ -146,6 +149,7 @@ class OperationLease:
             "resource": self.resource,
             "token": self.token,
             "pid": os.getpid(),
+            "pid_namespace": _pid_namespace(),
             "hostname": socket.gethostname(),
             "acquired_at": _iso(acquired),
             "acquired_at_epoch": acquired,
@@ -192,6 +196,29 @@ class OperationLease:
             expires,
         )
 
+    def _recover_dead_deployment(self) -> bool:
+        """Only a confirmed local process exit can bypass the normal heartbeat TTL."""
+        if os.name != "posix":
+            return False
+        import fcntl
+
+        try:
+            with self.owner_path.open("rb") as handle:
+                owner = json.load(handle)
+                if not isinstance(owner, dict) or not _dead_local_builder(owner):
+                    return False
+                # Serialize contenders on the old inode. A waiter that opened it
+                # before promotion must never rename a successor's directory.
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if not os.path.samestat(os.fstat(handle.fileno()), self.owner_path.stat()):
+                    return False
+                stale = self.root / f".{self.name}.stale.{uuid.uuid4().hex}"
+                os.replace(self.path, stale)
+        except OSError, ValueError:
+            return False
+        shutil.rmtree(stale, ignore_errors=True)
+        return True
+
     def _expired_identity(self) -> _LeaseIdentity | None:
         identity = self._lease_identity()
         if identity is None or time.time() < identity[-1]:
@@ -210,6 +237,39 @@ class OperationLease:
         except OSError:
             return
         shutil.rmtree(stale, ignore_errors=True)
+
+
+def _pid_namespace() -> str | None:
+    # Containers sharing a host name may have disjoint process tables.
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        return os.readlink("/proc/self/ns/pid")
+    except OSError:
+        return ""
+
+
+def _dead_local_builder(owner: dict[str, Any]) -> bool:
+    pid = owner.get("pid")
+    namespace = _pid_namespace()
+    if (
+        owner.get("name") != "deployment"
+        or not owner.get("token")
+        or owner.get("hostname") != socket.gethostname()
+        or namespace == ""
+        or owner.get("pid_namespace") != namespace
+        or type(pid) is not int
+        or pid <= 0
+        or pid == os.getpid()
+    ):
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError, OverflowError:
+        pass
+    return False
 
 
 def operation_timeout_seconds() -> float:

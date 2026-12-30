@@ -98,7 +98,10 @@ under its base URL, after local and reviewed links. The report records these as
 `sitemap_count` within `source_hosted_count`. This verifies inventory membership
 only. Remote availability and section anchors still need review.
 
-Compare the reported pages, missing images, unresolved links and unsupported shortcodes.
+Compare reported pages, missing images and videos, unresolved links and unsupported shortcodes.
+Hugo image and figure shortcodes pointing to MP4 or WebM files become inline
+video players with native controls. The importer copies referenced local
+videos into `theme/assets/imported-videos` and leaves remote URLs external.
 Page counts exclude drafts, ignored source files and pages with `build.render: never`.
 Simple page path cascades are supported. Review warnings for unsupported exclusions.
 The importer reads checked-in Markdown and static files. External integration pages,

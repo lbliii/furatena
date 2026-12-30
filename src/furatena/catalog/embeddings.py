@@ -7,7 +7,9 @@ import heapq
 import json
 import math
 import re
+import struct
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
@@ -15,6 +17,11 @@ from typing import Any
 
 from furatena.catalog.chunks import DocChunk, chunk_catalog_nodes
 
+# Private frozen acceleration data, never part of the public semantic JSON.
+# Integers and IEEE doubles are little-endian, independent of the build host.
+_HEADER = struct.Struct("<8s32s32sI")
+_MAGIC = b"FURATF01"
+_POSTING = struct.Struct("<Id")
 _WORD_RE = re.compile(r"\w+")
 
 
@@ -36,7 +43,7 @@ class EmbeddingIndex:
         self.chunks = chunks
         self.provider = dict(provider or _local_provider_metadata())
         self._chunk_map = {chunk.chunk_id: chunk for chunk in chunks}
-        self._postings: dict[str, dict[int, float]] = {}
+        self._postings: Mapping[str, memoryview | bytearray] = {}
         self._norms: list[float] = []
         self._idf: dict[str, float] = {}
         self._build_lock = Lock()
@@ -59,13 +66,16 @@ class EmbeddingIndex:
             term: math.log((doc_count + 1) / (freq + 1)) + 1.0 for term, freq in df.items()
         }
         # Store weights once, by term. A query only visits matching chunks.
-        postings: dict[str, dict[int, float]] = {term: {} for term in df}
+        # Keep each sparse list in its wire format, avoiding a dictionary of
+        # Python ordinals and floats for every term while freezing big sites.
+        postings = {term: bytearray() for term in df}
         norms: list[float] = []
         for index, terms in enumerate(counts):
             vector = self._tfidf(terms)
             norms.append(self._norm(vector))
             for term, weight in vector.items():
-                postings[term][index] = weight
+                postings[term].extend(_POSTING.pack(index, weight))
+            terms.clear()
         self._postings = postings
         self._norms = norms
 
@@ -103,7 +113,7 @@ class EmbeddingIndex:
         # absent from the corpus still contribute to the query norm.
         products: dict[int, list[float]] = {}
         for term, weight in vector.items():
-            for i, value in self._postings.get(term, {}).items():
+            for i, value in _POSTING.iter_unpack(self._postings.get(term, b"")):
                 products.setdefault(i, []).append(weight * value)
 
         def candidates():
@@ -217,8 +227,87 @@ class EmbeddingIndex:
     def load(cls, path: Path) -> EmbeddingIndex | None:
         if not path.is_file():
             return None
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        return cls.from_json(payload)
+        result = cls.from_json(json.loads(path.read_bytes()))
+        result._load_scoring(path.with_suffix(".tfidf"))
+        return result
+
+    def prepare_author_scoring(self, state: Path) -> None:
+        """Prepare the live source index before listening, without reading a frozen catalog."""
+        from tempfile import TemporaryDirectory
+
+        if not self.chunks or self._norms:
+            return
+        path = state / "author.tfidf"
+        if path.is_file() and not path.is_symlink():
+            self._load_scoring(path)
+            if self._norms:
+                return
+        self._ensure_vectors()
+        # Author terms can include drafts. Write privately and replace as a
+        # unit so concurrent launches never observe a partial file.
+        try:
+            state.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=state) as staging:
+                pending = Path(staging) / path.name
+                pending.touch(mode=0o600)
+                self.write_scoring(pending)
+                pending.replace(path)
+        except OSError:
+            # The derived cache is optional on read-only or full filesystems.
+            return
+
+    def write_scoring(self, path: Path) -> None:
+        """Freeze exact scores so the first reader never tokenizes every passage."""
+        self._ensure_vectors()
+        sizes = {term: len(buf) // _POSTING.size for term, buf in self._postings.items()}
+        terms = json.dumps(sizes, ensure_ascii=False, separators=(",", ":")).encode()
+        digest = hashlib.sha256()
+        with path.open("wb") as stream:
+            stream.seek(_HEADER.size)
+            for data in (terms, struct.pack(f"<{len(self._norms)}d", *self._norms)):
+                digest.update(data)
+                stream.write(data)
+            for block in self._postings.values():
+                stream.write(block)
+                digest.update(block)
+            stream.seek(0)
+            stream.write(
+                _HEADER.pack(_MAGIC, bytes.fromhex(self.fingerprint()), digest.digest(), len(terms))
+            )
+
+    def _load_scoring(self, path: Path) -> None:
+        """Ignore absent, stale or damaged caches and retain the legacy lazy path."""
+        try:
+            raw = memoryview(path.read_bytes())
+            magic, source, digest, size = _HEADER.unpack_from(raw)
+            if magic != _MAGIC or source != bytes.fromhex(self.fingerprint()):
+                return
+            if hashlib.sha256(raw[_HEADER.size :]).digest() != digest:
+                return
+            start = _HEADER.size + size
+            sizes = json.loads(bytes(raw[_HEADER.size : start]))
+            if not isinstance(sizes, dict):
+                return
+            n = len(self.chunks)
+            norms = struct.Struct(f"<{n}d")
+            values = list(norms.unpack_from(raw, start))
+            start += norms.size
+            packed = {}
+            idf = {}
+            for term, count in sizes.items():
+                if type(count) is not int or not 0 < count <= n:
+                    return
+                end = start + count * _POSTING.size
+                packed[term] = raw[start:end]
+                idf[term] = math.log((n + 1) / (count + 1)) + 1.0
+                start = end
+            if start != len(raw):
+                return
+        except OSError, ValueError, struct.error:
+            return
+        self._postings = packed
+        self._idf = idf
+        self._norms = values
 
     def fingerprint(self) -> str:
         """Return a stable content fingerprint for compatibility diagnostics."""

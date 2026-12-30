@@ -128,8 +128,22 @@ PYTHONPATH="$PWD/src" uv run python benchmarks/frozen_search.py
 [The benchmark](../benchmarks/frozen_search.py) sends a readiness request
 through Chirp's in-process client, then requests `installation` and 20 more
 distinct terms per route. Each run uses a fresh app with one worker. The
-first semantic request includes building the TF-IDF vectors. The timer
-excludes app startup, network transfer and client-side JSON decoding.
+timer excludes app startup, network transfer and client-side JSON decoding.
+
+Current local catalogs precompute TF-IDF weights during a freeze. Keep
+`semantic.tfidf` beside `semantic.json` in the frozen directory for fast
+first searches and missing-page suggestions. This private file stays out
+of the static export. If it is absent, stale or damaged, the first semantic
+request builds the weights in memory, as in the measurements below.
+Measure catalog build time, storage and startup alongside request latency.
+
+The live `fura serve` command prepares scoring from current source alongside
+startup checks. On all-local sites it also prepares the link graph used
+by missing-page suggestions. The first launch after a text change can take longer. Later
+launches reuse `author.tfidf` in the runtime state directory (by default
+`.docs-cache`) only when its fingerprint matches the live passages. Keep
+this directory private because the vocabulary can contain draft terms.
+Deleting the file is safe. The next launch rebuilds it from source.
 
 The table shows median milliseconds across three runs on arm64 macOS
 27.2.1, free-threaded CPython 3.14.8, with 424 frozen pages. The last two

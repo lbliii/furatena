@@ -197,10 +197,24 @@ def _compose_serve_preflight(
     run_contract_checks: bool,
 ) -> ServeStartupResult:
     """Compose descriptor-only serve preflight before enabling remote graph loads."""
-    from furatena.catalog.dev_banner import compose_serve_preflight
+    from concurrent.futures import ThreadPoolExecutor
 
-    with docs.catalog._defer_remote_materialization():
-        return compose_serve_preflight(
+    from furatena.catalog.dev_banner import compose_serve_preflight
+    from furatena.catalog.embeddings import EmbeddingIndex
+    from furatena.catalog.runtime import ServeMode
+
+    with docs.catalog._defer_remote_materialization(), ThreadPoolExecutor(max_workers=2) as pool:
+        # Overlap local scoring with startup checks. Never query remote
+        # providers or reuse a previous export to serve live edits.
+        index = getattr(docs, "embedding_index", None)
+        preparation = []
+        if docs.serve.mode == ServeMode.AUTHOR and isinstance(index, EmbeddingIndex):
+            preparation.append(pool.submit(index.prepare_author_scoring, docs.roots.state))
+            # 404 suggestions include related links. Prepare the existing
+            # registry cache only when its graph is entirely local.
+            if not docs.catalog._remote_mount_ids():
+                preparation.append(pool.submit(docs.catalog.graph_edges))
+        result = compose_serve_preflight(
             docs.app,
             docs.serve,
             page_count=docs.catalog._serve_preflight_page_count(),
@@ -208,6 +222,9 @@ def _compose_serve_preflight(
             configured_url=configured_url,
             run_contract_checks=run_contract_checks,
         )
+        for future in preparation:
+            future.result()
+        return result
 
 
 def _startup_command_result(

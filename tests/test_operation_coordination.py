@@ -397,3 +397,50 @@ def test_recovery_runbook_documents_lease_timeout_and_partial_write_repair() -> 
         "Duplicate deliveries",
     ):
         assert contract in runbook
+
+
+def _abandon_deployment(root: str) -> None:
+    OperationLease(Path(root), "deployment").acquire()
+    os._exit(17)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process liveness")
+def test_dead_builder_does_not_block_redeployment(tmp_path: Path) -> None:
+    root = tmp_path / "leases"
+    process = multiprocessing.get_context("spawn").Process(
+        target=_abandon_deployment, args=(str(root),)
+    )
+    process.start()
+    process.join(timeout=15)
+    assert process.exitcode == 17
+    with OperationLease(root, "deployment", timeout_seconds=1) as recovered:
+        assert recovered.owner()["pid"] == os.getpid()
+
+
+@pytest.mark.parametrize("case", ["remote", "namespace", "alive", "denied", "invalid"])
+def test_deployment_recovery_requires_positive_evidence_of_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    lease = OperationLease(tmp_path, "deployment", timeout_seconds=0.03, poll_seconds=0.005)
+    lease.path.mkdir()
+    owner = lease._owner_payload()
+    owner["pid"] = os.getpid() + 1
+    if case == "remote":
+        owner["hostname"] += ".remote"
+    if case == "namespace":
+        owner["pid_namespace"] = "other"
+    if case == "invalid":
+        owner["pid"] = -1
+    lease.owner_path.write_text(json.dumps(owner))
+
+    def probe(pid: int, sig: int) -> None:
+        assert sig == 0 and pid > 0
+        if case == "denied":
+            raise PermissionError
+        if case != "alive":
+            raise ProcessLookupError
+
+    monkeypatch.setattr(os, "kill", probe)
+    with pytest.raises(OperationLeaseTimeout):
+        lease.acquire()
+    assert lease.owner() == owner
