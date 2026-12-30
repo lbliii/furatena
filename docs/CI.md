@@ -61,6 +61,66 @@ The contract lane also runs `fura docs-reference --check`. Parser, default,
 configuration, or environment drift fails until the generated CLI/configuration
 reference is refreshed and reviewed with the implementation change.
 
+### Preview theme changes
+
+Use the Plume CLI from a separate environment with its `visual` extra and Chromium.
+Set `PLUME` to that executable. For example, from the Plume source checkout run
+`uv venv --python 3.14 .venv-visual`, then
+`uv pip install --python .venv-visual/bin/python -e '.[visual]'`,
+`.venv-visual/bin/playwright install chromium` and
+`export PLUME="$PWD/.venv-visual/bin/plume"`. Return to the Furatena checkout.
+
+```sh
+PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py preview
+PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py preview --set='--ink=light-dark(#21335e,#d7e3ff)'
+PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py record
+PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py check
+```
+
+Use the same isolated Plume installation to trace CSS changes from the repository root.
+
+```sh
+"$PLUME" css --impact=--ink
+"$PLUME" css --json > /tmp/furatena-css.json
+```
+
+The CSS graph and theme preview share the source list in `[tool.plume.design]`.
+The selection covers both packaged reader themes, catalog assets and public site styles. Several themes own an ink definition. Pick the intended file and scope before editing.
+The preview report shows potential consumers alongside the rendered differences.
+Use `--at FILE:LINE:COLUMN` with `--set=--ink=VALUE` and a new
+`--output .plume-theme/trial` directory to test a source edit without overwriting the originals.
+
+
+Each run builds a fresh public export in a temporary directory and serves it on loopback.
+Set `FURA_THEME_EXPORT` to reuse a known public build while trying several palettes.
+Unset it before checking new source edits. The homepage and reader use the shared
+`.fura-root` scope, with the docs navigation loaded before capture. The preview table
+in `pyproject.toml` applies only to experiments. Inspect `.plume-theme/preview/index.html`.
+
+Record once from reviewed sources. The check uses the saved reference in
+`.plume-theme/baseline/` and writes a comparison to `.plume-theme/check/index.html`.
+Use `--baseline DIR` for a persistent reference on a matching browser and system.
+Review differences before explicitly running `record --replace`. Keep the wider
+`make verify-visual` matrix for navigation, interactions and release verification.
+
+### Visual review in CI
+
+Every non-draft pull request compares the proposed merge with its base in the
+same Chromium installation. The check uses a temporary reference. No local
+screenshots are committed or used by CI.
+
+If pixels change, open **Visual approval** in the GitHub Actions run summary.
+Download the linked archive, extract it and open `index.html`. Check each
+marked screen in **Compare** and **Difference**. Reports expire after 14 days.
+
+- For an unintended difference, push a fix.
+- For an intentional difference, a maintainer with write access can copy the
+  approval comment from the summary to the PR and choose **Re-run failed jobs**.
+  The summary includes a terminal command for both actions.
+- A new capture or commit requires a fresh decision. Broken captures and
+  horizontal overflow require fixes. Merging makes the reviewed styles the
+  starting point for the next PR.
+
 ## Ty diagnostic ratchets
 
 `make ty-audit` runs ty 0.0.57 across `src/` and emits a structured report

@@ -1,0 +1,21 @@
+name: Theme review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: theme-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    name: Plume
+    if: ${{ !github.event.pull_request.draft }}
+    uses: lbliii/plume/.github/workflows/theme-review.yml@b821af3886223081dbe269a009f2e674178a0312
+    with:
+      python: '3.14t'

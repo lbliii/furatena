@@ -248,3 +248,27 @@ dev = [
     "plume-pages[browser]>=0.4.0,<0.5",
     "import-linter>=2.18",
 ]
+
+[tool.plume.design]
+include = [
+    "app/theme/site",
+    "app/presentation/showcase/styles",
+    "app/site_templates",
+    "src/furatena/themes",
+    "src/furatena/catalog/browser_assets/css",
+    "src/furatena/catalog/settings_assets",
+    "src/furatena/catalog/_templates",
+]
+
+[tool.plume.theme]
+widths = [390, 1280]
+height = 844
+schemes = ["light", "dark"]
+
+[tool.plume.theme.pages]
+home = { path = "/", ready = ".gilded h1", scope = ".fura-root" }
+reader = { path = "/docs/", ready = "body:has(#docs-sidebar[data-fura-nav-loaded]) [data-fura-part=article-title]", scope = ".fura-root" }
+
+[tool.plume.theme.preview]
+"--ink" = "light-dark(#332752, #eee6ff)"
+"--button" = "light-dark(#563496, #c5aaff)"

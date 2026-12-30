@@ -566,6 +566,7 @@
         "src/furatena/catalog/reader_contract.py",
         "src/furatena/catalog/reader_review.py",
         "scripts/reader_journey.py",
+        "scripts/theme_preview.py",
         "scripts/reader_live.py",
         "scripts/reader_rollout.py",
         "scripts/rollout_candidate.py",
