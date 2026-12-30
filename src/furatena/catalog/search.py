@@ -54,7 +54,7 @@ def _page_terms(text: str) -> str:
     return re.sub(r"\bquick start\b", "quickstart", words)
 
 
-def page_query(needle: str) -> str:
+def _page_query(needle: str) -> str:
     """Keep the topic and any package qualifiers in a short navigation request."""
     text = re.sub(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+", "", needle)
     text = re.sub(r"^(?:python -m |uv )?pip install\b", "install", text.removesuffix("?"))
@@ -66,7 +66,7 @@ def _page_leaf(url: str) -> str:
     return _page_terms(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1].lower())
 
 
-def page_match(url: str, title: str, target: str) -> int:
+def _page_match(url: str, title: str, target: str) -> int:
     """Only the final route segment identifies the page, never the mount or host."""
     if (
         not target
@@ -119,7 +119,7 @@ def search_nodes(
     if not terms:
         terms = [needle]
 
-    target = page_query(needle)
+    target = _page_query(needle)
     short_word = (
         re.compile(rf"(?:^|[\W_]){needle}(?:$|[\W_])")
         if re.fullmatch(r"[a-z0-9]{2,4}", needle)
@@ -170,7 +170,7 @@ def search_nodes(
         toc_l = " ".join(entry.text for entry in node.toc).lower()
 
         # Admit route-only matches before the lexical shortlist is truncated.
-        page = page_match(node.url, node.title, target)
+        page = _page_match(node.url, node.title, target)
         score = 32 * page
         if not page and " " in target:
             leaf = _page_leaf(node.url)

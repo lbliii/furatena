@@ -11,7 +11,7 @@ from kida.template import Markup
 from furatena.catalog.access import AccessPermission, AccessSubject, accessible_nodes
 from furatena.catalog.catalog_nav import section_label
 from furatena.catalog.safe_html import trusted_escaped_markup
-from furatena.catalog.search import page_match, page_query
+from furatena.catalog.search import _page_match, _page_query
 from furatena.catalog.semantic import HybridHit, HybridSearchResult, hybrid_search
 
 if TYPE_CHECKING:
@@ -741,10 +741,10 @@ def hybrid_search_hits(
     # Keep explicit page requests at the top of the page. A semantic
     # chunk can point to an unrelated passage on the same authorized page.
     needle = query.strip().casefold()
-    target = page_query(needle)
+    target = _page_query(needle)
     resolved = []
     for hit in result.hits:
-        if hit.node.title.casefold() == needle or page_match(hit.node.url, hit.node.title, target):
+        if hit.node.title.casefold() == needle or _page_match(hit.node.url, hit.node.title, target):
             if not hit.anchor:
                 hit = replace(hit, chunk_id=None)
         elif not hit.node.meta.get("api_operation"):
@@ -762,7 +762,7 @@ def hybrid_search_hits(
 def _destination_rank(title: str, url: str, heading: str, needle: str, target: str) -> int:
     if title.casefold() == needle:
         return 0
-    page = page_match(url, title, target)
+    page = _page_match(url, title, target)
     if page == 2:
         return 1
     if heading.strip().casefold() == needle:
@@ -842,7 +842,7 @@ def build_search_page_cards(
     if preserve_rank:
         return cards
     needle = query.strip().casefold()
-    target = page_query(needle)
+    target = _page_query(needle)
     cards.sort(
         key=lambda card: (
             _destination_rank(
