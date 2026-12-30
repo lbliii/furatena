@@ -89,7 +89,15 @@ PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py preview
 PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py preview --set='--ink=light-dark(#21335e,#d7e3ff)'
 PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py record
 PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py check
+PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py stress
 ```
+
+The stress check uses `[tool.plume.stress]` to exercise compact and roomy themes.
+Adjust the shared reader spacing steps and the 8px and 1rem radius stops to test the layout. The reader and site keep independent font stacks.
+Review `.plume-theme/stress/index.html` or the PR's `theme-stress` artifact.
+The check covers overflow, clipping, contrast on solid backgrounds, heading emphasis
+and keyboard focus. Check artwork and reading order by eye. Use `"$PLUME" css --sprawl`
+to review repeated and rarely used tokens before consolidating them.
 
 Use the same isolated Plume installation to trace CSS changes from the repository root.
 

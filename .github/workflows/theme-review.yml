@@ -31,6 +31,7 @@ jobs:
   screens:
     name: Plume
     if: ${{ !github.event.pull_request.draft }}
-    uses: lbliii/plume/.github/workflows/theme-review.yml@b821af3886223081dbe269a009f2e674178a0312
+    uses: lbliii/plume/.github/workflows/theme-review.yml@f8105f78a19d5b33d72944ada66980e091dd9e47
     with:
+      stress: true
       python: '3.14t'
