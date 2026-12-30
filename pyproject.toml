@@ -249,6 +249,17 @@ dev = [
     "import-linter>=2.18",
 ]
 
+[tool.plume.design]
+include = [
+    "app/theme/site",
+    "app/presentation/showcase/styles",
+    "app/site_templates",
+    "src/furatena/themes",
+    "src/furatena/catalog/browser_assets/css",
+    "src/furatena/catalog/settings_assets",
+    "src/furatena/catalog/_templates",
+]
+
 [tool.plume.theme]
 widths = [390, 1280]
 height = 844

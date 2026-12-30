@@ -77,6 +77,20 @@ PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py record
 PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py check
 ```
 
+Use the same isolated Plume installation to trace CSS changes from the repository root.
+
+```sh
+"$PLUME" css --impact=--ink
+"$PLUME" css --json > /tmp/furatena-css.json
+```
+
+The CSS graph and theme preview share the source list in `[tool.plume.design]`.
+The selection covers both packaged reader themes, catalog assets and public site styles. Several themes own an ink definition. Pick the intended file and scope before editing.
+The preview report shows potential consumers alongside the rendered differences.
+Use `--at FILE:LINE:COLUMN` with `--set=--ink=VALUE` and a new
+`--output .plume-theme/trial` directory to test a source edit without overwriting the originals.
+
+
 Each run builds a fresh public export in a temporary directory and serves it on loopback.
 Set `FURA_THEME_EXPORT` to reuse a known public build while trying several palettes.
 Unset it before checking new source edits. The homepage and reader use the shared
