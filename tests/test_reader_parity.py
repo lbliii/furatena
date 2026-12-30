@@ -1491,6 +1491,48 @@ def test_search_section_pickers_fit_the_reader(page: Page, width: int) -> None:
 
 @pytest.mark.browser
 @pytest.mark.browser_full
+@pytest.mark.browser_responsive
+def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path: Path) -> None:
+    # Branded sites like Milo use the Docs layout without Vanilla's CSS.
+    from tests.test_builtin_layouts import _write_site
+
+    root, _ = _write_site(tmp_path)
+    with (root / "docs.yaml").open("a") as stream:
+        stream.write("\npresentation:\n  layout: docs\n")
+    for section in ("tutorials", "guides"):
+        folder = root / "content" / section
+        folder.mkdir()
+        (folder / "_index.md").write_text(f"---\ntitle: Install {section}\n---\nInstall now.")
+    args = ["--app-root", str(root), "build", "--full", "--base-path", "/manual"]
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        result = worker.submit(run_command, args).result()
+    assert result is None or result.ok, result
+    tab = browser.new_page(viewport={"width": 390, "height": 700}, has_touch=True)
+    try:
+        _serve_export(tab, root / "public")
+        _visit(tab, "search/?q=install")
+        picker = tab.locator("#search-page-section")
+        rail = tab.locator(".search-shell-scope-rail")
+        expect(picker).to_be_visible()
+        picker.select_option("guides")
+        expect(tab).to_have_url(re.compile(r"section=guides"))
+        for width in (1280, 1024, 320):
+            tab.set_viewport_size({"width": width, "height": 700})
+            expect(picker).to_have_value("guides")
+            if width > 1024:
+                expect(picker).to_be_hidden()
+                expect(rail).to_be_visible()
+                expect(tab.locator(".search-discovery__nav")).to_be_hidden()
+                expect(rail.locator('[aria-current="true"]')).to_contain_text("Guides")
+            else:
+                expect(picker).to_be_visible()
+                expect(rail).to_be_hidden()
+    finally:
+        tab.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
 @pytest.mark.browser_smoke
 def test_quick_search_opens_first_static_match_and_short_outline(page: Page) -> None:
     _visit(page, "docs/get-started/")

@@ -1022,6 +1022,14 @@
     min-width: 0;
     max-width: 100%;
   }
+  /* Keep one section control. The form still submits the current section
+     while the desktop rail is visible. The base drawer includes 1024px. */
+  @media (width > 1024px) {
+    #page-root .chirp-theme-search-layout:has(.search-shell-scope-rail__item) {
+      & .search-workspace__scope,
+      & .search-discovery__block:has(.search-discovery__hint + .search-discovery__nav) { display: none; }
+    }
+  }
   /* Search lives outside #page-root, so resolve the pack palette here too. */
   .fura-root #search-modal {
     --color-primary: var(--accent, var(--fura-accent, LinkText));
@@ -1092,7 +1100,7 @@
         content: "#" / ""; width: 16px; flex: none;
         font-family: var(--mono, monospace); text-align: center; color: var(--color-primary);
       }
-      &:is(:hover, :focus-visible, .is-active) { background: var(--option-fill); }
+      &:is(:active, :focus-visible, .is-active) { background: var(--option-fill); }
     }
     .search-modal__results { min-height: 0; overscroll-behavior: contain; }
     .search-modal__empty:has(.docs-section-shortcuts) { padding: .25rem; }
@@ -1128,7 +1136,14 @@
     .search-modal__result-link:is(.is-active, [aria-selected=true]) {
       box-shadow: inset 3px 0 var(--color-primary);
     }
-    :is(.search-modal__close, .search-modal__result-link):is(:hover, :focus-visible, .is-active) {
+    /* Touch browsers may keep :hover at the old pointer location after
+       a preview or a command replaces the list. */
+    @media (hover: hover) {
+      :is(.search-modal__close, .search-modal__result-link):hover {
+        background: var(--option-fill); color: var(--color-text-primary);
+      }
+    }
+    :is(.search-modal__close, .search-modal__result-link):is(:active, :focus-visible, .is-active) {
       background: var(--option-fill);
       color: var(--color-text-primary);
     }
