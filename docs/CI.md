@@ -77,6 +77,13 @@ defaults in the settings stylesheet.
 
 ### Preview theme changes
 
+After setting up the development environment, run `./studio.sh` from the
+repository root. It uses uv to prepare the same Plume revision as visual review
+and install Chromium, or uses your `PLUME` executable if set. Click an element,
+open **Trace styles** and select a token. Use **Compare live** to see
+the homepage and a dark reader while editing. Undo or reset to discard a trial.
+Only **Review** followed by **Apply to source** writes local CSS. Stop with Ctrl-C.
+
 Use the Plume CLI from a separate environment with its `visual` extra and Chromium.
 Set `PLUME` to that executable. For example, from the Plume source checkout run
 `uv venv --python 3.14 .venv-visual`, then
@@ -762,6 +769,13 @@ To reproduce from this checkout with uv and a staged Kida export, run
 uv run --no-project --python 3.14 --with playwright==1.66.0 playwright install chromium
 python3 -I .github/actions/docs-theme-stress/run.py kida /path/to/guide/pages build/kida-stress
 ```
+
+From a library checkout, run `./studio.sh` to build a temporary Pages export
+with its pinned publisher and open the same home and reader matrix in Plume
+Studio. Pass an existing Pages directory to reuse it. The library launchers
+run this action’s standalone `run.py` from the revision pinned in their Pages
+workflow. Local presentation CSS can be reviewed and patched. Shared assets
+and generated presets are preview-only, including all of Vanilla on Zoomies.
 
 ### Automatic layout checks
 

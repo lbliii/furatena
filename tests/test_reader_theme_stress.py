@@ -72,3 +72,62 @@ def test_stress_reports_survive_a_failed_check() -> None:
     assert "always()" in upload["if"]
     assert upload["with"]["if-no-files-found"] == "error"
     assert upload["with"]["path"].endswith("/docs-theme-stress/")
+
+
+def test_library_studio_separates_owned_and_generated_styles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pages = tmp_path / "pages"
+    (pages / "docs").mkdir(parents=True)
+    (pages / "index.html").write_text("Landing")
+    (pages / "docs/index.html").write_text("Reader")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PLUME", "local-plume")
+    monkeypatch.setattr(sys, "argv", ["run.py", "example", str(pages), "--studio", "--no-open"])
+    calls = []
+
+    def plume(command: list, *, env: dict, check: bool) -> None:
+        assert check and "PYTHON_GIL" not in env
+        assert command[:3] == ["local-plume", "theme", "studio"]
+        assert "--no-open" in command and "--output" not in command
+        assert [command[i + 1] for i, arg in enumerate(command) if arg == "--reference-css"] == [
+            str(pages / "docs-theme"),
+            str(pages / "docs-assets"),
+        ]
+        config = command[command.index("--config") + 1]
+        calls.append(tomllib.loads(config.read_text())["tool"]["plume"].get("design"))
+
+    monkeypatch.setattr(subprocess, "run", plume)
+    runpy.run_path(str(ACTION / "run.py"), run_name="__main__")
+    (tmp_path / "site/presentation").mkdir(parents=True)
+    runpy.run_path(str(ACTION / "run.py"), run_name="__main__")
+    assert calls == [None, {"include": ["site/presentation"]}]
+
+
+def test_studio_stages_a_fresh_export_before_serving(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PLUME", "local-plume")
+    monkeypatch.setattr(sys, "argv", ["run.py", "example", "--studio", "--release-feed"])
+    steps = []
+
+    def run(command: list, *, env: dict, check: bool) -> None:
+        assert check
+        if "fura" in command:
+            assert "--release-feed" in command
+            assert command[command.index("--base-path") + 1] == "/example"
+            steps.append("export")
+        elif "site/verify_pages.py" in command:
+            pages = Path(env["FURA_OUTPUT_ROOT"]) / "pages"
+            (pages / "docs").mkdir(parents=True)
+            (pages / "index.html").write_text("Landing")
+            (pages / "docs/index.html").write_text("Reader")
+            steps.append("stage")
+        else:
+            assert command[:3] == ["local-plume", "theme", "studio"]
+            steps.append("serve")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    runpy.run_path(str(ACTION / "run.py"), run_name="__main__")
+    assert steps == ["export", "stage", "serve"]
