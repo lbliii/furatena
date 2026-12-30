@@ -808,21 +808,22 @@
       (shortcuts[next] || els.input).focus();
     });
     // Only filter suggestions already returned by the authorized search surface.
-    var filters = document.createElement("div");
-    filters.className = "search-suggestion-filters";
-    filters.setAttribute("role", "group");
-    filters.setAttribute("aria-label", document.body.dataset.furaLabelFilterSuggestions || "Filter suggestions by section");
-    filters.hidden = true;
-    els.modal.querySelector(".search-modal__header").after(filters);
+    var sectionPicker = document.createElement("select");
+    sectionPicker.className = "search-suggestion-filters";
+    sectionPicker.setAttribute("aria-label", document.body.dataset.furaLabelFilterSuggestions || "Filter suggestions by section");
+    sectionPicker.setAttribute("aria-controls", els.results.id);
+    sectionPicker.hidden = true;
+    els.modal.querySelector(".search-modal__header").after(sectionPicker);
     function groupSuggestions() {
       var links = searchModalResultLinks(els.results);
       var groups = new Map();
-      links.forEach(function (link) {
+      var rows = links.map(function (link) {
         var label = link.querySelector(".search-modal__result-badge")?.textContent.trim();
         if (label) groups.set(label, (groups.get(label) || 0) + 1);
         // Keep badges machine-readable for filtering. Disambiguate similar
         // titles with the parent section, never the domain or export prefix.
-        if (link.matches(".search-answer")) return;
+        var row = {element:link.closest("li") || link, label};
+        if (link.matches(".search-answer")) return row;
         var path = new URL(link.href, location.href).pathname.split("/").filter(Boolean);
         var section = label?.split(" · ")[0].toLowerCase();
         var index = path.findIndex(part => part.replace(/[-_]/g, " ").toLowerCase() === section);
@@ -834,28 +835,22 @@
           parent.textContent = trail.slice(-2).join(" › ").replace(/[-_]/g, " ");
           badge.before(parent);
         }
+        return row;
       });
       if (scopes || groups.size < 2) return;
-      filters.hidden = false;
-      [[null, links.length], ...groups].forEach(function ([label, count]) {
-        var button = document.createElement("button");
-        button.type = "button";
-        button.textContent = (label || "All") + " " + count;
-        button.setAttribute("aria-pressed", String(!label));
-        button.addEventListener("click", function () {
-          closePreview();
-          links.forEach(function (link) {
-            var section = link.querySelector(".search-modal__result-badge")?.textContent.trim();
-            (link.closest("li") || link).hidden = Boolean(label && label !== section);
-          });
-          Array.from(filters.children).forEach(function (item) {
-            item.setAttribute("aria-pressed", String(item === button));
-          });
-          setSearchModalActiveIndex(0);
-          els.input.focus();
-        });
-        filters.append(button);
+      var all = els.modal.dataset.allSections || "All sections";
+      sectionPicker.add(new Option(all + " (" + links.length + ")", ""));
+      groups.forEach(function (count, label) {
+        sectionPicker.add(new Option(label + " (" + count + ")", label));
       });
+      sectionPicker.onchange = function () {
+        closePreview();
+        rows.forEach(function (row) {
+          row.element.hidden = Boolean(sectionPicker.value && sectionPicker.value !== row.label);
+        });
+        setSearchModalActiveIndex(0);
+      };
+      sectionPicker.hidden = false;
     }
     var status = els.modal.querySelector(".search-modal__status");
     var full = els.modal.querySelector("[data-search-all]");
@@ -922,8 +917,9 @@
       var request = ++searchRequest;
       cancelSuggestions();
       els.results.replaceChildren();
-      filters.replaceChildren();
-      filters.hidden = true;
+      sectionPicker.onchange = null;
+      sectionPicker.replaceChildren();
+      sectionPicker.hidden = true;
       setSearchModalActiveIndex(-1);
       if (empty) empty.hidden = Boolean(query);
       var commandMode = !!commands && query.startsWith(">");

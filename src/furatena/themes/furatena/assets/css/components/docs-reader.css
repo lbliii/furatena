@@ -1000,6 +1000,28 @@
     animation: none;
     box-shadow: none;
   }
+  /* Section choices are a single native field, even without a site skin. */
+  .fura-root :is(#search-modal .search-suggestion-filters, #page-root .search-workspace__scope-select) {
+    box-sizing: border-box;
+    /* WebKit ignores min-height on native selects. */
+    height: var(--reader-row);
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 var(--reader-control-gap);
+    font: 500 14px/1.4 var(--interface, system-ui);
+    color: var(--ink, CanvasText);
+    background-color: var(--bg, Canvas);
+    border: 1px solid var(--hair, var(--color-border));
+    border-radius: var(--reader-radius);
+    cursor: pointer;
+    &:hover { border-color: var(--accent, currentColor); }
+    &:focus-visible { outline: var(--reader-focus-ring); outline-offset: 1px; }
+    @media (pointer: coarse), (width < 64rem) { font-size: var(--reader-field-size); }
+  }
+  .fura-root #page-root .search-workspace__scope {
+    min-width: 0;
+    max-width: 100%;
+  }
   /* Search lives outside #page-root, so resolve the pack palette here too. */
   .fura-root #search-modal {
     --color-primary: var(--accent, var(--fura-accent, LinkText));
@@ -1012,7 +1034,7 @@
     color: var(--color-text-primary);
     font-family: var(--interface, system-ui);
 
-    [hidden], .search-modal__status:empty { display: none; }
+    [hidden], .search-modal__result[hidden], .search-modal__status:empty { display: none; }
     .search-modal__container {
       background: var(--card, var(--color-bg-primary));
       border-color: var(--color-border);
@@ -1024,6 +1046,12 @@
       flex: none;
     }
     .search-modal__header { gap: 4px; padding: 6px 10px; }
+    .search-suggestion-filters {
+      flex: none;
+      align-self: flex-start;
+      margin: var(--reader-control-gap) 10px 0;
+      max-width: calc(100% - 20px);
+    }
     .search-modal__input-wrapper {
       min-width: 0; min-height: var(--reader-row); gap: var(--reader-control-gap);
       padding: 0 9px; border-radius: var(--reader-radius);

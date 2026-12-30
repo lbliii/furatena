@@ -26,7 +26,7 @@ input = true
     </svg>
   </button>
 </template>
-<dialog id="search-modal" data-search-edition="{{ active_channel | default('') }}" data-recent-label="{{ t('Recent') }}" class="search-modal" aria-label="{{ t('Search documentation') }}">
+<dialog id="search-modal" data-search-edition="{{ active_channel | default('') }}" data-all-sections="{{ t('All sections') }}" data-recent-label="{{ t('Recent') }}" class="search-modal" aria-label="{{ t('Search documentation') }}">
   <div class="search-modal__backdrop" data-close-modal></div>
   <div class="search-modal__container">
     <header class="search-modal__header">

@@ -244,7 +244,7 @@ def _search(page: Page, root: Path, prefix: str) -> None:
     from playwright.sync_api import expect
 
     dialog = page.locator("#search-modal")
-    field = dialog.get_by_role("combobox")
+    field = dialog.locator("#search-modal-input")
     trigger = page.locator(".nav-search-trigger:visible").first
     if trigger.count():
         trigger.focus()
@@ -254,13 +254,20 @@ def _search(page: Page, root: Path, prefix: str) -> None:
     expect(field).to_be_focused()
     expect(dialog.locator("#search-modal-empty")).to_be_visible()
     field.fill("get")
-    options = dialog.get_by_role("option")
+    options = dialog.get_by_role("listbox").get_by_role("option")
     expect(options.nth(1)).to_be_visible()
     expect(dialog.locator("#search-modal-empty")).to_be_hidden()
     expect(options.first).to_have_attribute("aria-selected", "true")
+    picker = dialog.locator(".search-suggestion-filters")
+    if picker.is_visible() and not picker.evaluate("""el => {
+        const row = parseFloat(getComputedStyle(el).getPropertyValue('--reader-row'));
+        const rect = el.getBoundingClientRect();
+        return rect.height === row && rect.left >= 0 && rect.right <= innerWidth;
+    }"""):
+        raise ValueError("The section picker must fit in one reader row.")
     _contrast(
         page,
-        "#search-modal :is(input,button,.docs-all-results,.search-modal__result-title,.search-modal__result-snippet,.search-modal__result-badge)",
+        "#search-modal :is(input,button,select,.docs-all-results,.search-modal__result-title,.search-modal__result-snippet,.search-modal__result-badge)",
     )
     before = _pixels(options.first.screenshot(animations="disabled"))
     field.press("ArrowDown")

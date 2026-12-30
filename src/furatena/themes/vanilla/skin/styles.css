@@ -783,16 +783,6 @@
 }
 
 @media screen {
-  .fura-root #search-modal .search-suggestion-filters:not([hidden]) {
-    display: flex; overflow: auto; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--vanilla-line);
-    & button {
-      white-space: nowrap; padding: 3px 8px; min-height: var(--reader-target); border-radius: var(--reader-radius); cursor: pointer;
-      font: 550 12px/1.45 var(--interface); text-transform: capitalize;
-      color: var(--vanilla-muted); background: transparent; border: 1px solid var(--vanilla-line);
-      &:is(:hover,[aria-pressed=true]) { background: var(--selection); color: var(--accent); border-color: var(--accent); }
-    }
-  }
-  .fura-root #search-modal .search-modal__result[hidden] { display: none; }
   .fura-root :is(#search-modal,.search-workspace) :is(.search-modal__result-title,.search-product-card__title a):has(.fura-verb) {
     color: var(--ink); font-family: var(--mono); font-size: .96rem;
     & .fura-verb { margin-inline-end: .25rem; }
