@@ -100,7 +100,16 @@ are first-class features.
 
 ## Return Values, Not Response Construction
 
-Route functions return *values*. The framework handles content negotiation based on the type:
+Route functions return *values*. Try this handler on its own to see what Python passes to Chirp.
+
+```python
+def index():
+    return "Hello"
+
+print(index())
+```
+
+In a running app, Chirp chooses a response based on the type. Each line below is a different way to end a handler.
 
 ```python
 return "Hello"                                   # -> 200, text/html

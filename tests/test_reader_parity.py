@@ -91,6 +91,16 @@ def manual(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "~~~javascript\nconsole.log([1, 2].map(n => n * 3).join(','))\n~~~\n\n"
             '~~~python\nprint(sum(range(5)))\n~~~\n\n~~~json\n{"example":true}\n~~~',
         ),
+        (
+            "guides/handlers",
+            "Handler examples",
+            '~~~python\nreturn "Hello"\n~~~\n\n'
+            "~~~py\nfrom chirp import App\nprint(App())\n~~~\n\n"
+            "~~~python\nprint(response.status)\n~~~\n\n"
+            "~~~python\ndef hello():\n    return 42\n~~~\n\n"
+            "~~~js\nconsole.log(window.location)\n~~~\n\n"
+            "~~~python\ndef hello():\n    return 42\n\nprint(hello())\n~~~",
+        ),
         ("guides/two", "Second guide", "Second steps."),
         ("stack/_index", "Resources", ":::{child-cards}\n:columns: 1\n:::{/child-cards}"),
         ("stack/first", "Introduction", "Start here."),
@@ -2313,6 +2323,52 @@ def test_run_isolated_examples(page: Page) -> None:
     expect(result).to_contain_text('"example": true')
     page.keyboard.press("Escape")
     expect(page.locator("iframe[title='Example runtime']")).to_have_count(0)
+
+
+@pytest.mark.browser
+@pytest.mark.browser_full
+@pytest.mark.browser_smoke
+@pytest.mark.parametrize("width", [320, 1280])
+def test_run_requires_a_standalone_example(page: Page, width: int) -> None:
+    # Like the JSON validator, Run applies to the current code in either toolbar.
+    page.set_viewport_size({"width": width, "height": 844})
+    _visit(page, "docs/guides/handlers/")
+    blocks = page.locator(".code-block-wrapper")
+    expect(blocks).to_have_count(6)
+    expect(page.get_by_role("button", name="Run", exact=True)).to_have_count(1)
+    block = blocks.first
+    block.get_by_role("button", name="Edit example").click()
+    editor = block.get_by_label("Edit inline example")
+    expect(editor).to_be_focused()
+    expect(editor).to_have_value(re.compile('return "Hello"'))
+    editor.press("Control+Enter")
+    expect(block.locator(".fura-console")).to_have_count(0)
+    editor.fill('return "Hi"')
+    editor.press("Control+Enter")
+    expect(block.get_by_label("Example output")).to_contain_text("Put return inside a function")
+    editor.fill('print("Hello")')
+    block.get_by_role("button", name="Run").click()
+    expect(block.get_by_label("Example output")).to_have_text("Hello")
+    block.get_by_role("button", name="Reset example").click()
+    expect(block.get_by_role("button", name="Run")).to_have_count(0)
+    block.get_by_role("button", name="Expand code").click()
+    viewer = page.get_by_role("dialog", name="Code example")
+    run = viewer.get_by_role("button", name="Run")
+    expect(run).to_have_count(0)
+    viewer.get_by_role("button", name="Edit").click()
+    draft = viewer.get_by_label("Edit example")
+    draft.fill("print(6 * 7)")
+    draft.press("Control+Enter")
+    expect(viewer.get_by_label("Example output")).to_have_text("42")
+    viewer.get_by_role("button", name="Reset").click()
+    expect(run).to_have_count(0)
+    viewer.get_by_label("Code examples").select_option(index=5)
+    run.click()
+    expect(viewer.get_by_label("Example output")).to_have_text("42")
+    viewer.get_by_role("button", name="Close").click()
+    expect(block.get_by_role("button", name="Expand code")).to_be_focused()
+    expect(block.locator("pre")).to_have_text('return "Hello"')
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 @pytest.mark.browser

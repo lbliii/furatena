@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from contextvars import ContextVar
+from html import unescape
 
 from furatena.catalog.directives.kida_render import render_code_block, trusted_renderer_html
 
@@ -35,7 +36,14 @@ def wrap_code_block(body: str, *, language: str = "", rosettes: bool = False) ->
 
 
 def _wrap_pre(pre: str, language: str, rosettes: bool) -> str:
+    example = ""
+    if language.strip().lower() in {"python", "py"}:
+        from furatena.catalog.docs_contracts import python_example_runtime
+
+        # Rosettes escapes source text before wrapping tokens in spans.
+        example = python_example_runtime(unescape(re.sub(r"<[^>]*>", "", pre)))
     return render_code_block(
+        example=example,
         body=trusted_renderer_html(pre),
         language=_language_label(language),
         rosettes=rosettes,

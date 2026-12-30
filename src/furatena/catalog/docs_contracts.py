@@ -162,6 +162,72 @@ def _missing_inputs(code: str) -> list[str]:
     )
 
 
+# Conservative subset of the packaged WebAssembly interpreter. An importable
+# module need not have all the features of its CPython counterpart.
+_BROWSER_MODULES = frozenset(
+    {
+        "array",
+        "binascii",
+        "cmath",
+        "gc",
+        "heapq",
+        "io",
+        "itertools",
+        "json",
+        "math",
+        "random",
+        "re",
+        "struct",
+        "sys",
+        "time",
+    }
+)
+
+
+def python_example_runtime(code: str) -> str:
+    """Classify published snippets without importing packages or running author code."""
+    if len(code.encode()) > 65536:
+        return "fragment"
+    if code.lstrip().startswith(">>> "):
+        return "project"
+    try:
+        tree = ast.parse(code)
+        # Parsing alone accepts return, break and yield outside their enclosing scopes.
+        compile(tree, "<example>", "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
+        if _missing_inputs(code):
+            return "fragment"
+    except SyntaxError, ValueError, RecursionError, OverflowError:
+        return "fragment"
+
+    runtime = "browser"
+    output = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name not in _BROWSER_MODULES for alias in node.names):
+                runtime = "project"
+        elif isinstance(node, ast.ImportFrom):
+            if node.level or node.module not in _BROWSER_MODULES:
+                runtime = "project"
+        elif isinstance(node, ast.Await):
+            runtime = "project"
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr in {"read_text", "read_bytes", "write_text", "write_bytes"}:
+                return "fragment"
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in {"open", "input"}:
+                return "fragment"
+            if node.func.id == "print":
+                output = True
+    if not output or all(
+        isinstance(
+            stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom)
+        )
+        for stmt in tree.body
+    ):
+        return "fragment"
+    return runtime
+
+
 def _discover(
     path: Path,
     source: str,

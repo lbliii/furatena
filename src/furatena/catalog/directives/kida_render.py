@@ -38,8 +38,10 @@ def trusted_renderer_html(html: str) -> Markup:
 
 
 @lru_cache(maxsize=128)
-def _code_frame(language: str, rosettes: bool, show_copy: bool) -> tuple[str, str] | None:
-    # Only the language and flags affect this bundled partial. The marker is
+def _code_frame(
+    language: str, rosettes: bool, show_copy: bool, example: str = ""
+) -> tuple[str, str] | None:
+    # Only the language, runtime and flags affect this bundled partial. The marker is
     # trusted markup and cannot collide with an autoescaped language label.
     marker = "<pre data-fura-body></pre>"
     frame = render_directive(
@@ -48,6 +50,7 @@ def _code_frame(language: str, rosettes: bool, show_copy: bool) -> tuple[str, st
         language=language,
         rosettes=rosettes,
         show_copy=show_copy,
+        example=example,
     )
     if frame.count(marker) != 1:
         return None
@@ -55,10 +58,12 @@ def _code_frame(language: str, rosettes: bool, show_copy: bool) -> tuple[str, st
     return before, after
 
 
-def render_code_block(body: Markup, *, language: str, rosettes: bool, show_copy: bool) -> str:
+def render_code_block(
+    body: Markup, *, language: str, rosettes: bool, show_copy: bool, example: str = ""
+) -> str:
     """Reuse the rendered Kida wrapper without retaining any page content."""
     if len(language) <= 64 and isinstance(body, Markup):
-        frame = _code_frame(language, rosettes, show_copy)
+        frame = _code_frame(language, rosettes, show_copy, example)
         if frame is not None:
             return "".join((frame[0], body, frame[1]))
     return render_directive(
@@ -67,6 +72,7 @@ def render_code_block(body: Markup, *, language: str, rosettes: bool, show_copy:
         language=language,
         rosettes=rosettes,
         show_copy=show_copy,
+        example=example,
     )
 
 
