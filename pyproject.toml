@@ -272,3 +272,9 @@ reader = { path = "/docs/", ready = "body:has(#docs-sidebar[data-fura-nav-loaded
 [tool.plume.theme.preview]
 "--ink" = "light-dark(#332752, #eee6ff)"
 "--button" = "light-dark(#563496, #c5aaff)"
+
+[tool.plume.stress]
+font = ["--interface", "--book", "--site-font-inter", "--site-font-book"]
+spacing = ["--ui-space-step-px", "--ui-space-step-rem", "--ui-space-step-em"]
+corners = ["--ui-radius-8", "--ui-radius-rem-100"]
+accent = ["--accent", "--button"]
