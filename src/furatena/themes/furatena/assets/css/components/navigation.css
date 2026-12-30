@@ -1,14 +1,14 @@
 .nav-icon {
   flex-shrink: 0;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: var(--size-5);
+  height: var(--size-5);
 }
 
 /* Page Navigation (prev/next links) */
 .page-navigation {
   margin: var(--space-12) 0;
   padding-top: var(--space-8);
-  border-block-start: 1px solid var(--color-border);
+  border-block-start: var(--fura-stroke) solid var(--color-border);
 }
 
 .nav-links {
@@ -26,8 +26,8 @@
 .nav-links:not(:has(.fura-resource-card)) a {
   display: flex;
   flex-direction: column;
-  padding: 1rem;
-  border: 1px solid var(--color-border);
+  padding: var(--space-4);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--radius-lg); /* Increased from 8px to use token (8px) */
   text-decoration: none;
   color: var(--color-text-primary);
@@ -41,7 +41,7 @@
   border-color: var(--color-primary);
   background: var(--color-bg-secondary);
   transform: translate3d(0, calc(-1 * var(--motion-distance-2)), 0);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--ui-depth-menu) var(--ui-shadow-10);
 }
 
 @supports (color: color-mix(in srgb, white, black)) {
@@ -66,9 +66,9 @@
 }
 
 .nav-subtitle {
-  font-size: 0.875rem;
+  font-size: var(--font-size-14);
   color: var(--color-text-secondary);
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
 }
 
 .nav-title {
@@ -81,15 +81,15 @@
 /* Tablet - Side by side but more compact */
 @media (max-width: 768px) {
   .nav-links {
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .nav-links:not(:has(.fura-resource-card)) a {
-    padding: 0.75rem;
+    padding: var(--space-3);
   }
 
   .nav-title {
-    font-size: 0.9375rem;
+    font-size: calc(var(--ui-text-step-rem) * 0.9375);
   }
 }
 
@@ -97,7 +97,7 @@
 @media (max-width: 480px) {
   .nav-links {
     grid-template-columns: 1fr;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .nav-links > .nav-next:only-child {
@@ -117,11 +117,11 @@
   }
 
   .nav-subtitle {
-    font-size: 0.75rem;
+    font-size: var(--font-size-12);
   }
 
   .nav-title {
-    font-size: 0.875rem;
+    font-size: var(--font-size-14);
   }
 }
 
@@ -160,8 +160,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--size-5);
+  block-size: var(--size-5);
   padding: 0;
   border: 0;
   background: transparent;
@@ -170,7 +170,7 @@
   cursor: pointer;
   overflow: visible;
   position: relative;
-  z-index: 1;
+  z-index: var(--ui-layer-raised);
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition: color var(--motion-fast), background-color var(--motion-fast);
@@ -184,8 +184,8 @@
 .chirp-theme-docs-nav__toggle:focus-visible {
   color: var(--fura-accent);
   background: color-mix(in srgb, var(--fura-accent) 10%, transparent);
-  outline: 2px solid var(--fura-accent);
-  outline-offset: 1px;
+  outline: var(--fura-focus-width) solid var(--fura-accent);
+  outline-offset: var(--fura-stroke);
 }
 
 .chirp-theme-docs-nav__section.is-active > .chirp-theme-docs-nav__section-header > .chirp-theme-docs-nav__toggle {
@@ -207,16 +207,16 @@
 }
 
 .chirp-theme-docs-nav__folder svg {
-  inline-size: 0.85rem;
-  block-size: 0.85rem;
+  inline-size: calc(var(--ui-size-step-rem) * 0.85);
+  block-size: calc(var(--ui-size-step-rem) * 0.85);
   overflow: visible;
 }
 
 /* Open-folder flap extends past the default 256 viewBox width — keep it visible
  * in the narrow toggle slot without shrinking the closed-folder glyph. */
 .chirp-theme-docs-nav__folder--open svg {
-  inline-size: 0.82rem;
-  block-size: 0.82rem;
+  inline-size: calc(var(--ui-size-step-rem) * 0.82);
+  block-size: calc(var(--ui-size-step-rem) * 0.82);
 }
 
 /* Default (collapsed): show the closed folder, hide the open folder. */

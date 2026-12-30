@@ -113,11 +113,11 @@ main[role="main"],
    ============================================== */
 
 ::view-transition-old(main-content) {
-  animation: fade-out 180ms ease-out forwards;
+  animation: fade-out var(--ui-duration-180) var(--ui-timing-ease-out) forwards;
 }
 
 ::view-transition-new(main-content) {
-  animation: fade-in 180ms ease-in;
+  animation: fade-in var(--ui-duration-180) var(--ui-timing-ease-in);
 }
 
 /* ==============================================
@@ -164,20 +164,20 @@ main[role="main"],
 
 /* Fade-slide variant - vertical slide with fade (more dynamic) */
 [data-transition-style="fade-slide"] ::view-transition-old(main-content) {
-  animation: fade-slide-out 150ms ease-out forwards;
+  animation: fade-slide-out var(--duration-150) var(--ui-timing-ease-out) forwards;
 }
 
 [data-transition-style="fade-slide"] ::view-transition-new(main-content) {
-  animation: fade-slide-in 150ms ease-in;
+  animation: fade-slide-in var(--duration-150) var(--ui-timing-ease-in);
 }
 
 /* Slide variant - horizontal sliding transitions */
 [data-transition-style="slide"] ::view-transition-old(main-content) {
-  animation: slide-out-left 200ms ease-out forwards;
+  animation: slide-out-left var(--duration-200) var(--ui-timing-ease-out) forwards;
 }
 
 [data-transition-style="slide"] ::view-transition-new(main-content) {
-  animation: slide-in-right 200ms ease-in;
+  animation: slide-in-right var(--duration-200) var(--ui-timing-ease-in);
 }
 
 /* None variant - instant transitions (no animation) */

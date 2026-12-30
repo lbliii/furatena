@@ -81,7 +81,7 @@
   html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-card,
   html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-resource-card {
     box-shadow: var(--fura-effect-card-shadow);
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    transition: box-shadow var(--duration-200) var(--ui-timing-ease), transform var(--duration-200) var(--ui-timing-ease);
   }
 
   html[data-fura-effects-cards="elevated"] .chirp-theme-directive-card.fura-card:hover,

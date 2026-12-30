@@ -133,6 +133,21 @@ def hosted_layout(path: Path, name: str, bindings: dict) -> str:
     return linked.rstrip("\n") + "\n"
 
 
+def reader_motion_css(source: str) -> str:
+    """Bind the pinned Plume Motion defaults to the shared reader scale."""
+    replacements = {
+        "160ms ease-out": "var(--ui-duration-160) var(--ui-timing-ease-out)",
+        "100ms ease-out": "var(--ui-duration-100) var(--ui-timing-ease-out)",
+        "plume-scroll linear": "plume-scroll var(--ui-timing-linear)",
+        "opacity: .35;": "opacity: var(--ui-opacity-35);",
+    }
+    for default, themed in replacements.items():
+        if source.count(default) != 1:
+            raise ValueError(f"Review Plume Motion defaults after compiler change: {default}")
+        source = source.replace(default, themed)
+    return source
+
+
 def compile_pages() -> dict[Path, str]:
     bindings = tomllib.loads((SOURCE / "host.toml").read_text(encoding="utf-8"))
     pages = SOURCE / "pages"
@@ -187,6 +202,8 @@ def compile_pages() -> dict[Path, str]:
     outputs = {}
     for path, (source, _) in motion.assets(timeline=True, layout=True).items():
         ext = Path(path).suffix.lstrip(".")
+        if ext == "css":
+            source = reader_motion_css(source)
         outputs[assets / ext / f"plume-motion.{ext}"] = notice + license_text + "*/\n" + source
     for name, html in layouts.items():
         if name.startswith("catalog/"):

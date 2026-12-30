@@ -103,7 +103,7 @@
        section nav column in the catalog grid. */
     overflow: visible;
     position: relative;
-    z-index: 2;
+    z-index: var(--ui-layer-overlay);
   }
 
   .chirp-theme-doc-catalog-rail .fura-filter-rail,
@@ -119,18 +119,18 @@
   }
 
   body.chirp-theme-shell--rail-only .chirp-theme-docs-layout__main {
-    padding-block-start: 0.75rem;
+    padding-block-start: var(--space-3);
   }
 
   body.chirp-theme-shell--rail-only .chirp-theme-doc-catalog__secondary {
     max-height: 100svh;
-    padding-block-start: 0.75rem;
+    padding-block-start: var(--space-3);
     position: relative;
-    z-index: 1;
+    z-index: var(--ui-layer-raised);
   }
 
   body.chirp-theme-shell--rail-only .chirp-theme-doc-catalog__secondary .version-selector {
-    padding: 0.75rem 0.75rem 0;
+    padding: var(--space-3) var(--space-3) 0;
   }
 
   .chirp-theme-doc-catalog-rail__theme .theme-controls,
@@ -145,16 +145,16 @@
 
   .skip-link {
     position: absolute;
-    inset-inline-start: 1rem;
-    inset-block-start: 1rem;
-    z-index: 10000;
-    padding: 0.5rem 0.75rem;
+    inset-inline-start: var(--space-4);
+    inset-block-start: var(--space-4);
+    z-index: var(--ui-layer-notice);
+    padding: var(--space-2) var(--space-3);
     border-radius: var(--fura-radius-sm, 0.375rem);
     background: var(--fura-accent);
     color: var(--fura-accent-fg, #fff);
     text-decoration: none;
     transform: translateY(-200%);
-    transition: transform 0.15s ease;
+    transition: transform var(--duration-150) var(--ui-timing-ease);
   }
 
   .skip-link:focus {
@@ -173,7 +173,7 @@
   body.fura-surface--app .chirp-theme-shell__header {
     position: sticky;
     top: 0;
-    z-index: 40;
+    z-index: var(--z-40);
     margin-block-start: 0;
     inset-block-start: 0;
   }

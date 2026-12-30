@@ -35,7 +35,7 @@ SOFTWARE.
 
 @media (prefers-reduced-motion: no-preference) {
   :is([data-plume-motion="lift"], [data-plume-motion="press"]):not([data-plume-motion="none"] *) {
-    transition: translate 160ms ease-out, scale 100ms ease-out;
+    transition: translate var(--ui-duration-160) var(--ui-timing-ease-out), scale var(--ui-duration-100) var(--ui-timing-ease-out);
   }
   @media (hover: hover) {
     [data-plume-motion="lift"]:not([data-plume-motion="none"] *):hover { translate: 0 -4px; }
@@ -56,13 +56,13 @@ SOFTWARE.
   }
   @supports (animation-timeline: view()) {
     [data-plume-motion="scroll"]:not([data-plume-motion="none"] *):not(:focus-within) {
-      animation: plume-scroll linear both;
+      animation: plume-scroll var(--ui-timing-linear) both;
       animation-timeline: view();
       animation-range: entry 0% entry 100%;
     }
   }
   @keyframes plume-scroll {
-    from { opacity: .35; translate: 0 var(--plume-distance-rise, 10px); }
+    from { opacity: var(--ui-opacity-35); translate: 0 var(--plume-distance-rise, 10px); }
     to { opacity: 1; translate: 0 0; }
   }
   :root:has([data-plume-navigation="fade"])::view-transition-old(root),

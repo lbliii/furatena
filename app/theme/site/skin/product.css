@@ -62,9 +62,8 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   & {
     margin: 0;
     font:
-      400 16px/1.55 Inter,
-      sans-serif;
-    letter-spacing: -0.015em;
+      var(--font-weight-normal) var(--ui-text-16)/var(--ui-leading-155) var(--site-font-inter);
+    letter-spacing: calc(var(--ui-tracking-step) * -15);
     -webkit-font-smoothing: antialiased;
   }
   a {
@@ -90,20 +89,17 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   [hidden] {
     display: none !important;
   }
-  main:focus {
-    outline: 0;
-  }
   :focus-visible {
-    outline: 2px solid var(--gold);
-    outline-offset: 5px;
+    outline: var(--fura-focus-width) solid var(--gold);
+    outline-offset: calc(var(--ui-rule-step-px) * 5);
   }
   a,
   button,
   summary {
     transition:
-      color 0.15s,
-      background-color 0.15s,
-      transform 0.2s;
+      color var(--duration-150),
+      background-color var(--duration-150),
+      transform var(--duration-200);
   }
   a:hover,
   button:hover,
@@ -111,8 +107,8 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     color: var(--accent);
   }
   .icon {
-    width: 1.2em;
-    height: 1.2em;
+    width: calc(var(--ui-size-step-em) * 1.2);
+    height: calc(var(--ui-size-step-em) * 1.2);
     flex: none;
     vertical-align: middle;
   }
@@ -122,9 +118,9 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .top {
     position: relative;
-    z-index: 5;
+    z-index: var(--ui-layer-5);
     background: var(--top);
-    border-bottom: 1px solid var(--hair);
+    border-bottom: var(--fura-stroke) solid var(--hair);
   }
   .bar,
   .brand,
@@ -153,38 +149,36 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     align-items: center;
   }
   .bar {
-    height: 76px;
-    gap: clamp(40px, 6vw, 100px);
+    height: calc(var(--ui-size-step-px) * 76);
   }
   .brand {
-    gap: 9px;
-    font: 700 25px/1 Outfit;
-    letter-spacing: -0.05em;
+    gap: var(--ui-space-9);
+    font: var(--font-weight-bold) var(--ui-text-25)/1 var(--site-font-outfit);
+    letter-spacing: calc(var(--ui-tracking-step) * -50);
     width: max-content;
   }
   .brand i {
-    width: 35px;
-    height: 35px;
+    width: var(--ui-size-35);
+    height: var(--ui-size-35);
     display: block;
     background: url("ridge.svg") center/contain no-repeat;
   }
   nav {
     display: flex;
-    gap: 34px;
-    font-size: 14px;
-    letter-spacing: -0.015em;
+    font-size: var(--ui-text-14);
+    letter-spacing: calc(var(--ui-tracking-step) * -15);
   }
   nav details {
     position: relative;
   }
   summary,
   .out {
-    gap: 7px;
+    gap: var(--ui-space-7);
   }
   summary .icon,
   .out .icon {
-    width: 14px;
-    opacity: 0.75;
+    width: var(--ui-size-14);
+    opacity: var(--ui-opacity-75);
   }
   details[open] summary .icon {
     transform: rotate(180deg);
@@ -194,18 +188,18 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     top: calc(100% + 18px);
     left: -24px;
     background: var(--card);
-    border: 1px solid var(--hair);
-    border-radius: 14px;
+    border: var(--fura-stroke) solid var(--hair);
+    border-radius: var(--ui-radius-14);
     box-shadow: var(--shadow);
-    padding: 8px;
-    width: 300px;
+    padding: var(--ui-space-8);
+    width: var(--ui-size-300);
   }
   .drop a {
     display: flex;
     align-items: center;
-    padding: 12px;
-    gap: 15px;
-    border-radius: 8px;
+    padding: var(--ui-space-12);
+    gap: var(--ui-space-15);
+    border-radius: var(--ui-radius-8);
   }
   .drop a:hover {
     background: var(--wash);
@@ -213,40 +207,38 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .drop small {
     color: var(--quiet);
     display: block;
-    font-size: 12px;
+    font-size: var(--ui-text-12);
   }
   .drop .icon {
-    width: 21px;
-    height: 21px;
+    width: calc(var(--ui-size-step-px) * 21);
+    height: calc(var(--ui-size-step-px) * 21);
     color: var(--accent);
   }
   .tools {
     margin-left: auto;
-    gap: 19px;
+    gap: var(--ui-space-19);
   }
   .switch,
   .menu {
     display: grid;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    width: var(--ui-size-38);
+    height: var(--ui-size-38);
   }
   .switch svg {
-    width: 20px;
-    height: 20px;
+    width: var(--ui-size-20);
+    height: var(--ui-size-20);
   }
   .btn {
-    gap: 22px;
     color: var(--strong);
     background: var(--button);
-    font-size: 14px;
-    line-height: 1.3;
-    padding: 16px 21px;
-    border-radius: 9px;
-    font-weight: 600;
+    font-size: var(--ui-text-14);
+    line-height: var(--ui-leading-130);
+    padding: var(--ui-space-16) calc(var(--ui-space-step-px) * 21);
+    font-weight: var(--font-weight-semibold);
     justify-content: center;
     max-width: max-content;
-    letter-spacing: -0.02em;
+    letter-spacing: var(--ui-tracking-tight-20);
   }
   .btn:hover {
     color: var(--strong);
@@ -254,10 +246,10 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     transform: translateY(-2px);
   }
   .mini {
-    padding: 11px 16px;
-    gap: 14px;
-    font-size: 13px;
-    border-radius: 8px;
+    padding: var(--ui-space-11) var(--ui-space-16);
+    gap: var(--ui-space-14);
+    font-size: var(--ui-text-13);
+    border-radius: var(--ui-radius-8);
   }
   .gilded-hero,
   .subhero {
@@ -267,10 +259,10 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     overflow: hidden;
   }
   .gilded-hero .wrap {
-    padding-block: clamp(74px, 7.2vw, 116px) 175px;
+    padding-block: clamp(calc(var(--ui-space-step-px) * 74), 7.2vw, calc(var(--ui-space-step-px) * 116)) calc(var(--ui-space-step-px) * 175);
   }
   .subhero .wrap {
-    padding-block: 92px 137px;
+    padding-block: calc(var(--ui-space-step-px) * 92) calc(var(--ui-space-step-px) * 137);
   }
   .label,
   .micro,
@@ -279,23 +271,20 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .result small,
   .base {
     font:
-      500 11px/1.55 ui-monospace,
-      SFMono-Regular,
-      Menlo,
-      monospace;
-    letter-spacing: 0.095em;
+      var(--font-weight-medium) var(--ui-text-11)/var(--ui-leading-155) var(--site-font-system-code);
+    letter-spacing: calc(var(--ui-tracking-step) * 95);
     text-transform: uppercase;
     color: var(--quiet);
   }
   .label {
     color: var(--accent);
-    gap: 11px;
-    letter-spacing: 0.13em;
-    font-size: 11px;
+    gap: var(--ui-space-11);
+    letter-spacing: calc(var(--ui-tracking-step) * 130);
+    font-size: var(--ui-text-11);
   }
   .label .icon {
-    width: 17px;
-    height: 17px;
+    width: var(--ui-size-17);
+    height: var(--ui-size-17);
     color: var(--gold);
   }
   h1,
@@ -309,115 +298,112 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   h2,
   h3,
   strong {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
   h1,
   h2 {
-    line-height: 1.045;
-    letter-spacing: -0.065em;
+    line-height: var(--ui-leading-104-5);
+    letter-spacing: calc(var(--ui-tracking-step) * -65);
   }
   h1 {
-    font-size: clamp(58px, 5.6vw, 86px);
-    margin: 25px 0 25px;
+    font-size: clamp(calc(var(--ui-text-step-px) * 58), 5.6vw, calc(var(--ui-text-step-px) * 86));
+    margin: calc(var(--ui-space-step-px) * 25) 0 calc(var(--ui-space-step-px) * 25);
   }
   em {
     font:
-      italic 1.08em/0.98 Georgia,
-      "Times New Roman",
-      serif;
+      italic var(--ui-text-em-108)/var(--ui-leading-98) var(--site-font-book);
     color: var(--glow);
-    letter-spacing: -0.052em;
   }
   p {
     color: var(--quiet);
-    line-height: 1.65;
+    line-height: var(--ui-leading-165);
   }
   .lead {
-    font-size: clamp(17px, 1.37vw, 20px);
+    font-size: clamp(var(--ui-text-17), 1.37vw, var(--ui-text-20));
     max-width: 530px;
-    letter-spacing: -0.022em;
-    line-height: 1.58;
+    letter-spacing: calc(var(--ui-tracking-step) * -22);
+    line-height: var(--ui-leading-158);
     color: color-mix(in srgb, var(--ink) 85%, transparent);
   }
   .actions {
-    margin-top: 34px;
-    gap: 30px;
+    margin-top: calc(var(--ui-space-step-px) * 34);
+    gap: var(--ui-space-30);
   }
   .textlink,
   .source {
-    font-size: 14px;
-    font-weight: 600;
-    gap: 10px;
+    font-size: var(--ui-text-14);
+    font-weight: var(--font-weight-semibold);
+    gap: var(--ui-space-10);
     width: fit-content;
   }
   .textlink .icon,
   .source .icon {
-    width: 16px;
+    width: var(--ui-size-16);
   }
   .proof {
     position: relative;
-    margin-top: -86px;
+    margin-top: calc(var(--ui-space-step-px) * -86);
   }
   .frame {
     background: var(--card);
-    border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--hair));
-    border-radius: 17px;
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--accent) 25%, var(--hair));
+    border-radius: calc(var(--ui-radius-step-px) * 17);
     box-shadow: var(--shadow);
     overflow: hidden;
   }
   .framebar {
-    padding: 0 29px;
-    gap: 17px;
-    border-bottom: 1px solid var(--hair);
-    height: 64px;
-    font-size: 14px;
-    background: linear-gradient(105deg, #79eab706, transparent);
+    padding: 0 calc(var(--ui-space-step-px) * 29);
+    gap: var(--ui-space-17);
+    border-bottom: var(--fura-stroke) solid var(--hair);
+    height: var(--ui-size-64);
+    font-size: var(--ui-text-14);
+    background: linear-gradient(105deg, var(--site-frame-glaze), transparent);
   }
   .framebar > span {
-    gap: 12px;
+    gap: var(--ui-space-12);
   }
   .framebar .icon {
     color: var(--accent);
-    height: 22px;
-    width: 22px;
+    height: var(--ui-size-22);
+    width: var(--ui-size-22);
   }
   .crumb {
     color: var(--quiet);
   }
   .framebar small {
     margin-left: auto;
-    letter-spacing: 0.05em;
-    border: 1px solid var(--hair);
-    padding: 4px 9px;
-    border-radius: 5px;
-    font-size: 10px;
+    letter-spacing: var(--ui-tracking-wide-50);
+    border: var(--fura-stroke) solid var(--hair);
+    padding: var(--ui-space-4) var(--ui-space-9);
+    border-radius: var(--ui-radius-5);
+    font-size: var(--ui-text-10);
   }
   .report {
     display: grid;
     grid-template-columns: 30% 1fr;
-    min-height: 345px;
+    min-height: calc(var(--ui-size-step-px) * 345);
   }
   .qlist {
     display: flex;
     flex-direction: column;
-    padding: 30px 18px;
-    border-right: 1px solid var(--hair);
-    gap: 4px;
+    padding: var(--ui-space-30) var(--ui-space-18);
+    border-right: var(--fura-stroke) solid var(--hair);
+    gap: var(--ui-space-4);
   }
   .qlist .micro {
-    margin: 0 12px 10px;
+    margin: 0 var(--ui-space-12) var(--ui-space-10);
   }
   .qlist label {
-    font-size: 14px;
-    gap: 12px;
-    padding: 14px;
-    border-radius: 8px;
+    font-size: var(--ui-text-14);
+    gap: var(--ui-space-12);
+    padding: var(--ui-space-14);
+    border-radius: var(--ui-radius-8);
     text-align: left;
   }
   .qlist label .icon {
     color: var(--gold);
-    width: 18px;
-    height: 18px;
+    width: var(--ui-size-18);
+    height: var(--ui-size-18);
   }
   .qlist label:first-of-type .icon {
     color: var(--accent);
@@ -437,17 +423,17 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .qa,
   .fura-tab-panel {
-    padding: 32px 42px;
+    padding: var(--ui-space-32) var(--ui-space-42);
     min-width: 0;
   }
   .result {
     justify-content: space-between;
-    margin-bottom: 19px;
+    margin-bottom: var(--ui-space-19);
   }
   .result span {
-    font-size: 13px;
-    gap: 7px;
-    font-weight: 600;
+    font-size: var(--ui-text-13);
+    gap: var(--ui-space-7);
+    font-weight: var(--font-weight-semibold);
   }
   .ok,
   .source,
@@ -458,15 +444,15 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     color: var(--gold);
   }
   .result small {
-    font-size: 10px;
+    font-size: var(--ui-text-10);
   }
   h3 {
-    font-size: 23px;
-    letter-spacing: -0.04em;
-    line-height: 1.3;
+    font-size: var(--ui-text-23);
+    letter-spacing: var(--ui-tracking-tight-40);
+    line-height: var(--ui-leading-130);
   }
   .qa h3 {
-    font-size: clamp(19px, 1.65vw, 24px);
+    font-size: clamp(var(--ui-text-19), 1.65vw, calc(var(--ui-text-step-px) * 24));
     max-width: 660px;
   }
   .qa p,
@@ -474,33 +460,30 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .tiles p,
   .steps p,
   footer p {
-    font-size: 15px;
-    margin-top: 11px;
+    font-size: var(--ui-text-15);
+    margin-top: var(--ui-space-11);
   }
   .code {
     background: var(--code);
-    border: 1px solid #b9f7d821;
-    color: #a3f1d1;
+    border: var(--fura-stroke) solid var(--site-code-rule);
+    color: var(--site-code-ink);
     position: relative;
-    padding: 16px 18px;
-    border-radius: 8px;
-    margin-top: 19px;
+    padding: var(--ui-space-16) var(--ui-space-18);
+    margin-top: var(--ui-space-19);
   }
   code {
     display: block;
     white-space: pre-wrap;
     font:
-      13px/1.65 Menlo,
-      Consolas,
-      monospace;
+      var(--ui-text-13)/var(--ui-leading-165) var(--site-font-console);
     overflow-wrap: anywhere;
     letter-spacing: 0;
   }
   .code:has(button) {
-    padding-inline-end: calc(var(--reader-touch) + .75rem);
+    padding-inline-end: calc(var(--reader-touch) + var(--space-3));
   }
   .code button {
-    color: #add4c9;
+    color: var(--site-code-action);
     position: absolute;
     right: 6px;
     top: 6px;
@@ -509,32 +492,32 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     display: grid; place-items: center; padding: 0;
     border-radius: var(--reader-radius);
     &:is(:hover,:focus-visible) { background: color-mix(in srgb, currentColor 12%, transparent); }
-    &:focus-visible { outline: 2px solid currentColor; }
+    &:focus-visible { outline: var(--fura-focus-width) solid currentColor; }
   }
   .source {
-    margin-top: 20px;
-    font-size: 13px;
-    gap: 7px;
+    margin-top: var(--ui-space-20);
+    font-size: var(--ui-text-13);
+    gap: var(--ui-space-7);
   }
   .source:hover,
   .textlink:hover {
     text-decoration: underline;
-    text-underline-offset: 4px;
+    text-underline-offset: var(--ui-stroke-wide);
   }
   .caption {
-    font-size: 12px;
-    margin-top: 16px;
+    font-size: var(--ui-text-12);
+    margin-top: var(--ui-space-16);
     text-align: center;
   }
   h2 {
-    font-size: clamp(38px, 3.6vw, 58px);
-    margin: 19px 0 22px;
-    line-height: 1.08;
+    font-size: clamp(calc(var(--ui-text-step-px) * 38), 3.6vw, calc(var(--ui-text-step-px) * 58));
+    margin: var(--ui-space-19) 0 var(--ui-space-22);
+    line-height: var(--ui-leading-108);
   }
   .index,
   .last,
   .study {
-    padding-block: 112px;
+    padding-block: calc(var(--ui-space-step-px) * 112);
   }
   .index h2 {
     max-width: 660px;
@@ -542,65 +525,65 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .tiles {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    margin-top: 50px;
-    gap: 0 78px;
+    margin-top: calc(var(--ui-space-step-px) * 50);
+    gap: 0 calc(var(--ui-space-step-px) * 78);
   }
   .tiles a {
-    padding: 35px 0 42px;
-    border-top: 1px solid var(--hair);
+    padding: calc(var(--ui-space-step-px) * 35) 0 var(--ui-space-42);
+    border-top: var(--fura-stroke) solid var(--hair);
   }
   .tiles a > .icon {
-    width: 26px;
-    height: 26px;
+    width: calc(var(--ui-size-step-px) * 26);
+    height: calc(var(--ui-size-step-px) * 26);
     color: var(--accent);
   }
   .tiles h3 {
-    margin-top: 22px;
+    margin-top: var(--ui-space-22);
     justify-content: space-between;
   }
   .tiles h3 .icon {
-    width: 22px;
+    width: var(--ui-size-22);
   }
   .band {
     background: var(--wash);
-    border-block: 1px solid var(--hair);
+    border-block: var(--fura-stroke) solid var(--hair);
   }
   .usegrid,
   .study {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 78px;
+    gap: calc(var(--ui-space-step-px) * 78);
   }
   .usegrid,
   .steps,
   .next {
-    padding-block: 84px;
+    padding-block: calc(var(--ui-space-step-px) * 84);
   }
   .list a {
-    padding: 19px 0;
-    border-bottom: 1px solid var(--hair);
-    gap: 16px;
-    font-size: 18px;
+    padding: var(--ui-space-19) 0;
+    border-bottom: var(--fura-stroke) solid var(--hair);
+    gap: var(--ui-space-16);
+    font-size: var(--ui-text-18);
   }
   .list a:first-child {
-    border-top: 1px solid var(--hair);
+    border-top: var(--fura-stroke) solid var(--hair);
   }
   .list .icon:first-child {
     color: var(--accent);
   }
   .list .icon:last-child {
     margin-left: auto;
-    width: 18px;
+    width: var(--ui-size-18);
   }
   .last p {
     max-width: 470px;
-    font-size: 18px;
+    font-size: var(--ui-text-18);
   }
   .last .btn {
-    margin-top: 30px;
+    margin-top: var(--ui-space-30);
   }
   .subhero h1 {
-    font-size: clamp(52px, 5.05vw, 78px);
+    font-size: clamp(calc(var(--ui-text-step-px) * 52), 5.05vw, calc(var(--ui-text-step-px) * 78));
   }
   .study {
     align-items: center;
@@ -610,50 +593,50 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     min-width: 0;
   }
   .study h2 {
-    font-size: clamp(38px, 3.2vw, 51px);
+    font-size: clamp(calc(var(--ui-text-step-px) * 38), 3.2vw, calc(var(--ui-text-step-px) * 51));
   }
   .study > div > p {
-    font-size: 18px;
+    font-size: var(--ui-text-18);
   }
   .fura-tab-list {
-    border-bottom: 1px solid var(--hair);
-    gap: 8px;
-    padding: 14px 18px;
+    border-bottom: var(--fura-stroke) solid var(--hair);
+    gap: var(--ui-space-8);
+    padding: var(--ui-space-14) var(--ui-space-18);
   }
   .fura-tab {
-    font-size: 14px;
-    padding: 8px 15px;
-    border-radius: 7px;
+    font-size: var(--ui-text-14);
+    padding: var(--ui-space-8) var(--ui-space-15);
+    border-radius: var(--ui-radius-7);
   }
   .fura-tab[aria-selected="true"] {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
   .fura-tab-panel {
-    min-height: 286px;
-    padding: 31px;
+    min-height: calc(var(--ui-size-step-px) * 286);
+    padding: calc(var(--ui-space-step-px) * 31);
   }
   .path {
-    gap: 10px;
-    margin-bottom: 22px;
-    font-size: 10px;
+    gap: var(--ui-space-10);
+    margin-bottom: var(--ui-space-22);
+    font-size: var(--ui-text-10);
   }
   .path .icon {
-    width: 17px;
-    height: 17px;
+    width: var(--ui-size-17);
+    height: var(--ui-size-17);
   }
   .example .code {
-    margin-top: 23px;
+    margin-top: calc(var(--ui-space-step-px) * 23);
   }
   .steps {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 53px;
+    gap: calc(var(--ui-space-step-px) * 53);
   }
   .micro {
     color: var(--accent);
   }
   .steps h3 {
-    margin-top: 20px;
+    margin-top: var(--ui-space-20);
   }
   .next {
     justify-content: space-between;
@@ -662,23 +645,23 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     margin-bottom: 0;
   }
   .next h2 .icon {
-    width: 0.8em;
-    margin-left: 22px;
+    width: calc(var(--ui-size-step-em) * 0.8);
+    margin-left: var(--ui-space-22);
   }
   footer {
-    border-top: 1px solid var(--hair);
+    border-top: var(--fura-stroke) solid var(--hair);
   }
   footer > .wrap:first-child {
     display: grid;
     grid-template-columns: 1.5fr 1fr 1fr 1fr;
-    gap: 45px;
-    padding: 58px 0;
+    gap: calc(var(--ui-space-step-px) * 45);
+    padding: calc(var(--ui-space-step-px) * 58) 0;
   }
   footer a:not(.brand),
   footer strong {
     display: block;
-    font-size: 14px;
-    margin-bottom: 12px;
+    font-size: var(--ui-text-14);
+    margin-bottom: var(--ui-space-12);
   }
   footer a:not(.brand) {
     color: var(--quiet);
@@ -687,13 +670,13 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     color: var(--accent);
   }
   footer strong {
-    margin-bottom: 20px;
+    margin-bottom: var(--ui-space-20);
   }
   .base {
     justify-content: space-between;
-    padding: 23px 0;
-    border-top: 1px solid var(--hair);
-    font-size: 10px;
+    padding: calc(var(--ui-space-step-px) * 23) 0;
+    border-top: var(--fura-stroke) solid var(--hair);
+    font-size: var(--ui-text-10);
   }
   @media (max-width: 1100px) {
     .wrap {
@@ -703,24 +686,24 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       grid-template-columns: 32% 1fr;
     }
     .qlist {
-      padding: 24px 10px;
+      padding: var(--ui-space-24) var(--ui-space-10);
     }
     .qa {
-      padding: 28px;
+      padding: calc(var(--ui-space-step-px) * 28);
     }
     .bar {
-      gap: 45px;
+      gap: calc(var(--ui-space-step-px) * 45);
     }
     nav {
-      gap: 25px;
+      gap: calc(var(--ui-space-step-px) * 25);
     }
     .study,
     .usegrid,
     .tiles {
-      column-gap: 42px;
+      column-gap: var(--ui-space-42);
     }
     .steps {
-      gap: 26px;
+      gap: var(--ui-space-26);
     }
     .art {
       background-size:
@@ -745,14 +728,14 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       width: 90%;
     }
     .bar {
-      height: 66px;
-      gap: 15px;
+      height: calc(var(--ui-size-step-px) * 66);
+      gap: var(--ui-space-15);
     }
     .menu {
       display: grid;
     }
     .tools {
-      gap: 11px;
+      gap: var(--ui-space-11);
     }
     nav {
       display: none;
@@ -760,9 +743,9 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       left: 0;
       right: 0;
       top: 100%;
-      padding: 14px 5% 26px;
+      padding: var(--ui-space-14) 5% var(--ui-space-26);
       background: var(--top);
-      border-block: 1px solid var(--hair);
+      border-block: var(--fura-stroke) solid var(--hair);
       box-shadow: var(--shadow);
       max-height: 82dvh;
       overflow: auto;
@@ -775,9 +758,9 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     summary {
       display: flex;
       justify-content: space-between;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--hair);
-      font-size: 16px;
+      padding: var(--ui-space-14) 0;
+      border-bottom: var(--fura-stroke) solid var(--hair);
+      font-size: var(--ui-text-16);
     }
     .drop {
       position: static;
@@ -787,31 +770,31 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       padding: 0;
     }
     .drop a {
-      padding: 10px 15px;
+      padding: var(--ui-space-10) var(--ui-space-15);
     }
     .drop small {
-      font-size: 11px;
+      font-size: var(--ui-text-11);
     }
     .qlist label {
-      font-size: 13px;
-      padding: 11px 10px;
-      gap: 8px;
+      font-size: var(--ui-text-13);
+      padding: var(--ui-space-11) var(--ui-space-10);
+      gap: var(--ui-space-8);
     }
     .qlist label .icon:last-child {
       display: none;
     }
     .qlist .micro {
-      font-size: 10px;
+      font-size: var(--ui-text-10);
     }
     .report {
       grid-template-columns: 31% 1fr;
     }
     .gilded-hero .wrap,
     .subhero .wrap {
-      padding-block: 68px 172px;
+      padding-block: calc(var(--ui-space-step-px) * 68) calc(var(--ui-space-step-px) * 172);
     }
     .subhero .wrap {
-      padding-bottom: 112px;
+      padding-bottom: calc(var(--ui-space-step-px) * 112);
     }
     .lead {
       max-width: 53vw;
@@ -819,12 +802,12 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     .study,
     .usegrid {
       grid-template-columns: 1fr;
-      gap: 35px;
+      gap: calc(var(--ui-space-step-px) * 35);
     }
     .study,
     .index,
     .last {
-      padding-block: 75px;
+      padding-block: calc(var(--ui-space-step-px) * 75);
     }
     .study > div:first-child {
       max-width: 540px;
@@ -836,77 +819,70 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       max-width: 560px;
     }
     .steps h3 {
-      margin-top: 8px;
+      margin-top: var(--ui-space-8);
     }
     .steps,
     .next,
     .usegrid {
-      padding-block: 58px;
+      padding-block: calc(var(--ui-space-step-px) * 58);
     }
     .fura-tab-list {
       flex-wrap: wrap;
     }
     .fura-tab-panel {
-      min-height: 255px;
+      min-height: calc(var(--ui-size-step-px) * 255);
     }
     footer > .wrap:first-child {
-      gap: 23px;
+      gap: calc(var(--ui-space-step-px) * 23);
       grid-template-columns: 1.3fr 1fr 1fr 1fr;
     }
   }
   @media (max-width: 680px) {
-    .brand {
-      font-size: 21px;
-      gap: 6px;
-    }
     .brand i {
-      width: 29px;
-      height: 29px;
+      width: var(--ui-size-29);
+      height: var(--ui-size-29);
     }
     .mini {
-      padding: 10px 13px;
-      font-size: 12px;
+      padding: var(--ui-space-10) var(--ui-space-13);
+      font-size: var(--ui-text-12);
     }
     .mini .icon {
       display: none;
     }
     .tools {
-      gap: 6px;
+      gap: var(--ui-space-6);
     }
     .switch,
     .menu {
-      width: 32px;
+      width: var(--ui-size-32);
     }
     .bar {
-      height: 62px;
+      height: calc(var(--ui-size-step-px) * 62);
     }
     .gilded-hero h1,
     .subhero h1 {
-      font-size: clamp(33px, 8.3vw, 54px);
-      margin-block: 19px;
-      line-height: 1.09;
+      font-size: clamp(calc(var(--ui-text-step-px) * 33), 8.3vw, calc(var(--ui-text-step-px) * 54));
+      margin-block: var(--ui-space-19);
+      line-height: var(--site-hero-mobile-leading);
     }
     .subhero h1 {
-      font-size: clamp(31px, 7.9vw, 50px);
+      font-size: clamp(calc(var(--ui-text-step-px) * 31), 7.9vw, calc(var(--ui-text-step-px) * 50));
     }
     .label {
-      font-size: 10px;
-      gap: 8px;
+      font-size: var(--ui-text-10);
+      gap: var(--ui-space-8);
     }
     .label .icon {
-      width: 15px;
+      width: var(--ui-size-15);
     }
     .lead {
       max-width: 100%;
-      font-size: 16px;
-      line-height: 1.55;
+      font-size: var(--ui-text-16);
+      line-height: var(--ui-leading-155);
     }
     .gilded-hero .wrap,
     .subhero .wrap {
-      padding-block: 49px clamp(210px, 50vw, 320px);
-    }
-    .subhero .wrap {
-      padding-bottom: clamp(182px, 46vw, 280px);
+      padding-block: calc(var(--ui-space-step-px) * 49) clamp(calc(var(--ui-space-step-px) * 210), 50vw, calc(var(--ui-space-step-px) * 320));
     }
     .gilded-hero,
     .subhero {
@@ -920,31 +896,30 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
         var(--sky) 82% center/cover no-repeat;
     }
     .actions {
-      gap: 18px;
-      margin-top: 24px;
+      gap: var(--ui-space-18);
+      margin-top: var(--ui-space-24);
       flex-wrap: wrap;
     }
     .actions .btn,
     .last .btn,
     .next .btn {
-      font-size: 13px;
-      padding: 14px;
-      gap: 11px;
+      font-size: var(--ui-text-13);
+      padding: var(--ui-space-14);
+      gap: var(--ui-space-11);
     }
     .actions .textlink {
-      font-size: 12px;
-      gap: 5px;
+      font-size: var(--ui-text-12);
+      gap: var(--ui-space-5);
     }
     .actions .icon {
-      width: 14px;
+      width: var(--ui-size-14);
     }
     .proof {
-      margin-top: -43px;
+      margin-top: calc(var(--ui-space-step-px) * -43);
     }
     .framebar {
-      padding: 0 17px;
-      height: 55px;
-      font-size: 14px;
+      height: calc(var(--ui-size-step-px) * 55);
+      font-size: var(--ui-text-14);
     }
     .framebar .crumb {
       display: none;
@@ -953,114 +928,114 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       display: block;
     }
     .qlist {
-      padding: 10px 12px;
-      gap: 2px;
+      padding: var(--ui-space-10) var(--ui-space-12);
+      gap: var(--ui-space-2);
       border: 0;
-      border-bottom: 1px solid var(--hair);
+      border-bottom: var(--fura-stroke) solid var(--hair);
     }
     .qlist .micro {
       display: none;
     }
     .qlist label {
-      padding: 10px;
-      gap: 10px;
+      padding: var(--ui-space-10);
+      gap: var(--ui-space-10);
     }
     .qlist label .icon:last-child {
       display: block;
     }
     .qa,
     .fura-tab-panel {
-      padding: 20px 17px;
+      padding: var(--ui-space-20) var(--ui-space-17);
     }
     .result small {
-      font-size: 9px;
+      font-size: calc(var(--ui-text-step-px) * 9);
     }
     .result span {
-      font-size: 12px;
+      font-size: var(--ui-text-12);
     }
     .qa h3 {
-      font-size: 19px;
+      font-size: var(--ui-text-19);
     }
     .qa p,
     .fura-tab-panel p,
     .tiles p {
-      font-size: 14px;
+      font-size: var(--ui-text-14);
     }
     .code {
-      padding: 14px;
+      padding: var(--ui-space-14);
     }
     .code code {
-      font-size: 12px;
+      font-size: var(--ui-text-12);
     }
     .caption {
-      font-size: 11px;
+      font-size: var(--ui-text-11);
     }
     .tiles {
       grid-template-columns: 1fr;
-      margin-top: 30px;
+      margin-top: var(--ui-space-30);
     }
     .tiles a {
-      padding: 24px 0;
+      padding: var(--ui-space-24) 0;
     }
     .tiles h3 {
-      margin-top: 14px;
+      margin-top: var(--ui-space-14);
     }
     .tiles a > .icon {
-      width: 23px;
-      height: 23px;
+      width: var(--ui-size-23);
+      height: var(--ui-size-23);
     }
     h2,
     .study h2 {
-      font-size: 35px;
+      font-size: calc(var(--ui-text-step-px) * 35);
     }
     h3 {
-      font-size: 21px;
+      font-size: calc(var(--ui-text-step-px) * 21);
     }
     .study,
     .last,
     .index {
-      padding-block: 60px;
+      padding-block: calc(var(--ui-space-step-px) * 60);
     }
     .index {
-      padding-bottom: 38px;
+      padding-bottom: calc(var(--ui-space-step-px) * 38);
     }
     .study > div > p,
     .last p {
-      font-size: 16px;
+      font-size: var(--ui-text-16);
     }
     .study,
     .usegrid {
-      gap: 19px;
+      gap: var(--ui-space-19);
     }
     .fura-tab-list {
-      gap: 4px;
-      padding: 11px;
+      gap: var(--ui-space-4);
+      padding: var(--ui-space-11);
     }
     .fura-tab {
-      font-size: 13px;
-      padding: 7px 10px;
+      font-size: var(--ui-text-13);
+      padding: var(--ui-space-7) var(--ui-space-10);
     }
     .path {
-      letter-spacing: 0.05em;
+      letter-spacing: var(--ui-tracking-wide-50);
     }
     .list a {
-      font-size: 16px;
+      font-size: var(--ui-text-16);
     }
     .next {
       flex-direction: column;
       align-items: flex-start;
-      gap: 29px;
+      gap: calc(var(--ui-space-step-px) * 29);
     }
     footer > .wrap:first-child {
       grid-template-columns: 1fr 1fr;
-      gap: 32px 16px;
-      padding: 40px 0;
+      gap: var(--ui-space-32) var(--ui-space-16);
+      padding: var(--ui-space-40) 0;
     }
     .base {
-      font-size: 9px;
+      font-size: calc(var(--ui-text-step-px) * 9);
     }
     .frame {
-      border-radius: 13px;
+      border-radius: calc(var(--ui-radius-step-px) * 13);
     }
   }
   @media (max-width: 410px) {
@@ -1069,28 +1044,28 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       font-size: 8.15vw;
     }
     .actions {
-      gap: 14px;
+      gap: var(--ui-space-14);
     }
     .actions .btn {
-      font-size: 12px;
-      padding: 13px 12px;
-      gap: 7px;
+      font-size: var(--ui-text-12);
+      padding: var(--ui-space-13) var(--ui-space-12);
+      gap: var(--ui-space-7);
     }
     .brand {
-      font-size: 20px;
+      font-size: var(--ui-text-20);
     }
     .tools {
-      gap: 4px;
+      gap: var(--ui-space-4);
     }
     .mini {
-      padding: 9px 10px;
+      padding: var(--ui-space-9) var(--ui-space-10);
     }
     .lead {
-      font-size: 15px;
+      font-size: var(--ui-text-15);
     }
     .fura-tab {
-      padding: 7px 8px;
-      font-size: 12px;
+      padding: var(--ui-space-7) var(--ui-space-8);
+      font-size: var(--ui-text-12);
     }
     .wrap {
       width: 90%;
@@ -1106,15 +1081,15 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .runs {
     margin-left: auto;
-    border: 1px solid var(--hair);
-    border-radius: 7px;
-    padding: 3px;
+    border: var(--fura-stroke) solid var(--hair);
+    border-radius: var(--ui-radius-7);
+    padding: var(--ui-space-3);
     display: flex;
   }
   .runs label {
-    padding: 5px 12px;
-    font-size: 12px;
-    border-radius: 4px;
+    padding: var(--ui-space-5) var(--ui-space-12);
+    font-size: var(--ui-text-12);
+    border-radius: var(--ui-radius-4);
     color: var(--quiet);
   }
   .runs input:checked + label {
@@ -1134,52 +1109,49 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     color: var(--accent);
   }
   h1 {
-    letter-spacing: -0.058em;
+    letter-spacing: calc(var(--ui-tracking-step) * -58);
   }
   em {
-    letter-spacing: -0.045em;
+    letter-spacing: var(--ui-tracking-tight-45);
   }
   .gilded-hero h1 {
-    font-size: clamp(50px, 5.22vw, 83px);
+    font-size: clamp(calc(var(--ui-text-step-px) * 50), 5.22vw, calc(var(--ui-text-step-px) * 83));
   }
   @media (min-width: 681px) {
     .gilded-hero .wrap {
-      padding-block: clamp(68px, 6.4vw, 102px) 165px;
+      padding-block: clamp(calc(var(--ui-space-step-px) * 68), 6.4vw, calc(var(--ui-space-step-px) * 102)) calc(var(--ui-space-step-px) * 165);
     }
   }
   @media (max-width: 680px) {
-    .gilded-hero .wrap {
-      padding-bottom: clamp(233px, 55vw, 322px);
-    }
     .subhero .wrap {
-      padding-bottom: clamp(220px, 54vw, 308px);
+      padding-bottom: clamp(calc(var(--ui-space-step-px) * 220), 54vw, calc(var(--ui-space-step-px) * 308));
     }
     .runs label {
-      padding: 5px 8px;
-      font-size: 11px;
+      padding: var(--ui-space-5) var(--ui-space-8);
+      font-size: var(--ui-text-11);
     }
     .framebar {
-      gap: 6px;
-      padding: 0 13px;
+      gap: var(--ui-space-6);
+      padding: 0 var(--ui-space-13);
     }
     .framebar > span {
-      gap: 8px;
+      gap: var(--ui-space-8);
     }
     .framebar .icon {
-      width: 18px;
+      width: var(--ui-size-18);
     }
   }
   @media (max-width: 365px) {
     .framebar {
       height: auto;
-      padding-block: 10px;
+      padding-block: var(--ui-space-10);
       flex-wrap: wrap;
     }
     .framebar > span {
-      font-size: 12px;
+      font-size: var(--ui-text-12);
     }
     .runs label {
-      padding: 5px 6px;
+      padding: var(--ui-space-5) var(--ui-space-6);
     }
     .framebar > span .icon {
       display: none;
@@ -1188,7 +1160,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       font-size: 9vw;
     }
     .actions .textlink {
-      font-size: 11px;
+      font-size: var(--ui-text-11);
     }
   }
   .product .subhero .art,
@@ -1199,15 +1171,15 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     display: grid;
     grid-template-columns: 1.16fr 1fr;
     align-items: center;
-    gap: 40px;
-    padding-block: 103px;
+    gap: var(--ui-space-40);
+    padding-block: calc(var(--ui-space-step-px) * 103);
   }
   .product .subhero,
   .case .subhero {
     background: var(--top);
   }
   .product .subhero {
-    border-bottom: 1px solid var(--hair);
+    border-bottom: var(--fura-stroke) solid var(--hair);
     background:
       radial-gradient(
         ellipse at 78% 54%,
@@ -1218,14 +1190,14 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .product h1,
   .case h1 {
-    font-size: clamp(40px, 4.45vw, 68px);
+    font-size: clamp(calc(var(--ui-text-step-px) * 40), 4.45vw, calc(var(--ui-text-step-px) * 68));
   }
   .product .lead {
-    font-size: 18px;
+    font-size: var(--ui-text-18);
     max-width: 510px;
   }
   .product .study {
-    padding-block: 86px;
+    padding-block: calc(var(--ui-space-step-px) * 86);
   }
   .figure {
     position: relative;
@@ -1238,14 +1210,8 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     content: "";
     position: absolute;
     inset: -21% -17%;
-    background: radial-gradient(
-        circle,
-        color-mix(in srgb, var(--accent) 25%, transparent) 0.85px,
-        transparent 1px
-      )
-      center / 18px 18px;
     mask-image: radial-gradient(ellipse, black 32%, transparent 72%);
-    z-index: -1;
+    z-index: var(--ui-layer-behind);
   }
   .figure > svg {
     position: absolute;
@@ -1257,7 +1223,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .figure .dash {
     stroke-dasharray: 4 7;
-    opacity: 0.65;
+    opacity: var(--ui-opacity-65);
   }
   .figure circle {
     fill: var(--accent);
@@ -1267,7 +1233,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .figure circle.ring {
     fill: none;
     stroke: var(--accent);
-    opacity: 0.35;
+    opacity: var(--ui-opacity-35);
     stroke-width: 1;
   }
   .origin,
@@ -1281,11 +1247,11 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     align-items: center;
     gap: 2.5cqw;
     background: var(--card);
-    border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--hair));
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--accent) 38%, var(--hair));
     border-radius: 2.3cqw;
-    box-shadow: 0 13px 35px #0001;
+    box-shadow: 0 calc(var(--ui-shadow-step-px) * 13) calc(var(--ui-shadow-step-px) * 35) var(--ui-shade-67);
     font-size: 3.15cqw;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
   .figure .icon {
     color: var(--accent);
@@ -1332,8 +1298,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .paper small,
   .find small {
     font:
-      400 2.55cqw/1.5 Menlo,
-      monospace;
+      var(--font-weight-normal) 2.55cqw/var(--line-height-normal) var(--site-font-menlo);
     color: var(--quiet);
     margin-left: auto;
   }
@@ -1352,7 +1317,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     align-items: center;
     gap: 2cqw;
     font-size: 2.8cqw;
-    border-bottom: 1px solid var(--hair);
+    border-bottom: var(--fura-stroke) solid var(--hair);
     padding-bottom: 2.8cqw;
   }
   .paper h3 {
@@ -1361,11 +1326,10 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .paper .add,
   .figure code {
     font:
-      400 2.8cqw/1.5 Menlo,
-      monospace;
+      var(--font-weight-normal) 2.8cqw/var(--line-height-normal) var(--site-font-menlo);
   }
   .add {
-    background: #56d9991c;
+    background: var(--site-diff-add);
     color: var(--accent);
     padding: 1cqw;
   }
@@ -1401,13 +1365,13 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .hit2 {
     top: 71%;
-    opacity: 0.9;
+    opacity: var(--ui-opacity-90);
   }
   .hit1 {
     background: var(--wash);
   }
   .case .subhero .wrap {
-    padding-block: 80px 57px;
+    padding-block: calc(var(--ui-space-step-px) * 80) calc(var(--ui-space-step-px) * 57);
     text-align: center;
   }
   .case .label,
@@ -1421,16 +1385,13 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .case .study {
     position: relative;
     isolation: isolate;
-    padding-block: 46px 82px;
+    padding-block: calc(var(--ui-space-step-px) * 46) calc(var(--ui-space-step-px) * 82);
   }
   .case .study:before {
     content: "";
     position: absolute;
     inset: 0 calc(50% - 50vw);
-    z-index: -1;
-    background:
-      linear-gradient(var(--top), rgba(var(--shade), 0.72) 32%, var(--bg)),
-      var(--sky) 88% 50% / cover no-repeat;
+    z-index: var(--ui-layer-behind);
   }
   .case {
     overflow: hidden;
@@ -1446,31 +1407,31 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   @media (max-width: 1000px) {
     .product .subhero .wrap {
-      gap: 10px;
+      gap: var(--ui-space-10);
     }
     .product .lead {
-      font-size: 16px;
+      font-size: var(--ui-text-16);
     }
     .product .actions {
-      gap: 17px;
+      gap: var(--ui-space-17);
     }
     .product .actions .btn {
-      padding: 13px;
-      gap: 7px;
-      font-size: 13px;
+      padding: var(--ui-space-13);
+      gap: var(--ui-space-7);
+      font-size: var(--ui-text-13);
     }
     .product .actions .textlink {
-      font-size: 13px;
+      font-size: var(--ui-text-13);
     }
     .product .subhero .wrap {
-      padding-block: 74px;
+      padding-block: calc(var(--ui-space-step-px) * 74);
     }
   }
   @media (max-width: 820px) {
     .product .subhero .wrap {
       grid-template-columns: 1fr;
-      gap: 42px;
-      padding-block: 55px;
+      gap: var(--ui-space-42);
+      padding-block: calc(var(--ui-space-step-px) * 55);
     }
     .figure {
       width: min(94%, 430px);
@@ -1480,11 +1441,11 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       max-width: 100%;
     }
     .case .subhero .wrap {
-      padding-block: 58px 16px;
+      padding-block: calc(var(--ui-space-step-px) * 58) var(--ui-space-16);
     }
     .case .study,
     .product .study {
-      padding-block: 52px;
+      padding-block: var(--ui-space-52);
     }
     .case .study > div:first-child {
       margin: auto;
@@ -1494,13 +1455,13 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       justify-content: center;
     }
     .case .study .source {
-      margin: 15px auto;
+      margin: var(--ui-space-15) auto;
     }
     .case .lead {
       max-width: 550px;
     }
     .case .study h2 {
-      font-size: 29px;
+      font-size: calc(var(--ui-text-step-px) * 29);
     }
   }
   @media (max-width: 680px) {
@@ -1509,37 +1470,37 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       font-size: 8.45vw;
     }
     .product .subhero .wrap {
-      padding-block: 46px;
+      padding-block: calc(var(--ui-space-step-px) * 46);
     }
     .case .subhero .wrap {
-      padding-block: 52px 12px;
+      padding-block: var(--ui-space-52) var(--ui-space-12);
     }
     .product .lead {
-      font-size: 15px;
+      font-size: var(--ui-text-15);
     }
     .product .actions {
-      gap: 13px;
+      gap: var(--ui-space-13);
     }
     .case .study > div > p {
-      font-size: 15px;
+      font-size: var(--ui-text-15);
     }
     .product .actions .btn,
     .product .actions .textlink {
-      font-size: 12px;
+      font-size: var(--ui-text-12);
     }
   }
   .top .tools {
-    gap: 10px;
+    gap: var(--ui-space-10);
   }
   .bar {
-    gap: clamp(24px, 4.2vw, 68px);
-    height: 70px;
+    gap: clamp(var(--ui-space-24), 4.2vw, calc(var(--ui-space-step-px) * 68));
+    height: calc(var(--ui-size-step-px) * 70);
   }
   nav {
-    gap: 27px;
+    gap: calc(var(--ui-space-step-px) * 27);
   }
   .top .mini {
-    margin-left: 9px;
+    margin-left: var(--ui-space-9);
   }
   .smallDesign {
     display: none;
@@ -1549,32 +1510,32 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 35px;
-    min-height: 36px;
-    font-size: 15px;
-    gap: 6px;
+    min-width: var(--ui-size-35);
+    min-height: var(--ui-size-36);
+    font-size: var(--ui-text-15);
+    gap: var(--ui-space-6);
   }
   .finish {
-    font-size: 13px;
+    font-size: var(--ui-text-13);
     color: var(--gold);
-    padding: 0 7px;
+    padding: 0 var(--ui-space-7);
   }
   .finish .icon {
-    height: 19px;
-    width: 19px;
+    height: var(--ui-size-19);
+    width: var(--ui-size-19);
   }
   .top .switch svg {
-    width: 18px;
-    height: 18px;
+    width: var(--ui-size-18);
+    height: var(--ui-size-18);
   }
   .top .lens .icon {
-    width: 19px;
-    height: 19px;
+    width: var(--ui-size-19);
+    height: var(--ui-size-19);
   }
   .switch,
   .lens,
   .finish {
-    border-radius: 7px;
+    border-radius: var(--ui-radius-7);
   }
   .switch:hover,
   .lens:hover,
@@ -1586,8 +1547,8 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .label:not(:has(.icon))::before {
     content: "";
-    width: 30px;
-    height: 1px;
+    width: calc(var(--ui-size-step-px) * 30);
+    height: var(--ui-hairline);
     background: var(--filament);
   }
   :is(.gilded-hero, .subhero) .art .veil {
@@ -1603,12 +1564,12 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .btn {
     position: relative;
-    border-radius: 7px;
+    border-radius: var(--ui-radius-7);
     box-shadow:
-      0 1px 0 var(--fine),
-      inset 0 1px #ffffff26;
+      var(--ui-depth-highlight) var(--fine),
+      inset 0 var(--ui-shadow-step-px) var(--ui-glint-149);
     overflow: hidden;
-    gap: 16px;
+    gap: var(--ui-space-16);
   }
   .btn::after,
   .frame:before,
@@ -1617,16 +1578,16 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     content: "";
     position: absolute;
     inset: 0 0 auto;
-    height: 1.5px;
+    height: calc(var(--ui-size-step-px) * 1.5);
     background: var(--gilt);
     pointer-events: none;
   }
   .btn::after {
     inset: auto 0 0;
-    opacity: 0.95;
-    transition: background-position 0.45s;
+    opacity: var(--ui-opacity-95);
+    transition: background-position calc(var(--ui-motion-step) * 45);
     background-size: 175% 100%;
-    height: 2px;
+    height: var(--ui-size-2);
   }
   .btn:hover:after {
     background-position: 100%;
@@ -1638,11 +1599,11 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     position: relative;
   }
   .frame:before {
-    height: 1px;
+    height: var(--ui-hairline);
     mask-image: var(--fade);
   }
   :is(.frame, .drop) {
-    border-radius: 12px;
+    border-radius: var(--ui-radius-12);
     border-color: var(--fine);
   }
   .drop {
@@ -1663,13 +1624,13 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   :is(.runs input:checked + label, .fura-tab[aria-selected="true"]) {
     color: var(--gold);
     background: var(--warm);
-    box-shadow: inset 0 -2px var(--filament);
+    box-shadow: inset var(--ui-depth-underline) var(--filament);
   }
   .qlist input:checked + label,
   .side a[aria-current],
   .hits .pointed {
     background: var(--soft);
-    box-shadow: inset 2px 0 var(--filament);
+    box-shadow: inset calc(var(--ui-shadow-step-px) * 2) 0 var(--filament);
     color: var(--accent);
   }
   .qlist input:checked + label .icon:last-child {
@@ -1687,11 +1648,11 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .code button.copied:after {
     content: "✓";
-    color: #ffe69e;
+    color: var(--site-copy-feedback);
   }
   .code {
-    border-radius: 7px;
-    border-left: 2px solid #ccaa68;
+    border-radius: var(--ui-radius-7);
+    border-left: var(--ui-stroke-strong) solid var(--site-code-marker);
   }
   .tiles a {
     position: relative;
@@ -1700,10 +1661,10 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     content: "";
     position: absolute;
     top: -1px;
-    width: 40px;
-    height: 1px;
+    width: var(--ui-size-40);
+    height: var(--ui-hairline);
     background: var(--gilt);
-    transition: width 0.24s;
+    transition: width calc(var(--ui-motion-step) * 24);
   }
   .tiles a:hover:before {
     width: 100%;
@@ -1720,11 +1681,11 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     width: 34%;
     height: 100%;
     top: 0;
-    mask-image: linear-gradient(90deg, transparent, #000 45%);
+    mask-image: linear-gradient(90deg, transparent, var(--ui-black) 45%);
     pointer-events: none;
   }
   .routes > svg g {
-    opacity: 0.32;
+    opacity: var(--ui-opacity-32);
   }
   .routes > svg g.lit {
     opacity: 1;
@@ -1733,12 +1694,12 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     stroke: var(--accent);
     stroke-width: 0.75;
     fill: none;
-    opacity: 0.55;
+    opacity: var(--ui-opacity-55);
   }
   .lit .thread,
   .figure .thread {
     stroke: var(--filament);
-    opacity: 0.76;
+    opacity: var(--ui-opacity-76);
   }
   .thread.pick {
     stroke-width: 1.25;
@@ -1756,8 +1717,8 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     position: absolute;
     inset: 7% -3% 4% 31%;
     background: var(--vignette) 78% 26.6667% / cover;
-    mask-image: radial-gradient(ellipse 57% 59% at 60% 50%, #000 38%, transparent 88%);
-    z-index: -1;
+    mask-image: radial-gradient(ellipse 57% 59% at 60% 50%, var(--ui-black) 38%, transparent 88%);
+    z-index: var(--ui-layer-behind);
   }
   .figure:before {
     background: radial-gradient(circle, var(--fine) 0.8px, transparent 1px) center/16px 16px;
@@ -1774,7 +1735,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   :is(.origin, .paper, .tracks span:first-child, .hit1, .query) {
     border-color: var(--fine);
     box-shadow:
-      inset 2px 0 var(--filament),
+      inset calc(var(--ui-shadow-step-px) * 2) 0 var(--filament),
       var(--shadow);
   }
   :is(.subhero, .steps, .next, .top, footer) {
@@ -1806,11 +1767,11 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .steps > div .micro {
     display: flex;
     align-items: center;
-    gap: 13px;
+    gap: var(--ui-space-13);
   }
   .steps > div .micro:after {
     content: "";
-    height: 1px;
+    height: var(--ui-hairline);
     flex: 1;
     background: linear-gradient(90deg, var(--filament), transparent);
   }
@@ -1822,7 +1783,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     inset: auto auto 9% -2%;
     height: 36%;
     width: 34%;
-    opacity: 0.7;
+    opacity: var(--ui-opacity-70);
   }
   .base > a {
     margin: 0 !important;
@@ -1840,55 +1801,55 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .hits a {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--ui-space-9);
   }
   dialog {
     width: min(620px, 93%);
     background: var(--card);
     color: var(--ink);
-    border: 1px solid var(--fine);
-    border-radius: 14px;
+    border: var(--fura-stroke) solid var(--fine);
+    border-radius: var(--ui-radius-14);
     padding: 0;
-    box-shadow: 0 25px 100px #00161555;
+    box-shadow: 0 calc(var(--ui-shadow-step-px) * 25) calc(var(--ui-shadow-step-px) * 100) var(--site-dialog-shadow);
     overflow: auto;
     max-height: 90dvh;
   }
   dialog::backdrop {
-    background: #0015188a;
+    background: var(--site-dialog-scrim);
     backdrop-filter: blur(6px);
   }
   #gilded-appearance {
     width: min(492px, 94%);
-    padding: 24px;
+    padding: var(--ui-space-24);
   }
   .styles,
   .help {
     justify-content: space-between;
   }
   .styles button {
-    font-size: 25px;
+    font-size: calc(var(--ui-text-step-px) * 25);
     line-height: 1;
-    width: 34px;
+    width: var(--ui-size-34);
   }
   .looks {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin: 22px 0;
+    gap: var(--ui-space-12);
+    margin: var(--ui-space-22) 0;
   }
   .looks button,
   .modes button {
-    border: 1px solid var(--hair);
+    border: var(--fura-stroke) solid var(--hair);
     background: var(--card);
-    padding: 5px;
+    padding: var(--ui-space-5);
     border-radius: var(--curve);
-    font-size: 13px;
+    font-size: var(--ui-text-13);
   }
   .looks i {
     display: block;
     background: var(--sky) 78% 26.67% / cover;
-    height: 78px;
-    border-radius: 5px;
+    height: calc(var(--ui-size-step-px) * 78);
+    border-radius: var(--ui-radius-5);
   }
   .looks [data-look="Gilded"] i {
     background:
@@ -1900,18 +1861,18 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .looks strong {
     display: block;
-    padding: 9px 0 5px;
+    padding: var(--ui-space-9) 0 var(--ui-space-5);
   }
   .modes button {
     flex: 1;
-    padding: 10px;
+    padding: var(--ui-space-10);
   }
   .modes .icon {
-    margin-right: 5px;
+    margin-right: var(--ui-space-5);
   }
   .looks [aria-pressed="true"],
   .modes [aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1px var(--filament);
+    box-shadow: inset var(--ui-depth-ring) var(--filament);
     border-color: var(--filament);
     background: var(--warm);
     color: var(--gold);
@@ -1919,32 +1880,31 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   .chips {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 9px;
-    font-size: 13px;
+    gap: var(--ui-space-9);
+    font-size: var(--ui-text-13);
   }
   .chips i {
     display: block;
-    height: 60px;
-    border-radius: 6px;
-    margin-bottom: 11px;
-    border: 1px solid var(--hair);
+    height: calc(var(--ui-size-step-px) * 60);
+    border-radius: var(--ui-radius-6);
+    margin-bottom: var(--ui-space-11);
+    border: var(--fura-stroke) solid var(--hair);
   }
   .chips small {
     display: block;
     color: var(--quiet);
     font:
-      11px/1.8 Menlo,
-      monospace;
+      var(--ui-text-11)/var(--ui-leading-180) var(--site-font-menlo);
   }
   @media (max-width: 1120px) {
     .bar {
-      gap: 28px;
+      gap: calc(var(--ui-space-step-px) * 28);
     }
     .top .tools {
-      gap: 2px;
+      gap: var(--ui-space-2);
     }
     nav {
-      gap: 20px;
+      gap: var(--ui-space-20);
     }
     .finish span {
       display: none;
@@ -1952,18 +1912,18 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   @media (max-width: 960px) {
     .bar {
-      gap: 22px;
+      gap: var(--ui-space-22);
     }
     .brand {
-      font-size: 22px;
+      font-size: var(--ui-text-22);
     }
     .top .mini {
-      gap: 8px !important;
-      padding: 10px 12px;
+      gap: var(--ui-space-8) !important;
+      padding: var(--ui-space-10) var(--ui-space-12);
     }
     nav {
-      gap: 16px;
-      font-size: 13px;
+      gap: var(--ui-space-16);
+      font-size: var(--ui-text-13);
     }
     .chips {
       grid-template-columns: repeat(3, 1fr);
@@ -1971,20 +1931,20 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   @media (max-width: 870px) {
     .bar {
-      height: 64px;
+      height: var(--ui-size-64);
     }
     .smallDesign {
       display: block;
     }
     .top .tools {
-      gap: 6px;
+      gap: var(--ui-space-6);
     }
     .routes > svg {
       display: none;
     }
     .plate {
       inset: 7% -3% 5% 42%;
-      opacity: 0.5;
+      opacity: var(--ui-opacity-50);
     }
     nav .drop {
       border: none;
@@ -1995,47 +1955,47 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   @media (max-width: 680px) {
     .bar {
-      gap: 5px;
+      gap: var(--ui-space-5);
     }
     .top .tools {
-      gap: 2px;
+      gap: var(--ui-space-2);
     }
     .top .mini {
       margin: 0;
-      padding: 9px 11px;
+      padding: var(--ui-space-9) var(--ui-space-11);
     }
     .lens,
     .finish,
     .menu,
     .switch {
-      min-width: 33px;
+      min-width: calc(var(--ui-size-step-px) * 33);
       padding: 0;
     }
     .brand {
-      font-size: 20px;
-      gap: 4px;
+      font-size: var(--ui-text-20);
+      gap: var(--ui-space-4);
     }
     :is(.gilded-hero, .subhero) .art .veil {
       background: linear-gradient(var(--top), transparent 23%, transparent 77%, var(--bg));
     }
     .btn {
-      gap: 9px;
+      gap: var(--ui-space-9);
     }
     .last {
-      padding-bottom: 235px;
+      padding-bottom: calc(var(--ui-space-step-px) * 235);
     }
     .plate {
       inset: auto 0 0 0;
-      height: 230px;
+      height: calc(var(--ui-size-step-px) * 230);
       opacity: 1;
-      mask-image: radial-gradient(ellipse 65% 56% at 50% 46%, #000 46%, transparent 96%);
+      mask-image: radial-gradient(ellipse 65% 56% at 50% 46%, var(--ui-black) 46%, transparent 96%);
     }
     .case .subhero:before,
     .case .subhero:after {
-      height: 100px;
+      height: calc(var(--ui-size-step-px) * 100);
       top: 0;
       width: 33%;
-      opacity: 0.67;
+      opacity: var(--ui-opacity-67);
     }
     footer:before {
       display: none;
@@ -2046,28 +2006,28 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
       display: none;
     }
     header .bar {
-      height: 59px;
+      height: calc(var(--ui-size-step-px) * 59);
     }
     .top .tools {
-      gap: 4px;
+      gap: var(--ui-space-4);
     }
     .menu,
     .switch,
     .lens,
     .finish {
-      min-width: 36px;
-      min-height: 39px;
+      min-width: var(--ui-size-36);
+      min-height: calc(var(--ui-size-step-px) * 39);
     }
   }
   @media (max-width: 365px) {
     .brand {
-      font-size: 19px;
+      font-size: var(--ui-text-19);
     }
     .top .tools {
       gap: 0;
     }
     .trail {
-      gap: 5px;
+      gap: var(--ui-space-5);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -2089,7 +2049,7 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
   }
   .filters button,
   .runs label {
-    min-height: 29px;
+    min-height: var(--ui-size-29);
   }
   .smallStart {
     display: none;
@@ -2104,37 +2064,37 @@ html[data-finish="Engraved"] .fura-root:has(.gilded) {
     .case .subhero:before,
     .case .subhero:after {
       width: 31%;
-      height: 140px;
+      height: calc(var(--ui-size-step-px) * 140);
       top: 7%;
     }
   }
   @media (max-width: 680px) {
     .case .subhero:before,
     .case .subhero:after {
-      height: 90px;
+      height: calc(var(--ui-size-step-px) * 90);
       top: -2%;
-      opacity: 0.65;
+      opacity: var(--ui-opacity-65);
     }
     .top .menu,
     .top .finish,
     .top .lens,
     .top .switch {
-      min-height: 42px;
+      min-height: calc(var(--ui-size-step-px) * 42);
     }
     .runs label {
-      min-height: 32px;
+      min-height: var(--ui-size-32);
     }
     .framebar .runs {
       flex-shrink: 0;
     }
     .fura-tab {
-      min-height: 36px;
+      min-height: var(--ui-size-36);
     }
     .qlist label {
-      min-height: 41px;
+      min-height: calc(var(--ui-size-step-px) * 41);
     }
     .gilded-hero .wrap {
-      padding-bottom: clamp(248px, 62vw, 375px);
+      padding-bottom: clamp(calc(var(--ui-space-step-px) * 248), 62vw, calc(var(--ui-space-step-px) * 375));
     }
   }
   @media (max-width: 455px) {

@@ -60,7 +60,7 @@
 }
 
 :where([data-fura-native-directives] .chirp-theme-directive-admonition[data-fura-tone]) {
-  border-inline-start: 0.25rem solid var(--color-border);
+  border-inline-start: calc(var(--ui-rule-step-rem) * 0.25) solid var(--color-border);
   padding: var(--space-4, 1rem) var(--space-5, 1.25rem);
   background-color: var(--color-bg-secondary);
 }
@@ -87,8 +87,8 @@
 
 .fura-copy-status {
   position:absolute;
-  width:1px;
-  height:1px;
+  width:var(--ui-hairline);
+  height:var(--ui-hairline);
   padding:0;
   overflow:hidden;
   clip-path:inset(50%);

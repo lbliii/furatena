@@ -21,7 +21,11 @@ VIEWS = (
 THEME = Path("src/furatena/themes/furatena/assets/css/chirp-theme.css")
 READER = THEME.parent / "components/docs-reader.css"
 AUTHOR = THEME.parent / "components/studio.css"
-FILES = (SOURCE, *VIEWS, THEME, AUTHOR, READER)
+SCALES = (
+    THEME.parent / "tokens/foundation.css",
+    Path("src/furatena/catalog/browser_assets/css/reader-scale.css"),
+)
+FILES = (SOURCE, *VIEWS, THEME, AUTHOR, READER, *SCALES)
 
 
 class Toolbar(HTMLParser):
@@ -165,7 +169,7 @@ def check(root: Path) -> list[str]:
                 errors.append(f"{view}: stale Studio header. Run sh app/site_templates/render.sh.")
     theme = (root / THEME).read_text()
     author = (root / AUTHOR).read_text()
-    reader = (root / READER).read_text()
+    reader = "\n".join((root / path).read_text() for path in (READER, *SCALES))
     errors.extend(check_css(theme, author + reader, THEME))
     errors.extend(check_css(author, theme + reader, AUTHOR))
     return errors

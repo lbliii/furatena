@@ -12,15 +12,15 @@
     100% {
       opacity: 1;
       box-shadow:
-        inset 0 0 0 1px color-mix(in srgb, var(--fura-shadow, #000) 22%, transparent),
+        inset var(--ui-depth-ring) color-mix(in srgb, var(--fura-shadow, #000) 22%, transparent),
         0 0 0 0 color-mix(in srgb, var(--fura-success) 0%, transparent);
     }
 
     50% {
-      opacity: 0.88;
+      opacity: var(--ui-opacity-88);
       box-shadow:
-        inset 0 0 0 1px color-mix(in srgb, var(--fura-shadow, #000) 22%, transparent),
-        0 0 0 5px color-mix(in srgb, var(--fura-success) 18%, transparent);
+        inset var(--ui-depth-ring) color-mix(in srgb, var(--fura-shadow, #000) 22%, transparent),
+        0 0 0 calc(var(--ui-shadow-step-px) * 5) color-mix(in srgb, var(--fura-success) 18%, transparent);
     }
   }
 
@@ -40,13 +40,13 @@
   .chirp-theme-home a:focus-visible,
   .chirp-theme-home .fura-marketing-button:focus-visible,
   .chirp-theme-home .fura-index-card:focus-visible {
-    outline: 2px solid var(--fura-accent);
+    outline: var(--fura-focus-width) solid var(--fura-accent);
     outline-offset: var(--chirp-home-focus-offset);
     box-shadow: var(--chirp-home-focus-ring);
   }
 
   body.fura-surface--app .chirp-theme-home {
-    min-height: calc(100svh - 3.5rem);
+    min-height: calc(100svh - var(--size-14));
   }
 
   .chirp-theme-home__flow {
@@ -84,10 +84,10 @@
   .chirp-theme-home__hero::before {
     content: "";
     position: absolute;
-    inset: -2rem 0 auto;
+    inset: calc(var(--ui-space-step-rem) * -2) 0 auto;
     block-size: min(32rem, 62vh);
     pointer-events: none;
-    z-index: -1;
+    z-index: var(--ui-layer-behind);
     background:
       radial-gradient(
         circle at 50% 0%,
@@ -122,19 +122,19 @@
   .chirp-theme-home__hero-panel {
     border-color: color-mix(in srgb, var(--fura-accent) 18%, var(--fura-border));
     box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--fura-surface) 70%, transparent),
+      inset var(--ui-depth-highlight) color-mix(in srgb, var(--fura-surface) 70%, transparent),
       var(--fura-effect-card-shadow, none);
   }
 
   .chirp-theme-home__hero-eyebrow .chirp-theme-home__mark {
-    margin-inline-end: 0.35rem;
+    margin-inline-end: var(--ui-space-rem-35);
   }
 
   .chirp-theme-home__panel.fura-marketing-surface--gradient-subtle {
     border-color: color-mix(in srgb, var(--fura-accent) 14%, var(--fura-border));
     box-shadow:
       var(--fura-elevation-theme-sm),
-      inset 0 1px 0 color-mix(in srgb, var(--fura-surface) 65%, transparent);
+      inset var(--ui-depth-highlight) color-mix(in srgb, var(--fura-surface) 65%, transparent);
   }
 
   .chirp-theme-home__product-visual {
@@ -146,20 +146,20 @@
   }
 
   .chirp-theme-home__visual-nav {
-    padding: 0.4rem;
-    border: 1px solid color-mix(in srgb, var(--fura-border) 82%, transparent);
+    padding: var(--ui-space-rem-40);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 82%, transparent);
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-bg) 72%, transparent);
   }
 
   .chirp-theme-home__visual-nav span {
-    min-height: 1.85rem;
+    min-height: var(--ui-size-rem-185);
     font-family: var(--font-mono, ui-monospace, monospace);
-    font-weight: 650;
+    font-weight: var(--ui-weight-heavy);
   }
 
   .chirp-theme-home__visual-screen {
-    min-height: clamp(12rem, 24vw, 17rem);
+    min-height: clamp(calc(var(--ui-size-step-rem) * 12), 24vw, calc(var(--ui-size-step-rem) * 17));
     aspect-ratio: var(--chirp-home-phi) / 1;
     align-content: center;
     padding-inline: var(--chirp-home-space-4);
@@ -168,8 +168,8 @@
   .chirp-theme-home__visual-title {
     max-width: 24ch;
     font-family: var(--font-display, var(--fura-ui-font-family));
-    font-size: 2rem;
-    line-height: 1.02;
+    font-size: var(--ui-text-rem-200);
+    line-height: var(--ui-leading-102);
   }
 
   .chirp-theme-home__visual-description {
@@ -179,12 +179,12 @@
   .chirp-theme-home__visual-compose {
     display: grid;
     grid-template-columns: minmax(0, 1.618fr) minmax(11rem, 1fr);
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .chirp-theme-home__visual-status,
   .chirp-theme-home__visual-cta {
-    min-height: 7.75rem;
+    min-height: calc(var(--ui-size-step-rem) * 7.75);
   }
 
   .chirp-theme-home__visual-cta {
@@ -199,7 +199,7 @@
   }
 
   .chirp-theme-home__live-dot {
-    animation: chirp-home-live-pulse 2.35s var(--chirp-home-motion-ease) infinite;
+    animation: chirp-home-live-pulse calc(var(--ui-motion-step) * 235) var(--chirp-home-motion-ease) infinite;
   }
 
   .chirp-theme-home__live-tag {
@@ -217,9 +217,9 @@
     display: grid;
     align-content: start;
     gap: var(--chirp-home-space-2);
-    min-height: 11rem;
+    min-height: var(--ui-size-rem-1100);
     padding: var(--chirp-home-space-3);
-    border: 1px solid color-mix(in srgb, var(--fura-border) 88%, transparent);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 88%, transparent);
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-surface) 92%, transparent);
     box-shadow: var(--fura-effect-card-shadow, none);
@@ -228,16 +228,16 @@
   .chirp-theme-home__metric-value {
     display: inline-grid;
     place-items: center;
-    min-inline-size: 3.25rem;
-    min-block-size: 2rem;
-    padding-inline: 0.65rem;
-    border: 1px solid color-mix(in srgb, var(--fura-border) 88%, transparent);
+    min-inline-size: calc(var(--ui-size-step-rem) * 3.25);
+    min-block-size: var(--size-8);
+    padding-inline: var(--ui-space-rem-65);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 88%, transparent);
     border-radius: var(--fura-radius-sm, 0.375rem);
     background: color-mix(in srgb, var(--fura-accent) 7%, var(--fura-bg));
     color: var(--fura-accent);
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--fura-font-sm, 0.875rem);
-    font-weight: 800;
+    font-weight: var(--font-weight-extrabold);
     font-variant-numeric: tabular-nums;
   }
 
@@ -246,14 +246,14 @@
     color: var(--fura-text);
     font-family: var(--font-display, var(--fura-ui-font-family));
     font-size: var(--fura-font-xl, 1.25rem);
-    line-height: 1.08;
+    line-height: var(--ui-leading-108);
     text-wrap: balance;
   }
 
   .chirp-theme-home__metric-card p {
     margin: 0;
     color: var(--fura-text-muted);
-    line-height: 1.58;
+    line-height: var(--ui-leading-158);
   }
 
   .chirp-theme-home__proof {
@@ -270,10 +270,10 @@
     display: grid;
     align-content: start;
     gap: var(--chirp-home-space-1);
-    min-height: 16rem;
+    min-height: calc(var(--ui-size-step-rem) * 16);
     padding: var(--chirp-home-space-3);
     aspect-ratio: 1 / 1;
-    border: 1px solid color-mix(in srgb, var(--fura-border) 84%, transparent);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 84%, transparent);
     border-radius: var(--fura-radius-md, 0.5rem);
     background:
       linear-gradient(180deg, color-mix(in srgb, var(--fura-surface) 96%, transparent), color-mix(in srgb, var(--fura-bg) 64%, transparent));
@@ -296,8 +296,8 @@
     color: var(--fura-accent-secondary, var(--color-accent));
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--fura-font-xs, 0.75rem);
-    font-weight: 750;
-    letter-spacing: 0.04em;
+    font-weight: var(--ui-weight-display);
+    letter-spacing: var(--ui-tracking-wide-40);
     text-transform: uppercase;
   }
 
@@ -307,14 +307,14 @@
     color: var(--fura-text);
     font-family: var(--font-display, var(--fura-ui-font-family));
     font-size: var(--fura-font-2xl, 1.5rem);
-    line-height: 1.05;
+    line-height: var(--ui-leading-105);
     text-wrap: balance;
   }
 
   .chirp-theme-home__outcome-card p:not(.chirp-theme-home__outcome-eyebrow) {
     margin: 0;
     color: var(--fura-text-muted);
-    line-height: 1.62;
+    line-height: var(--ui-leading-162);
   }
 
   .chirp-theme-home__outcome-link {
@@ -322,7 +322,7 @@
     justify-self: start;
     margin-top: auto;
     color: var(--fura-accent);
-    font-weight: 750;
+    font-weight: var(--ui-weight-display);
     text-decoration: none;
   }
 
@@ -333,7 +333,7 @@
 
   .chirp-theme-home__sources {
     padding: var(--chirp-home-space-3);
-    border: 1px solid color-mix(in srgb, var(--fura-accent) 14%, var(--fura-border));
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-accent) 14%, var(--fura-border));
     border-radius: var(--fura-radius-md, 0.5rem);
     background:
       linear-gradient(135deg, color-mix(in srgb, var(--fura-accent) 5%, transparent), transparent 54%),
@@ -349,9 +349,9 @@
     display: grid;
     align-content: start;
     gap: var(--chirp-home-space-1);
-    min-height: 12.5rem;
+    min-height: calc(var(--ui-size-step-rem) * 12.5);
     padding: var(--chirp-home-space-2);
-    border: 1px solid color-mix(in srgb, var(--fura-border) 84%, transparent);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 84%, transparent);
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-surface) 90%, transparent);
   }
@@ -367,8 +367,8 @@
     color: var(--fura-accent, var(--color-accent));
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--fura-font-xs, 0.75rem);
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    font-weight: var(--font-weight-extrabold);
+    letter-spacing: var(--ui-tracking-wide-40);
     text-transform: uppercase;
   }
 
@@ -377,7 +377,7 @@
     color: var(--fura-text);
     font-family: var(--font-display, var(--fura-ui-font-family));
     font-size: var(--fura-font-lg, 1.125rem);
-    line-height: 1.12;
+    line-height: var(--ui-leading-112);
     text-wrap: balance;
   }
 
@@ -385,11 +385,11 @@
   .chirp-theme-home__source-note p {
     margin: 0;
     color: var(--fura-text-muted);
-    line-height: 1.58;
+    line-height: var(--ui-leading-158);
   }
 
   .chirp-theme-home__pipeline-head {
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--space-3);
   }
 
   .chirp-theme-home__pipeline-inline {
@@ -421,7 +421,7 @@
     display: grid;
     align-content: start;
     gap: var(--chirp-home-space-1);
-    min-height: 11rem;
+    min-height: var(--ui-size-rem-1100);
     padding: var(--chirp-home-space-2) var(--chirp-home-space-3);
     aspect-ratio: var(--chirp-home-phi) / 1;
     border-radius: var(--fura-radius-md, 0.5rem);
@@ -444,15 +444,15 @@
     color: var(--fura-text-muted);
     font-family: var(--fura-ui-font-family);
     font-size: var(--fura-font-sm, 0.875rem);
-    line-height: 1.55;
+    line-height: var(--ui-leading-155);
     text-transform: none;
     letter-spacing: 0;
   }
 
   .chirp-theme-home__pipeline .fura-stepper__label {
     font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 0.72rem;
-    letter-spacing: 0.03em;
+    font-size: var(--ui-text-rem-72);
+    letter-spacing: calc(var(--ui-tracking-step) * 30);
     text-transform: uppercase;
   }
 
@@ -468,7 +468,7 @@
 
   .chirp-theme-home__deployments {
     padding: var(--chirp-home-space-3);
-    border: 1px solid color-mix(in srgb, var(--fura-accent-secondary) 16%, var(--fura-border));
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-accent-secondary) 16%, var(--fura-border));
     border-radius: var(--fura-radius-md, 0.5rem);
     background:
       linear-gradient(135deg, color-mix(in srgb, var(--fura-accent-secondary) 6%, transparent), transparent 54%),
@@ -484,9 +484,9 @@
     display: grid;
     align-content: start;
     gap: var(--chirp-home-space-1);
-    min-height: 14rem;
+    min-height: calc(var(--ui-size-step-rem) * 14);
     padding: var(--chirp-home-space-3);
-    border: 1px solid color-mix(in srgb, var(--fura-border) 84%, transparent);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 84%, transparent);
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-surface) 90%, transparent);
   }
@@ -502,8 +502,8 @@
     color: var(--fura-accent-secondary, var(--fura-accent));
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--fura-font-xs, 0.75rem);
-    font-weight: 750;
-    letter-spacing: 0.04em;
+    font-weight: var(--ui-weight-display);
+    letter-spacing: var(--ui-tracking-wide-40);
     text-transform: uppercase;
   }
 
@@ -512,14 +512,14 @@
     color: var(--fura-text);
     font-family: var(--font-display, var(--fura-ui-font-family));
     font-size: var(--fura-font-xl, 1.25rem);
-    line-height: 1.1;
+    line-height: var(--ui-leading-110);
     text-wrap: balance;
   }
 
   .chirp-theme-home__deployment-card p:not(.chirp-theme-home__deployment-label) {
     margin: 0;
     color: var(--fura-text-muted);
-    line-height: 1.6;
+    line-height: var(--ui-leading-160);
   }
 
   .chirp-theme-home__deployment-future ul {
@@ -532,8 +532,8 @@
   }
 
   .chirp-theme-home__deployment-future li {
-    padding: 0.45rem 0.65rem;
-    border: 1px solid color-mix(in srgb, var(--fura-border) 82%, transparent);
+    padding: var(--ui-space-rem-45) var(--ui-space-rem-65);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 82%, transparent);
     border-radius: var(--fura-radius-sm, 0.375rem);
     background: color-mix(in srgb, var(--fura-surface) 86%, transparent);
     color: var(--fura-text-muted);
@@ -542,13 +542,13 @@
 
   .chirp-theme-home__exports-head {
     margin-bottom: 0;
-    padding-bottom: clamp(1rem, 2vw, 1.35rem);
-    border-bottom: 1px solid color-mix(in srgb, var(--fura-accent) 16%, var(--fura-border));
+    padding-bottom: clamp(var(--space-4), 2vw, var(--ui-space-rem-135));
+    border-bottom: var(--fura-stroke) solid color-mix(in srgb, var(--fura-accent) 16%, var(--fura-border));
   }
 
   .chirp-theme-home__exports-head h2 {
     font-family: var(--font-display, var(--fura-ui-font-family));
-    font-size: 1.75rem;
+    font-size: calc(var(--ui-text-step-rem) * 1.75);
   }
 
   .chirp-theme-home__exports-grid .fura-index-card {
@@ -564,7 +564,7 @@
   .chirp-theme-home__exports-grid .fura-index-card:hover {
     border-color: color-mix(in srgb, var(--fura-accent-secondary) 40%, var(--fura-border));
     background: color-mix(in srgb, var(--fura-accent-secondary) 6%, var(--fura-surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fura-accent-secondary) 14%, transparent);
+    box-shadow: inset var(--ui-depth-ring) color-mix(in srgb, var(--fura-accent-secondary) 14%, transparent);
   }
 
   .chirp-theme-home__exports-grid .fura-index-card:focus-visible {
@@ -584,7 +584,7 @@
   .chirp-theme-home__exports-grid .chirp-theme-shell__mega-item {
     min-height: 100%;
     aspect-ratio: var(--chirp-home-phi) / 1;
-    border: 1px solid color-mix(in srgb, var(--fura-accent) 16%, var(--fura-border));
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-accent) 16%, var(--fura-border));
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-surface) 90%, transparent);
   }
@@ -608,9 +608,9 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--chirp-home-space-2);
     align-items: center;
-    min-height: 3.75rem;
+    min-height: calc(var(--ui-size-step-rem) * 3.75);
     padding: var(--chirp-home-space-1) var(--chirp-home-space-2);
-    border: 1px solid color-mix(in srgb, var(--fura-border) 86%, transparent);
+    border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 86%, transparent);
     border-radius: var(--fura-radius-md, 0.5rem);
     background: color-mix(in srgb, var(--fura-surface) 86%, transparent);
     color: var(--fura-text);
@@ -621,20 +621,20 @@
     color: var(--fura-accent);
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: var(--fura-font-xs, 0.75rem);
-    font-weight: 700;
+    font-weight: var(--font-weight-bold);
   }
 
   .chirp-theme-home__workflow-list a {
     color: var(--fura-accent);
     font-size: var(--fura-font-sm, 0.875rem);
-    font-weight: 700;
+    font-weight: var(--font-weight-bold);
     text-decoration: none;
   }
 
   .chirp-theme-home__content {
     max-width: min(var(--fura-container-max), calc(100vw - 1.5rem));
     margin-inline: auto;
-    padding: 0 clamp(1rem, 2vw, 1.5rem);
+    padding: 0 clamp(var(--space-4), 2vw, var(--space-6));
   }
 
   @media (min-width: 60rem) {
@@ -653,7 +653,7 @@
 
     .chirp-theme-home__hero-title {
       max-width: none;
-      font-size: clamp(3.25rem, 5.2vw, 4.5rem);
+      font-size: clamp(calc(var(--ui-text-step-rem) * 3.25), 5.2vw, var(--font-size-72));
     }
 
     .chirp-theme-home__hero-title,
@@ -683,11 +683,11 @@
     }
 
     .chirp-theme-home__visual-title {
-      font-size: 2.45rem;
+      font-size: calc(var(--ui-text-step-rem) * 2.45);
     }
 
     .chirp-theme-home__exports-head h2 {
-      font-size: 2rem;
+      font-size: var(--ui-text-rem-200);
     }
   }
 
@@ -695,8 +695,8 @@
     .chirp-theme-home__live-dot {
       animation: none;
       box-shadow:
-        inset 0 0 0 1px color-mix(in srgb, var(--fura-shadow, #000) 22%, transparent),
-        0 0 0 2px color-mix(in srgb, var(--fura-success) 28%, transparent);
+        inset var(--ui-depth-ring) color-mix(in srgb, var(--fura-shadow, #000) 22%, transparent),
+        var(--ui-depth-ring-strong) color-mix(in srgb, var(--fura-success) 28%, transparent);
     }
 
     .chirp-theme-home__visual-cta:hover,
@@ -715,11 +715,11 @@
 
   @media (max-width: 1024px) {
     .chirp-theme-home__hero-stage {
-      gap: clamp(1.25rem, 4vw, 2rem);
+      gap: clamp(var(--space-5), 4vw, var(--space-8));
     }
 
     .chirp-theme-home__product-visual {
-      min-height: 22rem;
+      min-height: calc(var(--ui-size-step-rem) * 22);
     }
 
     .chirp-theme-home__pipeline-inline-modes {
@@ -739,11 +739,11 @@
 
     .chirp-theme-home__hero .fura-hero__title {
       max-width: none;
-      font-size: 2.65rem;
+      font-size: calc(var(--ui-text-step-rem) * 2.65);
     }
 
     .chirp-theme-home__hero-points {
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .chirp-theme-home__explore-links {

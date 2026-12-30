@@ -1,5 +1,19 @@
 /* Public palette. Site packs and Brand Kit can override individual tokens. */
 html {
+  /* Vanilla surface colors */
+  --vanilla-console: #131f38;
+  --vanilla-console-ink: #f3f6ff;
+  --vanilla-console-note: #c1d2f2;
+  --vanilla-hero-shadow: #10214b08;
+  --vanilla-inspector-shadow: #132d5a0a;
+  --vanilla-key-ink: #edf5ff;
+  --vanilla-link-shadow: #12204606;
+  --vanilla-mark-shadow: #13245618;
+  --vanilla-menu-shadow: #0d183325;
+  --vanilla-sample-ink: #e2eaff;
+  --vanilla-sheet-scrim: #0a143955;
+  --vanilla-sheet-shadow: #09163535;
+
   --bg: light-dark(#ffffff, #101622);
   --ink: light-dark(#14213b, #eef3ff);
   --accent: light-dark(#2454cc, #94b5ff);

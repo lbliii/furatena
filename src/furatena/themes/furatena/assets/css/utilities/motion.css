@@ -80,7 +80,7 @@
     }
 
     .focus-glow:focus-visible {
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-border-focus) 25%, transparent);
+        box-shadow: var(--ui-depth-halo) color-mix(in srgb, var(--color-border-focus) 25%, transparent);
     }
 
     .stagger-children>* {
@@ -92,15 +92,15 @@
     }
 
     .stagger-children>*:nth-child(2) {
-        transition-delay: 30ms;
+        transition-delay: calc(var(--ui-motion-step) * 3);
     }
 
     .stagger-children>*:nth-child(3) {
-        transition-delay: 60ms;
+        transition-delay: calc(var(--ui-motion-step) * 6);
     }
 
     .stagger-children>*:nth-child(4) {
-        transition-delay: 90ms;
+        transition-delay: calc(var(--ui-motion-step) * 9);
     }
 
     /* ============================================

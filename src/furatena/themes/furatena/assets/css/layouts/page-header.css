@@ -29,7 +29,7 @@
 .page-header h1 {
   font-size: var(--type-h1);
   font-weight: var(--weight-extrabold);
-  line-height: 1.2;
+  line-height: var(--ui-leading-120);
   letter-spacing: var(--letter-spacing-tighter);
   margin: 0 0 var(--space-3) 0; /* Tighter bottom margin for headers */
 }
@@ -54,9 +54,9 @@
 .page-header .lead {
   font-size: var(--text-lg);
   color: var(--color-text-secondary);
-  font-weight: 200;
-  line-height: 1.7;
-  letter-spacing: 0.01em;
+  font-weight: var(--ui-weight-extralight);
+  line-height: var(--ui-leading-170);
+  letter-spacing: var(--ui-tracking-wide-10);
 }
 
 /* ============================================
@@ -106,7 +106,7 @@
 /* Bordered variant - adds bottom border to entire header */
 .page-header--bordered {
   padding-bottom: var(--space-6);
-  border-block-end: 1px solid var(--color-border); /* Changed from border-bottom */
+  border-block-end: var(--fura-stroke) solid var(--color-border); /* Changed from border-bottom */
 }
 
 /* No-margin variant - for tight layouts */
@@ -124,7 +124,7 @@
   gap: var(--space-6);
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-block-start: 1px solid var(--color-border-light); /* Changed from border-top */
+  border-block-start: var(--fura-stroke) solid var(--color-border-light); /* Changed from border-top */
 }
 
 .page-header__meta-item {

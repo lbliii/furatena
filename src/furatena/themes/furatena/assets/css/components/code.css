@@ -14,7 +14,7 @@
 
 .code-accent {
   color: var(--color-accent);
-  border: 1px solid var(--color-border-light);
+  border: var(--fura-stroke) solid var(--color-border-light);
   font-weight: var(--weight-medium);
 }
 
@@ -25,10 +25,10 @@
 pre {
   position: relative;
   margin: 0;
-  margin-block: 1.5rem;
+  margin-block: var(--space-6);
   padding: var(--space-6);
   background-color: var(--color-bg-code);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: var(--fura-stroke) solid var(--ui-shadow-10);
   border-radius: var(--radius-2xl);
   /* Increased from --radius-xl (12px → 16px) */
   overflow-x: auto;
@@ -36,7 +36,7 @@ pre {
   box-shadow: var(--elevation-card);
   transition: box-shadow var(--transition-base);
   /* Peaceful glow animation - signature Bengal top/bottom border pulse */
-  animation: code-border-glow 8s ease-in-out infinite;
+  animation: code-border-glow var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 /* Peaceful slow glow animation for code block borders - light mode (subtle) */
@@ -46,19 +46,19 @@ pre {
   100% {
     box-shadow:
       var(--elevation-card),
-      0 -1px 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
-      0 -2px 6px 0 color-mix(in srgb, var(--color-primary) 3%, transparent),
-      0 1px 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
-      0 2px 6px 0 color-mix(in srgb, var(--color-primary) 3%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -1) 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -2) calc(var(--ui-shadow-step-px) * 6) 0 color-mix(in srgb, var(--color-primary) 3%, transparent),
+      0 var(--ui-shadow-step-px) 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
+      0 calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 6) 0 color-mix(in srgb, var(--color-primary) 3%, transparent);
   }
 
   50% {
     box-shadow:
       var(--elevation-card),
-      0 -1px 0 0 color-mix(in srgb, var(--color-primary) 6%, transparent),
-      0 -2px 8px 0 color-mix(in srgb, var(--color-primary) 5%, transparent),
-      0 1px 0 0 color-mix(in srgb, var(--color-primary) 6%, transparent),
-      0 2px 8px 0 color-mix(in srgb, var(--color-primary) 5%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -1) 0 0 color-mix(in srgb, var(--color-primary) 6%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -2) calc(var(--ui-shadow-step-px) * 8) 0 color-mix(in srgb, var(--color-primary) 5%, transparent),
+      0 var(--ui-shadow-step-px) 0 0 color-mix(in srgb, var(--color-primary) 6%, transparent),
+      0 calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 8) 0 color-mix(in srgb, var(--color-primary) 5%, transparent);
   }
 }
 
@@ -81,8 +81,8 @@ td.code:hover .code-copy-button,
 }
 
 [data-theme="dark"] pre {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  animation: code-border-glow-dark 8s ease-in-out infinite;
+  border: var(--fura-stroke) solid var(--ui-highlight-10);
+  animation: code-border-glow-dark var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 /* Peaceful slow glow animation for code block borders - dark mode (subtle) */
@@ -92,19 +92,19 @@ td.code:hover .code-copy-button,
   100% {
     box-shadow:
       var(--elevation-card),
-      0 -1px 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
-      0 -2px 8px 0 color-mix(in srgb, var(--color-primary) 4%, transparent),
-      0 1px 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
-      0 2px 8px 0 color-mix(in srgb, var(--color-primary) 4%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -1) 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -2) calc(var(--ui-shadow-step-px) * 8) 0 color-mix(in srgb, var(--color-primary) 4%, transparent),
+      0 var(--ui-shadow-step-px) 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent),
+      0 calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 8) 0 color-mix(in srgb, var(--color-primary) 4%, transparent);
   }
 
   50% {
     box-shadow:
       var(--elevation-card),
-      0 -1px 0 0 color-mix(in srgb, var(--color-primary) 10%, transparent),
-      0 -2px 10px 0 color-mix(in srgb, var(--color-primary) 8%, transparent),
-      0 1px 0 0 color-mix(in srgb, var(--color-primary) 10%, transparent),
-      0 2px 10px 0 color-mix(in srgb, var(--color-primary) 8%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -1) 0 0 color-mix(in srgb, var(--color-primary) 10%, transparent),
+      0 calc(var(--ui-shadow-step-px) * -2) calc(var(--ui-shadow-step-px) * 10) 0 color-mix(in srgb, var(--color-primary) 8%, transparent),
+      0 var(--ui-shadow-step-px) 0 0 color-mix(in srgb, var(--color-primary) 10%, transparent),
+      0 calc(var(--ui-shadow-step-px) * 2) calc(var(--ui-shadow-step-px) * 10) 0 color-mix(in srgb, var(--color-primary) 8%, transparent);
   }
 }
 
@@ -129,13 +129,13 @@ td.code:hover .code-copy-button,
 
   /* Better copy button positioning */
   .code-header-inline {
-    inset-block-start: 0.375rem;
-    inset-inline-end: 0.375rem;
+    inset-block-start: var(--space-1-5);
+    inset-inline-end: var(--space-1-5);
   }
 
   .code-copy-button {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.6875rem;
+    padding: var(--space-1) var(--space-2);
+    font-size: calc(var(--ui-text-step-rem) * 0.6875);
   }
 }
 
@@ -165,7 +165,7 @@ pre code {
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
   background-color: var(--color-bg-tertiary);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 
@@ -175,18 +175,18 @@ pre code {
    ============================================ */
 
 .code-block-titled {
-  margin-block: 1.5rem;
+  margin-block: var(--space-6);
   border-radius: var(--radius-2xl);
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: var(--fura-stroke) solid var(--ui-shadow-10);
   box-shadow: var(--elevation-card);
   /* Peaceful glow animation - signature Bengal top/bottom border pulse */
-  animation: code-border-glow 8s ease-in-out infinite;
+  animation: code-border-glow var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 [data-theme="dark"] .code-block-titled {
-  border-color: rgba(255, 255, 255, 0.1);
-  animation: code-border-glow-dark 8s ease-in-out infinite;
+  border-color: var(--ui-highlight-10);
+  animation: code-border-glow-dark var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 .code-block-title {
@@ -196,7 +196,7 @@ pre code {
   padding: var(--space-2) var(--space-4);
   background-color: var(--color-bg-tertiary);
   color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--fura-stroke) solid var(--color-border-light);
   /* Subtle file icon */
   display: flex;
   align-items: center;
@@ -206,13 +206,13 @@ pre code {
 .code-block-title::before {
   content: '';
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: var(--ui-size-14);
+  height: var(--ui-size-14);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3C/svg%3E");
   background-size: contain;
   background-repeat: no-repeat;
   flex-shrink: 0;
-  opacity: 0.7;
+  opacity: var(--ui-opacity-70);
 }
 
 [data-theme="dark"] .code-block-title::before {
@@ -242,7 +242,7 @@ pre code {
 .code-block-titled> :last-child,
 .code-block-titled> :last-child pre,
 .code-block-titled> :last-child .highlighttable {
-  border-radius: 0 0 calc(var(--radius-2xl) - 1px) calc(var(--radius-2xl) - 1px);
+  border-radius: 0 0 calc(var(--radius-2xl) - var(--ui-radius-1)) calc(var(--radius-2xl) - var(--ui-radius-1));
 }
 
 /* Mobile adjustments */
@@ -271,8 +271,8 @@ pre code {
     animation: none;
     box-shadow:
       var(--elevation-card),
-      0 -1px 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent),
-      0 1px 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -1) 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent),
+      0 var(--ui-shadow-step-px) 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent);
   }
 }
 
@@ -281,20 +281,20 @@ pre code {
   position: relative;
   margin: var(--space-6) 0;
   border-radius: var(--radius-2xl);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: var(--fura-stroke) solid var(--ui-shadow-10);
   background-color: var(--color-bg-code);
   box-shadow: var(--elevation-card);
   overflow: visible;
   /* Allow tooltip to overflow */
   transition: box-shadow var(--transition-base);
   /* Peaceful glow animation - signature Bengal top/bottom border pulse */
-  animation: code-border-glow 8s ease-in-out infinite;
+  animation: code-border-glow var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 
 [data-theme="dark"] .code-block-wrapper {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  animation: code-border-glow-dark 8s ease-in-out infinite;
+  border: var(--fura-stroke) solid var(--ui-highlight-10);
+  animation: code-border-glow-dark var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 /* Keep animated borders outside the scrolling <pre> */
@@ -323,11 +323,11 @@ pre code {
 /* Inline code header (positioned absolutely relative to wrapper, not inside scrolling pre) */
 .code-header-inline {
   position: absolute;
-  inset-block-start: 0.5rem;
-  inset-inline-end: 0.5rem;
-  z-index: 1;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: var(--ui-layer-raised);
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: center;
   justify-content: flex-end;
   pointer-events: none;
@@ -340,43 +340,43 @@ pre code {
   text-transform: uppercase;
   letter-spacing: var(--tracking-wide);
   /* Ghost/frosted glass effect with neumorphic shadow */
-  padding: 0.25rem 0.5rem;
-  background: rgba(255, 255, 255, 0.1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--ui-highlight-10);
   backdrop-filter: blur(8px) saturate(180%);
   -webkit-backdrop-filter: blur(8px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: var(--fura-stroke) solid var(--ui-highlight-20);
   border-radius: var(--radius-sm);
   /* Neumorphic shadow - refined depth */
   box-shadow:
-    inset 0.5px 0.5px 1px rgba(255, 255, 255, 0.4),
-    inset -0.5px -0.5px 1px rgba(0, 0, 0, 0.15),
-    1px 1px 2px rgba(0, 0, 0, 0.08),
-    -0.5px -0.5px 1px rgba(255, 255, 255, 0.3);
+    inset var(--ui-depth-bevel-dark) var(--ui-highlight-40),
+    inset var(--ui-depth-bevel-light) var(--ui-shadow-15),
+    var(--ui-shadow-step-px) var(--ui-shadow-step-px) calc(var(--ui-shadow-step-px) * 2) var(--ui-shadow-8),
+    var(--ui-depth-bevel-light) var(--ui-highlight-30);
   pointer-events: auto;
   /* Allow interaction */
 }
 
 /* Dark mode for code language label */
 [data-theme="dark"] .code-language {
-  background: rgba(0, 0, 0, 0.2);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--ui-shadow-20);
+  border-color: var(--ui-highlight-10);
   /* Neumorphic shadow for dark mode - refined */
   box-shadow:
-    inset 0.5px 0.5px 1px rgba(255, 255, 255, 0.08),
-    inset -0.5px -0.5px 1px rgba(0, 0, 0, 0.4),
-    1px 1px 3px rgba(0, 0, 0, 0.25),
-    -0.5px -0.5px 1px rgba(255, 255, 255, 0.05);
+    inset var(--ui-depth-bevel-dark) var(--ui-highlight-8),
+    inset var(--ui-depth-bevel-light) var(--ui-shadow-40),
+    var(--ui-shadow-step-px) var(--ui-shadow-step-px) calc(var(--ui-shadow-step-px) * 3) var(--ui-shadow-25),
+    var(--ui-depth-bevel-light) var(--ui-highlight-5);
 }
 
 /* Fallback */
 @supports not (backdrop-filter: blur(8px)) {
   .code-language {
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid var(--color-border);
+    background: var(--ui-highlight-90);
+    border: var(--fura-stroke) solid var(--color-border);
   }
 
   [data-theme="dark"] .code-language {
-    background: rgba(26, 26, 26, 0.9);
+    background: var(--fura-charcoal-90);
     border-color: var(--color-border);
   }
 }
@@ -387,10 +387,10 @@ pre code {
   align-items:center;
   justify-content:center;
   flex-shrink:0;
-  width:2rem;
-  height:2rem;
+  width:var(--size-8);
+  height:var(--size-8);
   padding:0;
-  border:1px solid var(--color-border);
+  border:var(--fura-stroke) solid var(--color-border);
   border-radius:var(--radius-md);
   background:var(--color-bg-secondary);
   color:var(--color-text-secondary);
@@ -400,7 +400,7 @@ pre code {
 }
 .code-copy-button > span {display:none}
 .code-copy-button:is(:hover,:focus-visible,.copied) {color:var(--color-primary)}
-.code-copy-button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.code-copy-button:focus-visible {outline:var(--fura-focus-width) solid currentColor;outline-offset:var(--fura-state-focus-offset)}
 
 /* ============================================
    XXS adjustments (<= --breakpoint-xxs): keep toolbar compact
@@ -409,7 +409,7 @@ pre code {
 @media (max-width: 399px) {
   .code-header {
     padding: var(--space-2) var(--space-3);
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .code-language {
@@ -417,8 +417,8 @@ pre code {
   }
 
   .code-copy-button {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: var(--size-7);
+    height: var(--size-7);
   }
 }
 
@@ -479,12 +479,12 @@ pre code {
 /* Control & Structure */
 .rosettes .syntax-control {
   color: var(--syntax-control);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .rosettes .syntax-declaration {
   color: var(--syntax-declaration);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .rosettes .syntax-import {
@@ -516,7 +516,7 @@ pre code {
 
 .rosettes .syntax-function {
   color: var(--syntax-function);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .rosettes .syntax-variable {
@@ -591,9 +591,9 @@ pre code {
   background: var(--syntax-bg-highlight);
   margin-inline-start: calc(-1 * var(--space-4));
   margin-inline-end: calc(-1 * var(--space-6));
-  padding-inline-start: calc(var(--space-4) - 3px);
+  padding-inline-start: calc(var(--space-4) - var(--ui-space-3));
   padding-inline-end: var(--space-6);
-  border-inline-start: 3px solid var(--color-primary);
+  border-inline-start: var(--ui-stroke-heavy) solid var(--color-primary);
 }
 
 /* ============================================
@@ -616,12 +616,12 @@ pre code {
 .highlight .kr,
 .highlight .kt {
   color: var(--syntax-control);
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
 }
 
 .highlight .kd {
   color: var(--syntax-declaration);
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
 }
 
 .highlight .kn {
@@ -666,20 +666,20 @@ pre code {
 .highlight .nf,
 .highlight .fm {
   color: var(--syntax-function);
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
 }
 
 /* Classes/Types */
 .highlight .nc,
 .highlight .ne {
   color: var(--syntax-type);
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
 }
 
 /* Namespaces */
 .highlight .nn {
   color: var(--syntax-namespace);
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
 }
 
 /* Variables */
@@ -763,24 +763,24 @@ pre code {
   /* Offset by table's margin-block-start (1.5rem) plus padding inside */
   top: calc(1.5rem + var(--space-2));
   inset-inline-end: var(--space-2);
-  z-index: 10;
+  z-index: var(--z-10);
 }
 
 /* Table wrapper - takes over styling from pre */
 .highlight .highlighttable {
   width: 100%;
-  margin-block: 1.5rem;
+  margin-block: var(--space-6);
   border-collapse: collapse;
   border-spacing: 0;
   background: var(--color-bg-code);
   border-radius: var(--radius-2xl);
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: var(--fura-stroke) solid var(--ui-shadow-10);
   box-shadow: var(--elevation-card);
   /* Fixed layout prevents table from expanding beyond container width */
   table-layout: fixed;
   /* Peaceful glow animation - signature Bengal top/bottom border pulse */
-  animation: code-border-glow 8s ease-in-out infinite;
+  animation: code-border-glow var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 /* Reset ALL pre styles inside highlighttable */
@@ -797,12 +797,12 @@ pre code {
 
 /* Line numbers cell */
 .highlight td.linenos {
-  width: 3.5rem;
-  min-width: 3.5rem;
+  width: var(--size-14);
+  min-width: var(--size-14);
   max-width: 3.5rem;
   padding: 0;
   /* Use inset box-shadow instead of border so it clips at border-radius */
-  box-shadow: inset -1px 0 0 0 var(--color-border-light);
+  box-shadow: inset calc(var(--ui-shadow-step-px) * -1) 0 0 0 var(--color-border-light);
   background: var(--color-bg-code);
   vertical-align: top;
 }
@@ -855,12 +855,12 @@ pre code {
 
 /* Dark mode adjustments */
 [data-theme="dark"] .highlight td.linenos {
-  box-shadow: inset -1px 0 0 0 var(--color-border);
+  box-shadow: inset calc(var(--ui-shadow-step-px) * -1) 0 0 0 var(--color-border);
 }
 
 [data-theme="dark"] .highlight .highlighttable {
   border-color: var(--color-border);
-  animation: code-border-glow-dark 8s ease-in-out infinite;
+  animation: code-border-glow-dark var(--ui-duration-8000) var(--ui-timing-ease-in-out) infinite;
 }
 
 /* Hide line numbers on mobile */
@@ -910,7 +910,7 @@ div.highlight>pre {
   /* Extend highlight beyond code cell padding */
   margin-inline-start: calc(-1 * var(--space-4));
   margin-inline-end: calc(-1 * var(--space-6));
-  padding-inline-start: calc(var(--space-4) - 3px);
+  padding-inline-start: calc(var(--space-4) - var(--ui-space-3));
   padding-inline-end: var(--space-6);
 }
 
@@ -918,7 +918,7 @@ div.highlight>pre {
 .highlight td.code .hll {
   margin-inline-start: calc(-1 * var(--space-4));
   margin-inline-end: calc(-1 * var(--space-6));
-  padding-inline-start: calc(var(--space-4) - 3px);
+  padding-inline-start: calc(var(--space-4) - var(--ui-space-3));
   padding-inline-end: var(--space-6);
 }
 
@@ -934,7 +934,7 @@ div.highlight>pre {
   display: inline-block;
   padding-inline-end: var(--space-4);
   margin-inline-end: var(--space-4);
-  border-inline-end: 1px solid var(--color-border);
+  border-inline-end: var(--fura-stroke) solid var(--color-border);
   color: var(--color-text-muted);
   user-select: none;
 }
@@ -953,7 +953,7 @@ div.highlight>pre {
    ============================================ */
 
 pre::-webkit-scrollbar {
-  height: 8px;
+  height: calc(var(--ui-size-step-px) * 8);
 }
 
 pre::-webkit-scrollbar-track {
@@ -986,7 +986,7 @@ pre::-webkit-scrollbar-thumb:hover {
     /* Static subtle glow for reduced motion users */
     box-shadow:
       var(--elevation-card),
-      0 -1px 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent),
-      0 1px 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent);
+      0 calc(var(--ui-shadow-step-px) * -1) 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent),
+      0 var(--ui-shadow-step-px) 0 0 color-mix(in srgb, var(--color-primary) 4%, transparent);
   }
 }

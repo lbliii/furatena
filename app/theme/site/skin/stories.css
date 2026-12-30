@@ -9,8 +9,8 @@
     background: transparent;
   }
   .brand .brand-mark {
-    width: 35px;
-    height: 35px;
+    width: var(--ui-size-35);
+    height: var(--ui-size-35);
     background: url("ridge.svg") center/contain no-repeat;
   }
   .brand .brand-word {
@@ -31,7 +31,7 @@
     min-width: 0;
     place-content: center;
     border-radius: var(--reader-radius);
-    &:focus-visible { outline: var(--reader-focus-ring); outline-offset: -2px; }
+    &:focus-visible { outline: var(--reader-focus-ring); outline-offset: calc(-1 * var(--ui-stroke-strong)); }
     &:enabled:active { background-color: var(--reader-pressed); }
     @media (pointer: coarse), (width < 64rem) {
       box-sizing: border-box;
@@ -43,7 +43,7 @@
   .top .brand { min-height: var(--reader-touch); }
   .tools .finish {
     color: var(--gold);
-    padding-inline: 7px;
+    padding-inline: var(--ui-space-7);
   }
   .tools button:hover {
     background: var(--soft);
@@ -58,21 +58,21 @@
   }
   nav .drop {
     top: calc(100% + 18px);
-    z-index: 5;
+    z-index: var(--ui-layer-5);
   }
   details[open]::after {
     content: "";
     position: absolute;
-    inset: 100% -12px auto;
-    height: 20px;
+    inset: 100% calc(var(--ui-space-step-px) * -12) auto;
+    height: var(--ui-size-20);
   }
   .top {
-    z-index: 50;
+    z-index: var(--z-50);
   }
   .smallDesign {
     width: 100%;
     text-align: left;
-    padding: 14px 0;
+    padding: var(--ui-space-14) 0;
   }
   .gilded-hero,
   .subhero {
@@ -84,7 +84,7 @@
   .art.valley {
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--ui-layer-behind);
     pointer-events: none;
     background-image: var(--scene);
     background-size: cover;
@@ -109,17 +109,17 @@
   .retrieval input {
     position: absolute;
     clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
+    width: var(--ui-hairline);
+    height: var(--ui-hairline);
   }
   .retrieval input:focus-visible + label {
-    outline: 2px solid var(--gold);
-    outline-offset: 2px;
+    outline: var(--fura-focus-width) solid var(--gold);
+    outline-offset: var(--fura-state-focus-offset);
   }
   .retrieval label {
     cursor: pointer;
     margin: 0;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
   .retrieval .runs label {
     display: flex;
@@ -154,7 +154,7 @@
     gap: 0 8%;
     align-items: start;
     max-width: 1160px;
-    padding-block: 86px 0;
+    padding-block: calc(var(--ui-space-step-px) * 86) 0;
     margin-inline: auto;
     font: inherit;
     color: var(--ink);
@@ -164,10 +164,10 @@
     align-self: end;
   }
   .valley-study > h2 {
-    font-size: clamp(32px, 3.28vw, 47px);
+    font-size: clamp(var(--ui-text-32), 3.28vw, calc(var(--ui-text-step-px) * 47));
     padding: 0;
     border: 0;
-    letter-spacing: -0.052em;
+    letter-spacing: calc(var(--ui-tracking-step) * -52);
     align-self: center;
     text-wrap: balance;
   }
@@ -175,7 +175,7 @@
     display: none;
   }
   .valley-study > p {
-    font: 400 18px/1.65 var(--interface);
+    font: var(--font-weight-normal) var(--ui-text-18)/var(--ui-leading-165) var(--interface);
     margin: 0;
     color: var(--quiet);
   }
@@ -184,8 +184,8 @@
     align-self: center;
     min-width: 0;
     margin: 0;
-    border: 1px solid var(--fine);
-    border-radius: 12px;
+    border: var(--fura-stroke) solid var(--fine);
+    border-radius: var(--ui-radius-12);
     box-shadow: var(--shadow);
     background: var(--card);
     overflow: hidden;
@@ -193,7 +193,7 @@
   .valley-study .fura-tab-list {
     display: flex;
     flex-wrap: wrap;
-    border-bottom: 1px solid var(--hair);
+    border-bottom: var(--fura-stroke) solid var(--hair);
     background: none;
   }
   .valley-study .fura-tab {
@@ -201,43 +201,42 @@
     color: var(--quiet);
     background: none;
     box-shadow: none;
-    font: 500 14px var(--interface);
-    padding: 10px 14px;
-    border-radius: 6px;
+    font: var(--font-weight-medium) var(--ui-text-14) var(--interface);
+    padding: var(--ui-space-10) var(--ui-space-14);
+    border-radius: var(--ui-radius-6);
   }
   .valley-study .fura-tab[aria-selected="true"] {
     color: var(--gold);
     background: var(--warm);
-    box-shadow: inset 0 -2px var(--filament);
+    box-shadow: inset var(--ui-depth-underline) var(--filament);
   }
   .valley-study .fura-tab-panel {
-    padding: 30px;
+    padding: var(--ui-space-30);
     background: transparent;
     color: var(--ink);
-    min-height: 275px;
+    min-height: calc(var(--ui-size-step-px) * 275);
   }
   .valley-study .fura-tab-panels {
     padding: 0;
     border: none;
   }
   .valley-study .fura-tab-panel p {
-    font: 400 15px/1.65 var(--interface);
-    margin: 10px 0 0;
+    font: var(--font-weight-normal) var(--ui-text-15)/var(--ui-leading-165) var(--interface);
+    margin: var(--ui-space-10) 0 0;
   }
   .valley-study .fura-tab-panel p:nth-child(2) {
     font:
-      500 11px/1.55 ui-monospace,
-      monospace;
+      var(--font-weight-medium) var(--ui-text-11)/var(--ui-leading-155) var(--ui-font-mono);
     text-transform: uppercase;
     color: var(--quiet);
-    letter-spacing: 0.075em;
+    letter-spacing: calc(var(--ui-tracking-step) * 75);
     margin: 0;
   }
   .valley-study .fura-tab-panel p:nth-child(3) {
-    font: 600 23px/1.3 var(--interface);
+    font: var(--font-weight-semibold) var(--ui-text-23)/var(--ui-leading-130) var(--interface);
     color: var(--ink);
-    letter-spacing: -0.04em;
-    margin-top: 20px;
+    letter-spacing: var(--ui-tracking-tight-40);
+    margin-top: var(--ui-space-20);
   }
   .valley-study > ol {
     list-style: none;
@@ -247,19 +246,19 @@
     grid-column: 1/-1;
     position: relative;
     isolation: isolate;
-    margin: 86px 0 0;
-    padding: 84px 0;
+    margin: calc(var(--ui-space-step-px) * 86) 0 0;
+    padding: calc(var(--ui-space-step-px) * 84) 0;
   }
   .valley-study > ol:before {
     content: "";
     position: absolute;
     inset: 0 calc(50% - 50vw);
     background: var(--wash);
-    border-block: 1px solid var(--hair);
-    z-index: -1;
+    border-block: var(--fura-stroke) solid var(--hair);
+    z-index: var(--ui-layer-behind);
   }
   .valley-study > ol > li {
-    font: 400 15px/1.65 var(--interface);
+    font: var(--font-weight-normal) var(--ui-text-15)/var(--ui-leading-165) var(--interface);
     color: var(--quiet);
     margin: 0;
     padding: 0;
@@ -268,33 +267,33 @@
   }
   .valley-study li:before {
     content: counter(step, decimal-leading-zero) " /";
-    font: 11px monospace;
+    font: var(--ui-text-11) monospace;
     color: var(--gold);
     display: block;
     background: linear-gradient(90deg, var(--filament), transparent) right center / calc(100% - 42px) 1px
       no-repeat;
-    margin-bottom: 20px;
+    margin-bottom: var(--ui-space-20);
   }
   .valley-study li strong {
-    font: 600 23px/1.3 var(--interface);
-    letter-spacing: -0.04em;
+    font: var(--font-weight-semibold) var(--ui-text-23)/var(--ui-leading-130) var(--interface);
+    letter-spacing: var(--ui-tracking-tight-40);
     color: var(--ink);
     display: block;
-    margin-bottom: 10px;
+    margin-bottom: var(--ui-space-10);
   }
   .valley-study > p:last-child {
     grid-column: 1/-1;
-    padding-block: 84px;
+    padding-block: calc(var(--ui-space-step-px) * 84);
     display: grid;
     grid-template-columns: 1fr auto;
     font-size: 0;
     align-items: center;
-    gap: 16px;
+    gap: var(--ui-space-16);
   }
   .valley-study > p:last-child::before {
     content: "Explore next";
-    font: 11px monospace;
-    letter-spacing: 0.13em;
+    font: var(--ui-text-11) monospace;
+    letter-spacing: calc(var(--ui-tracking-step) * 130);
     color: var(--gold);
     text-transform: uppercase;
   }
@@ -302,32 +301,32 @@
     grid-area: 2/1;
     display: flex;
     align-items: center;
-    gap: 22px;
-    font: 600 clamp(32px, 3.6vw, 52px) / 1.1 var(--interface);
-    letter-spacing: -0.055em;
+    gap: var(--ui-space-22);
+    font: var(--font-weight-semibold) clamp(var(--ui-text-32), 3.6vw, var(--ui-text-52)) / var(--ui-leading-110) var(--interface);
+    letter-spacing: calc(var(--ui-tracking-step) * -55);
     color: var(--ink);
   }
   .valley-study > p:last-child a:last-child {
     grid-area: 1/2 / span 2;
-    font: 600 14px var(--interface);
+    font: var(--font-weight-semibold) var(--ui-text-14) var(--interface);
     color: var(--strong);
-    padding: 16px 21px;
+    padding: var(--ui-space-16) calc(var(--ui-space-step-px) * 21);
     background: var(--button);
-    border-radius: 7px;
-    box-shadow: inset 0 -2px var(--filament);
+    border-radius: var(--ui-radius-7);
+    box-shadow: inset var(--ui-depth-underline) var(--filament);
   }
   .valley-story {
     overflow: clip;
   }
   .valley-proof,
   .story-directory {
-    padding-block: 52px;
+    padding-block: var(--ui-space-52);
     max-width: 1000px;
     margin-inline: auto;
   }
   .valley-proof p {
-    font-size: 17px;
-    margin-block: 18px;
+    font-size: var(--ui-text-17);
+    margin-block: var(--ui-space-18);
   }
   .valley-proof a,
   .story-directory a {
@@ -341,28 +340,25 @@
   .modes {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-  .styles button {
-    font-size: 14px;
+    gap: var(--ui-space-10);
   }
   .styles [data-dismiss] {
-    font-size: 24px;
+    font-size: calc(var(--ui-text-step-px) * 24);
   }
   dialog {
     margin: auto;
     max-height: 90dvh;
     overflow: auto;
-    padding: 24px;
+    padding: var(--ui-space-24);
   }
   dialog:not([open]) {
     display: none;
   }
   #gilded-appearance {
-    padding: 24px;
+    padding: var(--ui-space-24);
   }
   .chips {
-    margin: 20px 0 32px;
+    margin: var(--ui-space-20) 0 var(--ui-space-32);
   }
   [data-swatch="ink"] {
     background: var(--ink);
@@ -390,7 +386,7 @@
   }
   @media (min-width: 1800px) {
     .art.valley {
-      width: 1800px;
+      width: calc(var(--ui-size-step-px) * 1800);
       left: 50%;
       transform: translateX(-50%);
       mask-image: linear-gradient(90deg, transparent, black 13%, black 84%, transparent);
@@ -401,30 +397,30 @@
       display: grid;
     }
     .brand .brand-mark {
-      width: 29px;
-      height: 29px;
+      width: var(--ui-size-29);
+      height: var(--ui-size-29);
     }
     details[open]::after {
       display: none;
     }
     .valley-study {
       display: block;
-      padding-block: 52px 0;
+      padding-block: var(--ui-space-52) 0;
     }
     .valley-study > .fura-tabs {
       display: block;
-      margin-top: 30px;
+      margin-top: var(--ui-space-30);
     }
     .valley-study > ol {
       display: block;
-      padding: 42px 0;
-      margin-top: 52px;
+      padding: var(--ui-space-42) 0;
+      margin-top: var(--ui-space-52);
     }
     .valley-study li + li {
-      margin-top: 32px;
+      margin-top: var(--ui-space-32);
     }
     .valley-study > p:last-child {
-      padding-block: 44px;
+      padding-block: var(--ui-space-44);
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -439,18 +435,18 @@
       background: linear-gradient(var(--top), transparent 23%, transparent 77%, var(--bg));
     }
     .valley-study .fura-tab-list {
-      gap: 3px;
-      padding: 10px;
+      gap: var(--ui-space-3);
+      padding: var(--ui-space-10);
     }
     .valley-study .fura-tab {
-      font-size: 12px;
-      padding: 9px;
+      font-size: var(--ui-text-12);
+      padding: var(--ui-space-9);
     }
     .valley-study .fura-tab-panel {
-      padding: 20px 17px;
+      padding: var(--ui-space-20) var(--ui-space-17);
     }
     .valley-study > p {
-      font-size: 16px;
+      font-size: var(--ui-text-16);
     }
     .tools .finish {
       padding: 0;
@@ -461,13 +457,13 @@
   }
 }
 #page-root .gilded .brand .brand-mark {
-  width: 35px;
-  height: 35px;
+  width: var(--ui-size-35);
+  height: var(--ui-size-35);
 }
 @media (max-width: 680px) {
   #page-root .gilded .brand .brand-mark {
-    width: 29px;
-    height: 29px;
+    width: var(--ui-size-29);
+    height: var(--ui-size-29);
   }
 }
 html[data-finish="Valley"] .gilded :is(.plate, .routes > svg, .thread) {
@@ -478,28 +474,28 @@ body:has(.gilded dialog[open]) {
 }
 #page-root .valley-story .story-directory {
   margin-block: 0;
-  padding-block: 40px;
+  padding-block: var(--ui-space-40);
   max-width: none;
 }
 #page-root .story-directory > ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
   padding: 0;
-  margin: 0 0 42px;
-  gap: 30px 6%;
+  margin: 0 0 var(--ui-space-42);
+  gap: var(--ui-space-30) 6%;
   list-style: none;
 }
 #page-root .story-directory > ul > li {
   margin: 0;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--fine);
-  font: 400 16px/1.6 var(--interface);
+  padding: var(--ui-space-20) 0;
+  border-bottom: var(--fura-stroke) solid var(--fine);
+  font: var(--font-weight-normal) var(--ui-text-16)/var(--ui-leading-160) var(--interface);
   color: var(--muted);
 }
 #page-root .story-directory li a {
   display: block;
-  font-size: 21px;
-  margin-bottom: 10px;
+  font-size: calc(var(--ui-text-step-px) * 21);
+  margin-bottom: var(--ui-space-10);
 }
 #page-root .gilded {
   --curve: 8px;
@@ -526,11 +522,11 @@ body:has(.gilded dialog[open]) {
   h2,
   h3 {
     font-family: var(--interface);
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--ink);
   }
   h1 {
-    line-height: 1.045;
+    line-height: var(--ui-leading-104-5);
   }
   .gilded-hero {
     padding: 0;
@@ -548,11 +544,11 @@ body:has(.gilded dialog[open]) {
   }
   .styles button {
     width: auto;
-    font-size: 13px;
+    font-size: var(--ui-text-13);
     display: flex;
-    gap: 5px;
+    gap: var(--ui-space-5);
     align-items: center;
-    min-height: 35px;
+    min-height: var(--ui-size-35);
   }
   .styles button[data-light] {
     color: var(--accent);
@@ -565,7 +561,7 @@ body:has(.gilded dialog[open]) {
     width: 100%;
     min-width: 0;
     display: block;
-    height: 78px;
+    height: calc(var(--ui-size-step-px) * 78);
   }
   .tiles a > .icon {
     color: var(--gold);
@@ -580,28 +576,28 @@ body:has(.gilded dialog[open]) {
     cursor: pointer;
   }
   .top .tools .lens .icon {
-    width: 19px;
-    height: 19px;
+    width: var(--ui-size-19);
+    height: var(--ui-size-19);
   }
   .valley-study > ol {
     width: 100%;
   }
   .valley-study .fura-tab-panel .rosettes {
-    margin: 20px 0 0;
+    margin: var(--ui-space-20) 0 0;
   }
   .valley-study .rosettes .code-block-wrapper {
     position: relative;
     display: block;
     background: var(--reader-code-bg);
-    border-radius: 7px;
+    border-radius: var(--ui-radius-7);
     border: 0;
-    border-left: 2px solid var(--filament);
+    border-left: var(--ui-stroke-strong) solid var(--filament);
     overflow: hidden;
   }
   .valley-study .rosettes pre {
     background: transparent;
     color: var(--reader-code-text);
-    padding: 18px; padding-inline-end: calc(var(--reader-row) + 1rem);
+    padding: var(--ui-space-18); padding-inline-end: calc(var(--reader-row) + var(--space-4));
     white-space: pre-wrap;
     border: 0;
     margin: 0;
@@ -652,8 +648,8 @@ body:has(.gilded dialog[open]) {
       min-width: max-content;
     }
     .valley-study > h2 {
-      margin-top: 18px;
-      font-size: 32px;
+      margin-top: var(--ui-space-18);
+      font-size: var(--ui-text-32);
     }
   }
 }
@@ -672,7 +668,7 @@ html:has(.gilded) {
   display: block;
   position: sticky;
   top: 0;
-  z-index: 46;
+  z-index: var(--ui-layer-46);
   padding: 0;
   min-height: 0;
   background: var(--top);
@@ -702,10 +698,10 @@ html:has(.gilded) {
   & .gilded.gilded-header .top .bar {
     height: calc(var(--bar-height) - 1px);
     position: relative;
-    .brand { font-size: 19px; gap: 5px; min-height: var(--reader-row); }
-    .brand .brand-mark { width: 25px; height: 25px; }
+    .brand { font-size: var(--ui-text-19); gap: var(--ui-space-5); min-height: var(--reader-row); }
+    .brand .brand-mark { width: calc(var(--ui-size-step-px) * 25); height: calc(var(--ui-size-step-px) * 25); }
     .tools {
-      gap: 1px;
+      gap: var(--ui-space-1);
       :is(.menu, .docs-spaces, .switch, .lens) {
         display: inline-flex;
         align-items: center;
@@ -727,8 +723,8 @@ html:has(.gilded) {
         }
       }
       .docs-spaces span { display: none; }
-      .docs-spaces svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill: none; }
-      .menu svg { width: 17px; height: 17px; }
+      .docs-spaces svg { width: var(--ui-size-16); height: var(--ui-size-16); stroke: currentColor; stroke-width: 1.5; fill: none; }
+      .menu svg { width: var(--ui-size-17); height: var(--ui-size-17); }
     }
     &:not(:has(.gilded-links[data-ready])) .tools .menu { display: none; }
     /* Only collapse the primary links once the menu has a working trigger. */
@@ -736,12 +732,12 @@ html:has(.gilded) {
     .gilded-links[data-ready] {
       display: none;
       position: absolute;
-      inset: calc(100% + 5px) 0 auto auto;
+      inset: calc(100% + var(--ui-space-5)) 0 auto auto;
       width: min(310px, 94vw);
-      padding: 6px;
+      padding: var(--ui-space-6);
       background: var(--paper);
-      border: 1px solid var(--hair);
-      border-radius: 9px;
+      border: var(--fura-stroke) solid var(--hair);
+      border-radius: calc(var(--ui-radius-step-px) * 9);
       box-shadow: var(--shadow);
       max-height: calc(100dvh - var(--bar-height) - 16px);
       overflow: auto;
@@ -751,10 +747,10 @@ html:has(.gilded) {
         display: flex;
         align-items: center;
         min-height: var(--reader-row);
-        padding: 5px 10px;
+        padding: var(--ui-space-5) var(--ui-space-10);
         border: 0;
         border-radius: var(--reader-radius);
-        font: 500 13px/1.45 var(--interface);
+        font: var(--font-weight-medium) var(--ui-text-13)/var(--ui-leading-145) var(--interface);
         &:is(:hover,:focus-visible) { background: var(--selection); }
       }
       summary { justify-content: space-between; }
@@ -767,36 +763,36 @@ html:has(.gilded) {
       &:has(.gilded-links[data-ready]) {
         .brand::after {
           content: var(--workspace-label, "Docs");
-          font: 500 13px var(--interface);
+          font: var(--font-weight-medium) var(--ui-text-13) var(--interface);
           letter-spacing: 0;
-          border-left: 1px solid var(--hair);
-          padding-left: 10px;
-          margin-left: 5px;
+          border-left: var(--fura-stroke) solid var(--hair);
+          padding-left: var(--ui-space-10);
+          margin-left: var(--ui-space-5);
           color: var(--quiet);
         }
-        .tools { gap: 5px; }
+        .tools { gap: var(--ui-space-5); }
         .tools .lens {
           position: absolute;
           inset-inline-start: 50%;
           transform: translateX(-50%);
-          width: 350px;
-          gap: 9px;
-          padding-inline: 10px;
-          border: 1px solid var(--hair);
+          width: calc(var(--ui-size-step-px) * 350);
+          gap: var(--ui-space-9);
+          padding-inline: var(--ui-space-10);
+          border: var(--fura-stroke) solid var(--hair);
           background: var(--paper);
           color: var(--quiet);
-          font: 400 13px var(--interface);
+          font: var(--font-weight-normal) var(--ui-text-13) var(--interface);
           &:is(:hover,:focus-visible) { color: var(--ink); border-color: var(--jade); }
-          svg { width: 15px; height: 15px; }
+          svg { width: var(--ui-size-15); height: var(--ui-size-15); }
           .lens-label { display: inline; }
           kbd {
             display: inline;
             margin-inline-start: auto;
-            font: 500 11px var(--interface);
-            padding: 1px 4px;
+            font: var(--font-weight-medium) var(--ui-text-11) var(--interface);
+            padding: var(--ui-space-1) var(--ui-space-4);
             background: var(--card);
-            border: 1px solid var(--hair);
-            border-radius: 4px;
+            border: var(--fura-stroke) solid var(--hair);
+            border-radius: var(--ui-radius-4);
           }
         }
       }
@@ -815,31 +811,31 @@ html:has(.gilded) {
   margin-inline: auto;
 }
 #page-root:has(.gilded) .gilded .brand {
-  font: 700 25px/1 Outfit;
-  letter-spacing: -0.045em;
+  font: var(--font-weight-bold) var(--ui-text-25)/1 var(--site-font-outfit);
+  letter-spacing: var(--ui-tracking-tight-45);
   color: var(--ink);
-  gap: 9px;
+  gap: var(--ui-space-9);
 }
 #page-root:has(.gilded) .gilded .brand .brand-mark {
-  width: 35px;
-  height: 35px;
+  width: var(--ui-size-35);
+  height: var(--ui-size-35);
 }
 #page-root:has(.gilded) .gilded .top .bar {
   padding: 0;
 }
 @media (max-width: 680px) {
   #page-root:has(.gilded) .gilded .brand {
-    font-size: 20px;
-    gap: 4px;
+    font-size: var(--ui-text-20);
+    gap: var(--ui-space-4);
   }
   #page-root:has(.gilded) .gilded .brand .brand-mark {
-    width: 29px;
-    height: 29px;
+    width: var(--ui-size-29);
+    height: var(--ui-size-29);
   }
 }
 @media (max-width: 365px) {
   #page-root:has(.gilded) .gilded .brand {
-    font-size: 18px;
+    font-size: var(--ui-text-18);
   }
 }
 
@@ -850,11 +846,11 @@ html:has(.gilded) {
 .fura-root:has(.gilded) #search-modal {
   .search-modal__container {
     /* Keep the query still while the result count changes. */
-    margin: min(9dvh, 72px) auto 0;
+    margin: min(9dvh, calc(var(--ui-space-step-px) * 72)) auto 0;
     max-width: 600px;
     width: calc(100% - 24px);
-    border: 1px solid var(--fine);
-    border-radius: 10px;
+    border: var(--fura-stroke) solid var(--fine);
+    border-radius: var(--ui-radius-10);
     box-shadow: var(--shadow);
     background: var(--card);
     max-height: min(82dvh, calc(var(--visible-height, 100dvh) - 10dvh));
@@ -866,17 +862,17 @@ html:has(.gilded) {
     top: 0;
     left: 0;
     right: 0;
-    height: 2px;
+    height: var(--ui-size-2);
     background: var(--foil);
     animation: none;
   }
   .search-modal__header {
-    padding: 6px 12px;
-    gap: 8px;
+    padding: var(--ui-space-6) var(--ui-space-12);
+    gap: var(--ui-space-8);
     border-color: var(--fine);
     background: transparent;
   }
-  .search-modal__input-wrapper { gap: 8px; }
+  .search-modal__input-wrapper { gap: var(--ui-space-8); }
   .search-modal__input { font-size: var(--reader-field-size); height: var(--reader-row); }
   .search-modal__close {
     width: var(--reader-target);
@@ -889,21 +885,21 @@ html:has(.gilded) {
   }
   .search-modal__results {
     max-height: min(58dvh, 440px);
-    padding: 0 6px 6px;
-    scroll-padding: 4px;
+    padding: 0 var(--ui-space-6) var(--ui-space-6);
+    scroll-padding: var(--ui-space-4);
   }
   .search-scopes {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px;
-    padding: 5px 6px;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-5) var(--ui-space-6);
   }
   .search-scopes button {
     color: var(--quiet);
-    font: 500 var(--reader-caption)/1.4 var(--interface);
+    font: var(--font-weight-medium) var(--reader-caption)/var(--ui-leading-140) var(--interface);
     min-width: var(--reader-target);
     background: none;
-    padding: 4px 10px;
+    padding: var(--ui-space-4) var(--ui-space-10);
     min-height: var(--reader-target);
     border: none;
     border-radius: var(--reader-radius);
@@ -924,23 +920,23 @@ html:has(.gilded) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
-    gap: 1px 8px;
+    gap: var(--ui-space-1) var(--ui-space-8);
     min-height: var(--reader-row);
-    padding: 7px 10px;
+    padding: var(--ui-space-7) var(--ui-space-10);
     border-radius: var(--reader-radius);
-    font: 500 14px/1.4 var(--interface);
+    font: var(--font-weight-medium) var(--ui-text-14)/var(--ui-leading-140) var(--interface);
     text-align: start;
     overflow-wrap: anywhere;
   }
   .search-modal__result-content {
-    gap: 8px;
+    gap: var(--ui-space-8);
     margin: 0;
   }
-  .search-modal__result-title { font-size: 14px; }
-  .search-modal__result-snippet { font-size: 12px; }
+  .search-modal__result-title { font-size: var(--ui-text-14); }
+  .search-modal__result-snippet { font-size: var(--ui-text-12); }
   .search-modal__result-badge, .fura-suggestion-path, [data-search-shortcuts] small, a[data-story] small {
     color: var(--quiet);
-    font: 400 12px/1.4 var(--interface);
+    font: var(--font-weight-normal) var(--ui-text-12)/var(--ui-leading-140) var(--interface);
     text-transform: capitalize;
   }
   .fura-suggestion-path {
@@ -950,12 +946,12 @@ html:has(.gilded) {
   .docs-shortcuts a:not([hidden]), a[data-story] {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    & strong { font-weight: 600; }
+    & strong { font-weight: var(--font-weight-semibold); }
     & small { grid-area: 1 / 2; }
     & span {
       grid-column: 1 / -1;
       color: var(--quiet);
-      font-size: 12px;
+      font-size: var(--ui-text-12);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -964,12 +960,12 @@ html:has(.gilded) {
   .docs-shortcuts a span { display: none; }
   .docs-shortcuts a:is(:focus-visible, :hover),
   .search-modal__result-link.is-active {
-    box-shadow: inset 2px 0 var(--filament);
+    box-shadow: inset calc(var(--ui-shadow-step-px) * 2) 0 var(--filament);
     background: var(--soft);
     color: var(--accent);
   }
   .search-modal__footer {
-    padding: 4px 12px;
+    padding: var(--ui-space-4) var(--ui-space-12);
     background: transparent;
     border-color: var(--fine);
   }
@@ -978,13 +974,13 @@ html:has(.gilded) {
       width: 100%;
       margin: 0 auto;
       max-height: var(--visible-height, 100dvh);
-      border-radius: 0 0 10px 10px;
-      border-width: 0 0 1px;
+      border-radius: 0 0 var(--ui-radius-10) var(--ui-radius-10);
+      border-width: 0 0 var(--fura-stroke);
     }
-    .search-modal__header { padding-block: 4px; }
+    .search-modal__header { padding-block: var(--ui-space-4); }
     .search-modal__results { max-height: none; }
-    .search-scopes { padding: 2px 6px; }
-    .search-scopes button { padding-inline: 8px; }
+    .search-scopes { padding: var(--ui-space-2) var(--ui-space-6); }
+    .search-scopes button { padding-inline: var(--ui-space-8); }
     .search-modal__footer { padding-block: 0; }
     .search-modal__result-content:has(.fura-suggestion-path) {
       flex-wrap: wrap;
@@ -1012,13 +1008,13 @@ html:has(.gilded) {
       left: 6px;
       top: calc((var(--bar-height) - 1px - var(--reader-row)) / 2);
       transition-property: color, background-color;
-      z-index: 48;
+      z-index: var(--ui-layer-48);
       background: var(--wash);
       color: var(--ink);
       border: 0;
     }
     #docs-sidebar .chirp-theme-doc-catalog__secondary {
-      padding: 12px;
+      padding: var(--ui-space-12);
     }
   }
   @media (width <= 455px) {
@@ -1069,15 +1065,15 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
 }
 #page-root .gilded #design {
   h3 {
-    margin-top: 24px;
+    margin-top: var(--ui-space-24);
   }
   p {
-    font-size: 15px;
-    margin-top: 10px;
+    font-size: var(--ui-text-15);
+    margin-top: var(--ui-space-10);
   }
   .frame {
-    padding: 19px;
-    margin-block: 16px;
+    padding: var(--ui-space-19);
+    margin-block: var(--ui-space-16);
   }
   .runs {
     display: flex;
@@ -1085,17 +1081,17 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     margin: 0;
   }
   .runs button {
-    padding: 8px 10px;
-    font-size: 14px;
-    border-radius: 4px;
+    padding: var(--ui-space-8) var(--ui-space-10);
+    font-size: var(--ui-text-14);
+    border-radius: var(--ui-radius-4);
   }
   .runs button[aria-pressed="true"] {
     color: var(--gold);
     background: var(--warm);
-    box-shadow: inset 0 -2px var(--filament);
+    box-shadow: inset var(--ui-depth-underline) var(--filament);
   }
   .result {
-    margin: 16px 0 0;
+    margin: var(--ui-space-16) 0 0;
   }
 }
 
@@ -1106,19 +1102,19 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     inset: 0;
     opacity: 0;
     background:
-      radial-gradient(circle at 78% 26.666667%, #ffedbb, #ffd58855 11%, transparent 41%),
+      radial-gradient(circle at 78% 26.666667%, var(--site-valley-light), var(--site-valley-glow) 11%, transparent 41%),
       url("valley-dusk.svg") 78% 26.666667% / cover no-repeat;
   }
 }
 
 #page-root .gilded .setup .valley-study {
-  padding-bottom: 90px;
+  padding-bottom: calc(var(--ui-space-step-px) * 90);
   > .fura-tabs {
     grid-row: 1 / span 4;
   }
   > p a {
     color: var(--accent);
-    font: 600 15px var(--interface);
+    font: var(--font-weight-semibold) var(--ui-text-15) var(--interface);
   }
 }
 @media (max-width: 870px) {
@@ -1132,7 +1128,7 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
 }
 #page-root .gilded {
   .styles a {
-    font-size: 13px;
+    font-size: var(--ui-text-13);
     color: var(--accent);
     margin-left: auto;
   }
@@ -1142,39 +1138,39 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
   }
   #design {
     position: relative;
-    padding: 76px 0;
+    padding: calc(var(--ui-space-step-px) * 76) 0;
     scroll-margin-top: var(--bar-height);
     &::before {
       top: 48px;
       right: 0;
       left: auto;
-      height: 210px;
+      height: calc(var(--ui-size-step-px) * 210);
       transform: rotate(180deg);
     }
     .looks {
-      margin-block: 44px 64px;
+      margin-block: var(--ui-space-44) calc(var(--ui-space-step-px) * 64);
     }
     .looks i {
       height: clamp(80px, 14vw, 200px);
     }
     .lead {
-      font-size: 19px;
+      font-size: var(--ui-text-19);
       max-width: 54ch;
     }
     .inventory {
       display: grid;
       grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-      gap: 66px 12%;
+      gap: calc(var(--ui-space-step-px) * 66) 12%;
       align-items: start;
     }
     h2 {
-      font-size: 26px;
-      letter-spacing: -0.045em;
-      margin: 0 0 13px;
+      font-size: calc(var(--ui-text-step-px) * 26);
+      letter-spacing: var(--ui-tracking-tight-45);
+      margin: 0 0 var(--ui-space-13);
     }
     .frame {
       margin: 0;
-      min-height: 275px;
+      min-height: calc(var(--ui-size-step-px) * 275);
     }
     .chips {
       margin: 0;
@@ -1184,26 +1180,26 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     }
     @media (max-width: 960px) {
       .inventory {
-        gap: 44px 6%;
+        gap: var(--ui-space-44) 6%;
       }
     }
     @media (max-width: 760px) {
-      padding: 42px 0;
+      padding: var(--ui-space-42) 0;
       &::before {
         display: none;
       }
       h1 {
-        font-size: 41px;
+        font-size: calc(var(--ui-text-step-px) * 41);
       }
       .inventory {
         grid-template-columns: minmax(0, 1fr);
-        gap: 22px;
+        gap: var(--ui-space-22);
       }
       h2 {
-        margin-top: 20px;
+        margin-top: var(--ui-space-20);
       }
       .looks {
-        margin-block: 30px;
+        margin-block: var(--ui-space-30);
       }
     }
   }
@@ -1211,13 +1207,13 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
 #page-root:has(.gilded, .docs-bar) {
   #page-content
     :is(.chirp-theme-home__hero .fura-hero__title, #portal-title, .search-workspace__intro h1) {
-    font: 600 var(--reader-title) / 1.16 var(--interface);
-    letter-spacing: -.035em;
+    font: var(--font-weight-semibold) var(--reader-title) / var(--ui-leading-116) var(--interface);
+    letter-spacing: var(--ui-tracking-tight-35);
   }
   #page-content .chirp-theme-home__hero .fura-hero__eyebrow {
     color: var(--gold);
-    font: 500 11px/1.6 var(--interface);
-    letter-spacing: 0.13em;
+    font: var(--font-weight-medium) var(--ui-text-11)/var(--ui-leading-160) var(--interface);
+    letter-spacing: calc(var(--ui-tracking-step) * 130);
   }
   #page-content .chirp-theme-home__hero .chirp-theme-button--primary {
     border: 0;
@@ -1230,12 +1226,12 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     color: var(--reader-code-text);
   }
   #page-content .chirp-theme-develop__sample {
-    border-radius: 7px;
-    border-left: 2px solid var(--filament);
+    border-radius: var(--ui-radius-7);
+    border-left: var(--ui-stroke-strong) solid var(--filament);
   }
   #page-content .docs-workspace strong {
-    font: 600 22px/1.25 var(--interface);
-    letter-spacing: -0.035em;
+    font: var(--font-weight-semibold) var(--ui-text-22)/var(--line-height-tight) var(--interface);
+    letter-spacing: var(--ui-tracking-tight-35);
   }
 }
 }
@@ -1247,7 +1243,7 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     & > .docs-bar { padding: 0; }
     & .docs-bar .header-appshell { display: block; }
     @media (width < 64rem) {
-      & > .docs-bar:not(:has(.gilded-header)) { padding-inline-start: 52px; }
+      & > .docs-bar:not(:has(.gilded-header)) { padding-inline-start: var(--ui-space-52); }
       &:has(.gilded-header) .docs-sidebar-toggle { position: fixed; }
     }
   }

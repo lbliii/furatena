@@ -35,7 +35,7 @@
 
 .terminal-embed.asciinema {
   background-color: var(--color-surface-secondary, #1a1a2e);
-  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
+  border: var(--fura-stroke) solid var(--color-border, rgba(255, 255, 255, 0.1));
 }
 
 /* Override asciinema player default styles */
@@ -60,7 +60,7 @@
 
 /* Play button */
 .terminal-embed.asciinema .asciinema-start-prompt {
-  background-color: rgba(0, 0, 0, 0.7) !important;
+  background-color: var(--ui-shadow-70) !important;
 }
 
 .terminal-embed.asciinema .asciinema-start-prompt svg {
@@ -74,14 +74,14 @@
 .terminal-embed.terminal-error {
   padding: var(--spacing-4, 1rem);
   background-color: var(--color-error-bg, rgba(220, 53, 69, 0.1));
-  border: 1px solid var(--color-error-border, rgba(220, 53, 69, 0.3));
+  border: var(--fura-stroke) solid var(--color-error-border, rgba(220, 53, 69, 0.3));
   border-radius: var(--radius-md, 8px);
 }
 
 .terminal-embed.terminal-error .error {
   margin: 0 0 var(--spacing-2, 0.5rem);
   color: var(--color-error, #dc3545);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .terminal-embed.terminal-error code {
@@ -122,8 +122,8 @@
 
 /* Focus indicator for keyboard navigation */
 .terminal-embed.asciinema:focus-within {
-  outline: 2px solid var(--color-focus, #4fc3f7);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-focus, #4fc3f7);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 /* =============================================================================
@@ -132,13 +132,13 @@
 
 @media (max-width: 768px) {
   .terminal-embed.asciinema {
-    font-size: 12px;
+    font-size: var(--ui-text-12);
   }
 }
 
 @media (max-width: 480px) {
   .terminal-embed.asciinema {
-    font-size: 10px;
+    font-size: var(--ui-text-10);
   }
 }
 
@@ -158,7 +158,7 @@
   .terminal-embed noscript {
     display: block !important;
     padding: var(--spacing-4, 1rem);
-    border: 1px solid var(--color-border, #ccc);
+    border: var(--fura-stroke) solid var(--color-border, #ccc);
     background-color: var(--color-surface-secondary, #f5f5f5);
   }
 }

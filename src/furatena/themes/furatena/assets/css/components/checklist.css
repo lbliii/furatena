@@ -6,11 +6,11 @@
 /* Base Checklist Styles */
 .checklist {
   position: relative;
-  margin-block: 1.5rem;
+  margin-block: var(--space-6);
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   box-shadow: var(--elevation-card);
 }
 
@@ -39,8 +39,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: var(--size-5);
+  height: var(--size-5);
   border-radius: var(--radius-sm);
   background: var(--color-primary);
   color: var(--color-text-inverse);
@@ -64,10 +64,10 @@
 
 .checklist-content li {
   position: relative;
-  padding-inline-start: 1.5rem;
+  padding-inline-start: var(--space-6);
   margin: var(--space-2) 0;
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
   color: var(--color-text-secondary);
 }
 
@@ -78,7 +78,7 @@
   left: 0;
   color: var(--color-primary);
   font-weight: var(--weight-medium);
-  font-size: 1em;
+  font-size: var(--ui-text-em-100);
 }
 
 /* Hide bullet arrows when checklist has task items (checkboxes) */
@@ -92,8 +92,8 @@
   left: 0;
   top: 0.125rem;
   margin: 0;
-  width: 1rem;
-  height: 1rem;
+  width: var(--size-4);
+  height: var(--size-4);
   cursor: pointer;
   accent-color: var(--color-primary);
 }
@@ -102,9 +102,9 @@
 .checklist-content input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  border: 2px solid var(--color-border);
+  border: var(--ui-stroke-strong) solid var(--color-border);
   border-radius: var(--radius-sm);
-  background-color: var(--color-bg);
+  background-color: var(--fura-bg);
   transition: all var(--transition-base);
 }
 
@@ -122,22 +122,22 @@
 }
 
 .checklist-content input[type="checkbox"]:focus {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 /* Completed task styling */
 .checklist-content li:has(input[type="checkbox"]:checked) {
   color: var(--color-text-secondary);
   text-decoration: line-through;
-  opacity: 0.7;
+  opacity: var(--ui-opacity-70);
 }
 
 /* Nested lists */
 .checklist-content ul ul,
 .checklist-content ol ol {
-  margin-top: 0.5rem;
-  padding-inline-start: 1.5rem;
+  margin-top: var(--space-2);
+  padding-inline-start: var(--space-6);
 }
 
 .checklist-content ul ul > li::before {
@@ -171,17 +171,17 @@
 
 /* Code blocks in checklists */
 .checklist-content pre {
-  margin: 0.75rem 0;
+  margin: var(--space-3) 0;
 }
 
 .checklist-content code {
-  background-color: rgba(0, 0, 0, 0.05);
-  padding: 0.125rem 0.25rem;
+  background-color: var(--ui-shadow-5);
+  padding: var(--space-0-5) var(--space-1);
   border-radius: var(--radius-sm);
 }
 
 [data-theme="dark"] .checklist-content code {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: var(--ui-highlight-10);
 }
 
 /* ==============================================
@@ -197,8 +197,8 @@
   counter-increment: checklist-item;
   content: counter(checklist-item) '.';
   font-weight: var(--weight-semibold);
-  font-size: 0.9em;
-  min-width: 1.25em;
+  font-size: var(--ui-text-em-90);
+  min-width: calc(var(--ui-size-step-em) * 1.25);
 }
 
 /* Compact spacing */
@@ -233,8 +233,8 @@
 
 /* Track is the progress bar background */
 .checklist-progress-track {
-  width: 3.5rem;  /* Fixed width for consistency */
-  height: 4px;
+  width: var(--size-14);  /* Fixed width for consistency */
+  height: calc(var(--ui-size-step-px) * 4);
   background: var(--color-border);
   border-radius: var(--radius-full);
   overflow: hidden;
@@ -258,10 +258,10 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.3) 50%,
+    var(--ui-highlight-30) 50%,
     transparent 100%
   );
-  animation: progress-shimmer 2s infinite;
+  animation: progress-shimmer calc(var(--ui-motion-step) * 200) infinite;
 }
 
 @keyframes progress-shimmer {
@@ -278,7 +278,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.1) 50%,
+    var(--ui-highlight-10) 50%,
     transparent 100%
   );
 }

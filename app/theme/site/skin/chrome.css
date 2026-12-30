@@ -19,9 +19,9 @@
     margin: 0;
     min-width: unset;
     width: min(22rem, calc(100vw - 1rem));
-    padding: 0.55rem;
+    padding: var(--ui-space-rem-55);
     display: grid;
-    gap: 0.22rem;
+    gap: var(--ui-space-rem-22);
     font-size: inherit;
     line-height: inherit;
     overflow-wrap: normal;
@@ -81,7 +81,7 @@
   .chirp-theme-track-section__body,
   .chirp-theme-page__content,
   .chirp-theme-home__content {
-    padding-inline-start: 1.85rem;
+    padding-inline-start: calc(var(--ui-space-step-rem) * 1.85);
   }
 
   .chirp-theme-docs-layout__content .heading-anchor,
@@ -89,7 +89,7 @@
   .chirp-theme-page__content .heading-anchor,
   .chirp-theme-home__content .heading-anchor {
     position: relative;
-    scroll-margin-top: 5.5rem;
+    scroll-margin-top: calc(var(--ui-space-step-rem) * 5.5);
   }
 
   .chirp-theme-docs-layout__content .copy-link,
@@ -103,8 +103,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
+    width: var(--size-6);
+    height: var(--size-6);
     border-radius: var(--fura-radius-sm, 0.375rem);
     color: var(--fura-text-muted);
     opacity: 0;
@@ -112,10 +112,10 @@
     text-decoration: none !important;
     background: transparent !important;
     transition:
-      opacity 0.15s ease,
-      color 0.15s ease,
-      background-color 0.15s ease,
-      transform 0.15s ease;
+      opacity var(--duration-150) var(--ui-timing-ease),
+      color var(--duration-150) var(--ui-timing-ease),
+      background-color var(--duration-150) var(--ui-timing-ease),
+      transform var(--duration-150) var(--ui-timing-ease);
   }
 
   .chirp-theme-docs-layout__content .copy-link::after,
@@ -134,7 +134,7 @@
   .chirp-theme-page__content .copy-link:focus-visible,
   .chirp-theme-home__content .heading-anchor:hover .copy-link,
   .chirp-theme-home__content .copy-link:focus-visible {
-    opacity: 0.72;
+    opacity: var(--ui-opacity-72);
   }
 
   .chirp-theme-docs-layout__content .copy-link:hover,
@@ -159,16 +159,16 @@
   .chirp-theme-track-section__body .copy-link svg,
   .chirp-theme-page__content .copy-link svg,
   .chirp-theme-home__content .copy-link svg {
-    width: 1rem;
-    height: 1rem;
+    width: var(--size-4);
+    height: var(--size-4);
   }
 
   .chirp-theme-docs-layout__content .copy-link:focus-visible,
   .chirp-theme-track-section__body .copy-link:focus-visible,
   .chirp-theme-page__content .copy-link:focus-visible,
   .chirp-theme-home__content .copy-link:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--fura-accent) 45%, transparent);
-    outline-offset: 2px;
+    outline: var(--fura-focus-width) solid color-mix(in srgb, var(--fura-accent) 45%, transparent);
+    outline-offset: var(--fura-state-focus-offset);
   }
 
   /* Steps use the numbered marker as the anchor — no duplicate link chrome. */
@@ -190,8 +190,8 @@
     .chirp-theme-home__content .copy-link {
       position: static;
       transform: none;
-      margin-inline-start: 0.35rem;
-      opacity: 0.45;
+      margin-inline-start: var(--ui-space-rem-35);
+      opacity: var(--ui-opacity-45);
       vertical-align: middle;
     }
 
