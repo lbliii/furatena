@@ -162,10 +162,10 @@
      ============================================ */
 
   --line-height-none: 1;
-  --line-height-tight: 1.25;
-  --line-height-snug: 1.375;
-  --line-height-normal: 1.5;
-  --line-height-relaxed: 1.625;
+  --line-height-tight: var(--ui-leading-120);
+  --line-height-snug: var(--ui-leading-135);
+  --line-height-normal: var(--ui-leading-150);
+  --line-height-relaxed: var(--ui-leading-170);
   --line-height-loose: 2;
 
   /* ============================================

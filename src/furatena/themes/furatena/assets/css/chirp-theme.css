@@ -38,7 +38,8 @@
     --fura-ui-font-weight-semibold: var(--fura-font-weight-semibold);
     --fura-ui-font-weight-bold: var(--font-weight-bold);
     --fura-line-height-normal: var(--line-height-normal);
-    --fura-line-height-tight: var(--line-height-tight);
+    /* Compact controls and cards use a little more leading than headings. */
+    --fura-line-height-tight: var(--ui-leading-125);
     --fura-line-height-relaxed: var(--line-height-relaxed);
     --fura-code-font-family: var(--fura-mono-font-family);
     --fura-code-bg: var(--color-bg-code);
@@ -285,7 +286,7 @@
     border-radius: var(--fura-radius-sm);
     color: var(--fura-text-muted);
     font-size: var(--fura-font-sm, 0.875rem);
-    line-height: var(--fura-line-height-tight, 1.25);
+    line-height: var(--fura-line-height-tight);
     text-decoration: none;
   }
 
@@ -345,7 +346,7 @@
     color: var(--fura-text);
     font-size: var(--fura-font-2xl, 1.5rem);
     font-weight: var(--fura-ui-font-weight-bold, 700);
-    line-height: var(--fura-line-height-tight, 1.25);
+    line-height: var(--fura-line-height-tight);
   }
 
   .fura-hero__subtitle {
@@ -427,7 +428,7 @@
     color: var(--fura-text);
     font-size: var(--fura-font-base, 1rem);
     font-weight: var(--fura-ui-font-weight-semibold, 600);
-    line-height: var(--fura-line-height-tight, 1.25);
+    line-height: var(--fura-line-height-tight);
     overflow-wrap: anywhere;
   }
 
@@ -469,7 +470,7 @@
     border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-accent) 32%, transparent);
     border-radius: var(--radius-2xl);
     background: color-mix(in srgb, var(--fura-accent) 9%, transparent);
-    font: var(--font-weight-semibold) var(--font-size-12)/var(--line-height-tight) var(--font-sans, system-ui);
+    font: var(--font-weight-semibold) var(--font-size-12)/var(--fura-line-height-tight) var(--font-sans, system-ui);
     color: var(--fura-text);
     overflow-wrap: anywhere;
   }
@@ -4450,7 +4451,7 @@
     overflow: hidden;
     color: var(--color-text-primary);
     font-size: var(--ui-text-rem-94);
-    line-height: var(--line-height-tight);
+    line-height: var(--fura-line-height-tight);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -6254,7 +6255,7 @@
 
   .chirp-theme-docs-layout .code-block-wrapper--specimen pre {
     padding: var(--ui-space-rem-58) calc(var(--ui-space-step-rem) * 3.1) var(--ui-space-rem-58) var(--ui-space-rem-72);
-    line-height: var(--line-height-tight);
+    line-height: var(--fura-line-height-tight);
   }
 
   .chirp-theme-docs-layout .code-block-wrapper--specimen pre code {
@@ -6288,7 +6289,7 @@
 
   .chirp-theme-docs-layout .rosettes[data-language="plaintext"] .code-block-wrapper pre {
     padding-block: var(--space-3);
-    line-height: var(--line-height-tight);
+    line-height: var(--fura-line-height-tight);
   }
 
   /* Keep controls outside the scrolling code, including in narrow tabs
@@ -6400,7 +6401,7 @@
     background: color-mix(in srgb, var(--color-bg-code) 82%, transparent);
     color: var(--color-code-text);
     font-size: calc(var(--ui-text-step-em) * 0.86);
-    line-height: var(--line-height-tight);
+    line-height: var(--fura-line-height-tight);
     vertical-align: 0.02em;
   }
 
@@ -6978,7 +6979,7 @@
 
     .chirp-theme-home__visual-panels span {
       font-size: var(--text-xs);
-      line-height: var(--line-height-tight);
+      line-height: var(--fura-line-height-tight);
     }
 
     .chirp-theme-home__visual-panels p {

@@ -963,7 +963,7 @@
     a:hover {background:var(--selection)}
     [data-reader-resume] {width:fit-content;font:var(--font-weight-semibold) var(--ui-text-14) var(--interface)}
     [data-reader-resume]::before {content:"←" / ""}
-    strong {font:var(--font-weight-bold) var(--ui-text-22)/var(--line-height-tight) var(--book)}
+    strong {font:var(--font-weight-bold) var(--ui-text-22)/var(--fura-line-height-tight) var(--book)}
     a span {color:var(--muted);font-size:var(--ui-text-14)}
   }
 }

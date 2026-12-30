@@ -270,7 +270,7 @@
 .chirp-theme-track-section__title {
   margin: 0;
   font-family: var(--font-display, inherit);
-  line-height: var(--fura-line-height-tight);
+  line-height: var(--line-height-tight);
 }
 
 .chirp-theme-track-section__lede {

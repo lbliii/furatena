@@ -1230,7 +1230,7 @@ html[data-theme="light"] #page-root .gilded .brand-mark {
     border-left: var(--ui-stroke-strong) solid var(--filament);
   }
   #page-content .docs-workspace strong {
-    font: var(--font-weight-semibold) var(--ui-text-22)/var(--line-height-tight) var(--interface);
+    font: var(--font-weight-semibold) var(--ui-text-22)/var(--fura-line-height-tight) var(--interface);
     letter-spacing: var(--ui-tracking-tight-35);
   }
 }

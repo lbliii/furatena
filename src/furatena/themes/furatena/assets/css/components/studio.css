@@ -1541,7 +1541,7 @@ main[data-view="split"] #studio-visual:focus-within { box-shadow: inset var(--ui
 #studio-visual .ProseMirror li::marker { color: var(--fura-accent); }
 #studio-visual .ProseMirror :is(h1,h2,h3,h4,h5,h6) {
   margin: var(--fura-spacing-xl) 0 var(--fura-spacing-sm);
-  font: var(--ui-weight-heavy) var(--font-size-18)/var(--line-height-tight) var(--head, var(--fura-ui-font-family));
+  font: var(--ui-weight-heavy) var(--font-size-18)/var(--fura-line-height-tight) var(--head, var(--fura-ui-font-family));
   letter-spacing: var(--ui-tracking-tight-25);
 }
 #studio-visual .ProseMirror h1 {
