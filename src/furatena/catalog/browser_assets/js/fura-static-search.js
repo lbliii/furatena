@@ -1089,6 +1089,19 @@
     }
 
     var timer;
+    form.querySelector(".search-workspace__clear")?.addEventListener("click", function (event) {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      window.clearTimeout(timer);
+      params = new URLSearchParams();
+      form.removeAttribute("data-filtered");
+      input.value = "";
+      if (section) {
+        section.value = "";
+        section.dispatchEvent(new Event("change", {bubbles:true}));
+      }
+      render();
+    });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       window.clearTimeout(timer);

@@ -1601,6 +1601,7 @@ def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path
         reset.click()
         expect(tab).to_have_url(re.compile(r"/manual/search/?$"))
         expect(tab.locator("#search-page-input")).to_have_value("")
+        expect(tab.locator("#search-page-input")).to_be_focused()
         expect(picker).to_have_value("")
         expect(count).to_be_empty()
         expect(reset).to_be_hidden()

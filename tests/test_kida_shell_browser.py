@@ -1035,6 +1035,7 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             await expect(page.locator(".search-workspace-panel__topics")).to_have_count(0)
             await page.get_by_role("link", name="Clear search and filters").click()
             await expect(count).to_be_empty()
+            await expect(query).to_be_focused()
             await expect(page.locator(".search-workspace__clear")).to_be_hidden()
             await expect(section).to_have_value("")
             await expect(page.locator("#search-page-input")).to_have_value("")

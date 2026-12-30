@@ -554,6 +554,13 @@
     }
     select.title = option?.dataset.name || option?.text || "";
     caption.textContent = select.title;
+    const allLabel = document.getElementById("search-modal")?.dataset.allLabel;
+    if (option?.value === "" && allLabel) {
+      const short = document.createElement("span");
+      short.className = "search-scope-short";
+      short.textContent = allLabel;
+      caption.append(short);
+    }
   }
 
   function setupSearchModal() {
@@ -841,12 +848,6 @@
       const option = sectionPicker.selectedOptions[0];
       sectionControl.hidden = !option || els.modal.hasAttribute("data-local-search");
       scopeCaption(sectionPicker);
-      if (option?.value === "" && els.modal.dataset.allLabel) {
-        const short = document.createElement("span");
-        short.className = "search-scope-short";
-        short.textContent = els.modal.dataset.allLabel;
-        sectionPicker.nextElementSibling.append(short);
-      }
     }
     function groupSuggestions() {
       const links = searchModalResultLinks(els.results);
@@ -1212,6 +1213,13 @@
       globalToggle.checked = globalSearch && Boolean(query);
     }
   }
+
+  // Keep keyboard entry in the field when the clear link disappears.
+  document.addEventListener("click", function (event) {
+    if (event.target.closest(".search-workspace__clear") && !event.metaKey && !event.ctrlKey) {
+      document.getElementById("search-page-input")?.focus({preventScroll:true});
+    }
+  });
 
   // Choosing a specific section re-applies filters, just like a rail click.
   document.addEventListener("change", function (event) {
