@@ -50,6 +50,9 @@ Short code remains together and readable:
 ```python
 def publication_status(*, tagged: bool, links: int) -> str:
     return "ready" if tagged and links > 0 else "needs-evidence"
+
+
+print(publication_status(tagged=True, links=2))
 ```
 
 The next block is intentionally tall and contains a long unbroken token. It must wrap or

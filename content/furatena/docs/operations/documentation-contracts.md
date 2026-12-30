@@ -22,6 +22,16 @@ Check for the command with `fura contracts --help`. If your installed version la
 
 ## Try it in one file
 
+Choose **Run** to count the window seats in the browser. Change the middle
+seat to `"window"` and run it again. The count changes from 2 to 3.
+
+```python
+seats = ["window", "aisle", "window"]
+print(seats.count("window"))
+```
+
+## Check the same count locally
+
 Save this example as `guide.md`, including both fences.
 
 ````markdown

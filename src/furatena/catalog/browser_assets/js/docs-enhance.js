@@ -216,15 +216,21 @@
       pre.replaceWith(wrapper);
       wrapper.append(header, pre);
     });
+    // Measure all toolbars before inserting controls. Alternating layout
+    // reads and writes stalls long reference articles with hundreds of blocks.
+    const viewers = [];
     root.querySelectorAll(':is([data-reader-article], #page-content .docs-content) .code-block-wrapper').forEach(function (block) {
       const header = block.querySelector('.code-header-inline');
       const code = block.querySelector('pre code');
       if (!header || !code || block.closest('.fura-request') || header.querySelector('[data-expand-code]')?.onclick) return;
+      viewers.push({block, code, header, overlay: getComputedStyle(header).position === 'absolute'});
+    });
+    for (const {block, code, header, overlay} of viewers) {
       const copy = header.querySelector('[data-fura-copy-code]');
       if (copy && !copy.title) copy.title = 'Copy code';
       // Overlay toolbars reserve only the copy button's width in the code gutter.
-      if (getComputedStyle(header).position !== 'absolute') codeViewer(block, code, header);
-    });
+      if (!overlay) codeViewer(block, code, header);
+    }
   }
 
   // Keep feedback local to each block, including rapid repeat copies.
@@ -1511,14 +1517,28 @@
   function engine(block) {
     const lang = block.querySelector('.code-language')?.textContent.trim().toLowerCase();
     if (!readerScript) return '';
-    const transcript = block.querySelector('pre code')?.textContent.trimStart().startsWith('>>> ');
-    if (transcript && (lang === 'python' || block.closest('[data-language=python]'))) {
-      return projectVersion ? 'python' : '';
-    }
-    if (lang === 'python' || lang === 'py') return 'python';
+    if (lang === 'python' || lang === 'py' ||
+        (!lang && block.closest('[data-language=python]') &&
+          block.querySelector('pre code')?.textContent.trimStart().startsWith('>>> '))) return 'python';
     if (lang === 'js' || lang === 'javascript') return 'javascript';
     if (lang === 'json') return 'json';
     return '';
+  }
+
+  // Published examples need a usable runtime. A reader can still edit any
+  // snippet into a standalone program and run the draft in the same sandbox.
+  function runnable(block, lang) {
+    if (!lang || lang === 'json') return !!lang;
+    const code = block.querySelector('pre code').textContent;
+    if (lang === 'javascript') {
+      return !/\b(?:window|document)\s*\.|\bfetch\s*\(/.test(code);
+    }
+    const kind = block.querySelector('.code-header-inline')?.dataset.pythonExample;
+    if (kind) return kind === 'browser' || (kind === 'project' && !!projectVersion);
+    // Plain fences and older exports lack the publisher's syntax check.
+    if (code.trimStart().startsWith('>>> ')) return !!projectVersion;
+    return !/^return\b/m.test(code) && /^print\s*\(/m.test(code) &&
+      (!!projectVersion || !/^\s*(?:from|import)\s+/m.test(code));
   }
 
   // One disposable frame per attempt. Do not load the interpreter until Run.
@@ -1605,8 +1625,12 @@
     }
     if (!inline) head.querySelector('button').before(run);
     const runLabel = (label, path) => iconButton(run, label, path);
-    let cancel, lang;
-    const reset = next => {
+    let cancel, lang, original;
+    const updateRun = () => {
+      run.hidden = !lang || (original != null && read() === original);
+    };
+    const reset = (next, blockedSource = original) => {
+      original = blockedSource;
       if (consolePane) {
         consolePane.hidden = true;
         output.textContent = '';
@@ -1614,13 +1638,14 @@
       cancel?.();
       cancel = null;
       lang = next;
-      run.hidden = !lang;
+      updateRun();
       run.toggleAttribute('data-validate', lang === 'json');
       if (lang === 'json') runLabel('Validate', 'M4 13l5 5L20 6');
       else runLabel('Run', 'M6 4l14 8-14 8z');
       run.title = (lang === 'python' ? 'Run in ' + pythonName : lang === 'json' ? 'Validate JSON' : 'Run JavaScript') + ' · ⌘/Ctrl + Enter';
     };
     run.onclick = () => {
+      if (run.hidden) return;
       if (!consolePane) mountOutput();
       if (cancel) {
         reset(lang);
@@ -1646,10 +1671,13 @@
         copy.hidden = !text;
         status.textContent = runtime + (failed ? ' · Error' : ' · Done') +
           ' · ' + Math.round(performance.now() - start) + ' ms';
-        output.textContent = text || 'No output';
+        output.textContent = text || (lang === 'python' ? 'No output. Use print() to show a value.' : 'No output');
         if (failed) {
           if (lang === 'javascript' && /failed to fetch|networkerror/i.test(text)) status.textContent += ' · Network disabled';
           if (lang === 'python' && /ImportError|ModuleNotFoundError/.test(text)) status.textContent += ' · Check installed packages';
+          if (lang === 'python' && /SyntaxError: 'return' outside function/.test(text)) {
+            output.textContent += '\nPut return inside a function and print its result, or use print("Hello") directly.';
+          }
         }
         output.scrollTop = 0;
       };
@@ -1666,7 +1694,9 @@
       }
     });
     dialog.addEventListener('input', e => {
-      if (e.target.matches('textarea') && consolePane && !consolePane.hidden) reset(lang);
+      if (!e.target.matches('textarea')) return;
+      if (consolePane && !consolePane.hidden) reset(lang);
+      else updateRun();
     });
     dialog.addEventListener('close', () => reset(''), {once:true});
     return reset;
@@ -1731,17 +1761,22 @@
       edit.dataset.inlineEdit = '';
       const pre = snippet.closest('pre');
       let editor;
-      const pencil = () => iconButton(edit, 'Edit example', editIcon);
+      const standalone = runnable(panel, language);
+      const pencil = () => {
+        iconButton(edit, 'Edit example', editIcon);
+        if (!standalone) edit.title = 'Edit this snippet to run a standalone example';
+      };
       pencil();
       edit.onclick = () => {
-        refresh(language);
         if (editor) {
           editor.remove();
           editor = null;
           pre.hidden = false;
+          refresh(language);
           pencil();
           return;
         }
+        refresh(language);
         editor = document.createElement('textarea');
         editor.setAttribute('aria-label','Edit inline example');
         editor.value = snippet.textContent;
@@ -1756,7 +1791,7 @@
       if (label) label.after(launch,edit);
       else header.prepend(launch,edit);
       const refresh = exampleConsole(panel, header, () => editor?.value ?? snippet.textContent, launch);
-      refresh(language);
+      refresh(language, standalone ? null : snippet.textContent);
     }
     expand.onclick = () => {
       const dialog = document.createElement('dialog');
@@ -1792,14 +1827,17 @@
         const refresh = exampleConsole(dialog, head, () => editor?.value ?? code.textContent);
         const render = () => {
           const block = current.closest('.code-block-wrapper');
-          refresh(engine(block));
-          label.textContent = block.querySelector('.code-language')?.textContent || (engine(block) === 'python' ? 'Python' : 'Code');
+          const language = engine(block);
+          label.textContent = block.querySelector('.code-language')?.textContent || (language === 'python' ? 'Python' : 'Code');
           editor?.remove();
           editor = null;
           iconButton(edit, 'Edit', editIcon);
           code.hidden = false;
           const source = drafts.get(current) ?? block.querySelector('textarea')?.value;
           showExample(dialog, code, current, source);
+          const standalone = runnable(block, language);
+          if (language && !standalone) edit.title = 'Edit this snippet to run a standalone example';
+          refresh(language, standalone ? null : current.textContent);
         };
         edit.addEventListener('click', () => {
           if (editor) {
