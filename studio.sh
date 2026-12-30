@@ -11,9 +11,9 @@ if [ -n "${PLUME:-}" ]; then
   exec .venv/bin/python scripts/theme_preview.py studio "$@"
 fi
 unset PYTHON_GIL
-rev=$(sed -n 's|.*lbliii/plume/\.github/workflows/theme-review\.yml@\([a-f0-9]\{40\}\)$|\1|p' .github/workflows/theme-review.yml)
-[ "${#rev}" = 40 ] || { echo "Missing Plume revision in theme-review.yml" >&2; exit 1; }
-tool="plume-pages[visual] @ git+https://github.com/lbliii/plume.git@$rev"
+version=$(sed -n "s/^ *plume-version: '\\([0-9][0-9]*\\.[0-9][0-9]*\\.[0-9][0-9]*\\)'$/\\1/p" .github/workflows/theme-review.yml)
+[ -n "$version" ] || { echo "Missing Plume version in theme-review.yml" >&2; exit 1; }
+tool="plume-pages[visual]==$version"
 exec uv run --no-project --python 3.14 --with "$tool" --with playwright==1.66.0 sh -ec '
   playwright install chromium
   PLUME=$(command -v plume)

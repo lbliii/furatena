@@ -207,7 +207,7 @@ agent: ci-agent
 # The runtime compiler and the CLI used to audit authored styles evolve independently.
 .PHONY: style-check
 style-check:
-	uv run --no-project --python 3.14 --with 'plume-pages @ git+https://github.com/lbliii/plume.git@fff0638b73d816baa94435db395a380ec89ead47' plume design --review --check
+	env -u PYTHON_GIL uv run --no-project --python 3.14 --with 'plume-pages==0.5.0' plume design --review --check
 
 .PHONY: plume-check
 plume-check:

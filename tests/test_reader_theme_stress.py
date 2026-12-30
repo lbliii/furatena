@@ -131,3 +131,12 @@ def test_studio_stages_a_fresh_export_before_serving(
     monkeypatch.setattr(subprocess, "run", run)
     runpy.run_path(str(ACTION / "run.py"), run_name="__main__")
     assert steps == ["export", "stage", "serve"]
+
+
+def test_docs_runner_and_style_audit_match_the_visual_review_release() -> None:
+    root = ACTION.parents[2]
+    review = yaml.safe_load((root / ".github/workflows/theme-review.yml").read_text())
+    version = review["jobs"]["screens"]["with"]["plume-version"]
+    tools = runpy.run_path(str(ACTION / "run.py"))["TOOLS"]
+    assert f"plume-pages[visual]=={version}" in tools
+    assert f"plume-pages=={version}" in (root / "Makefile").read_text()

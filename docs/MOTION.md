@@ -74,7 +74,9 @@ listeners scoped to the setup signal.
 ### Scene lifecycle
 
 Each recipe registers independently. A broken stack must leave a valid fold
-usable. The publisher ships Plume Motion 0.3.1. Its `clock.replay()` settles
+usable. The publisher ships Plume Motion 0.5.0. The reader scale maps feedback
+and scroll tokens to Plume's custom properties. The compiler copies the
+licensed assets without rewriting CSS. Its `clock.replay()` settles
 directly at the destination under reduced motion. The keyboard audit observes
 the playhead to catch transient resets and duplicate announcements even when
 the final screenshot looks correct. Cached 0.3.0 runtimes use a static seek

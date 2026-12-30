@@ -38,7 +38,7 @@ TOOLS = [
     "--python",
     "3.14",
     "--with",
-    "plume-pages[visual] @ git+https://github.com/lbliii/plume.git@fff0638b73d816baa94435db395a380ec89ead47",
+    "plume-pages[visual]==0.5.0",
     "--with",
     "playwright==1.66.0",
 ]
