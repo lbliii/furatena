@@ -8454,6 +8454,7 @@
         {
           "annotations": {
             "body": "Markup",
+            "example": "str",
             "language": "str",
             "return": "str",
             "rosettes": "bool",
@@ -8462,7 +8463,7 @@
           "description": "Reuse the rendered Kida wrapper without retaining any page content.",
           "kind": "function",
           "qualified_name": "furatena.catalog.directives.kida_render.render_code_block",
-          "signature": "def render_code_block(body: Markup, *, language: str, rosettes: bool, show_copy: bool) -> str",
+          "signature": "def render_code_block(body: Markup, *, language: str, rosettes: bool, show_copy: bool, example: str = '') -> str",
           "url": "/api/furatena/catalog/directives/kida_render/#furatenacatalogdirectiveskida_renderrender_code_block"
         },
         {
@@ -9178,6 +9179,17 @@
       "name": "furatena.catalog.docs_contracts",
       "source_path": "src/furatena/catalog/docs_contracts.py",
       "symbols": [
+        {
+          "annotations": {
+            "code": "str",
+            "return": "str"
+          },
+          "description": "Classify published snippets without importing packages or running author code.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.docs_contracts.python_example_runtime",
+          "signature": "def python_example_runtime(code: str) -> str",
+          "url": "/api/furatena/catalog/docs_contracts/#furatenacatalogdocs_contractspython_example_runtime"
+        },
         {
           "annotations": {
             "packages": "tuple[str, ...]",

@@ -38,3 +38,24 @@ def test_bundle_is_a_closed_set_of_public_assets(tmp_path: Path) -> None:
         archive.writestr("../bad.py", "")
     with pytest.raises(ValueError, match="Unsupported"):
         prepare(tmp_path, [wheel], tmp_path / "unsafe")
+
+
+@pytest.mark.parametrize(
+    ("code", "runtime"),
+    [
+        ("from math import sqrt\nprint(sqrt(9))", "browser"),
+        ('print("return <value>")', "browser"),
+        ("def answer():\n    return 42\nprint(answer())", "browser"),
+        ("return 42", "fragment"),
+        ("if True:\n    return 42\nprint(1)", "fragment"),
+        ("def answer():\n    print(42)", "fragment"),
+        ("print(response.ok)", "fragment"),
+        ("from pathlib import Path\nprint(Path('report.json').read_text())", "fragment"),
+        ("from kida import Environment\nprint(Environment())", "project"),
+        (">>> 1 + 2\n3", "project"),
+    ],
+)
+def test_reader_checks_python_without_executing_it(code: str, runtime: str) -> None:
+    from furatena.catalog.docs_contracts import python_example_runtime
+
+    assert python_example_runtime(code) == runtime

@@ -121,7 +121,24 @@ A layout by itself cannot turn prose into commands, symbols or API operations.
 
 ## Code blocks
 
-Fenced blocks with optional titles and Rosettes highlighting:
+Give a fenced code block a language for syntax highlighting. For a Python
+example readers can run in the browser, include the inputs and print the result.
+Choose **Run** below. Change `3` to `4` with the pencil and run it again to see
+one more page number.
+
+```python
+def page_numbers(n):
+    return list(range(1, n + 1))
+
+print(page_numbers(3))
+```
+
+The reader uses MicroPython by default. Keep snippets that need your app,
+local files or a server as examples to copy.
+
+### Titles and tabs
+
+Use a title to tell readers where to save the code.
 
 ````markdown
 ```python title="serve.py"

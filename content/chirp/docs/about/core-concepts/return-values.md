@@ -16,6 +16,18 @@ Every route handler returns a *value*, and the type of that value is the intent.
 
 Chirp reads the return type and does [[docs/about/core-concepts/hypermedia-model|content negotiation]] — picking full-page versus fragment, composing layouts, and adding htmx headers — for you. No `make_response()`, no `jsonify()`, no manual content-type wiring.
 
+Try the handler in plain Python. Run it once, then change the argument to
+`"Ada"` and run it again. The output is the value before Chirp builds the HTTP response.
+
+```python
+def greet(name):
+    return "Hello, " + name
+
+print(greet("world"))
+```
+
+The following lines are alternatives inside a route handler. Pick one for your app.
+
 ```python
 return "Hello"                                       # -> 200, text/html
 return {"users": [...]}                              # -> 200, application/json

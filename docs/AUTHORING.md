@@ -116,12 +116,18 @@ home page and `/index/` to the same frozen file.
 
 ## Executable examples
 
-The Docs reader adds a Run control to JavaScript and Python fences with a code
-toolbar. Use standalone examples that print a result. A JavaScript example
-can use `await` and `console.log`. The default Python runtime is MicroPython
-with its built-in modules. To import project packages, bundle CPython and
-the dependencies as described below. Examples run without a DOM or remote services.
-JSON fences have a Validate action. Shell commands remain copyable text.
+The Docs reader offers **Run** for standalone Python examples that print a
+result. Include the inputs and call any function you define. The publisher
+checks syntax, names and imports without executing the code. Test each example
+in the reader before publishing. Readers can still edit and copy a bare
+`return`, a handler without a call or a snippet that needs your project.
+Editing a snippet lets the reader run the draft.
+
+The default runtime is MicroPython. Use built-ins or simple modules such as
+`math` and `json`. For project packages, bundle CPython and the dependencies
+as described below. JavaScript can use `await` and `console.log`. Examples run
+without a DOM or remote services. JSON fences have a Validate action. Shell
+commands remain copyable text.
 
 ```python
 print([n * n for n in range(5)])
