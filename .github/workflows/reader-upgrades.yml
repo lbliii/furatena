@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/reader-upgrades.yml"
+      - ".github/actions/docs-theme-stress/**"
       - "config/reader-baselines*.json"
       - "src/furatena/**"
       - "scripts/*reader*.py"
@@ -112,6 +113,7 @@ jobs:
           sync-args: --locked --group dev
           playwright-browsers: chromium
           cache-suffix: library-visuals
+      - run: uv run python -m pytest -q tests/test_reader_theme_stress.py
       - run: make ci-library-visuals
       - name: Retain library captures and visual differences
         if: always()
