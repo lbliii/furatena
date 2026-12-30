@@ -11,7 +11,7 @@
 <header class="search-workspace__header">
   <div class="search-workspace__intro">
     <h1>Search<span> documentation</span></h1>
-    <p class="search-workspace__meta">{{ page_count | default(0) }} pages indexed</p>
+    <span id="search-page-count" role="status">{% if search_query and search_spotlight %}{{ search_spotlight.result_count }} {{ "result" if search_spotlight.result_count == 1 else "results" }}{% end %}</span>
   </div>
 
   {% if search_named_links | default([]) %}
@@ -51,6 +51,10 @@
         <button type="submit" class="search-workspace__submit" aria-label="Search" title="Search">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         </button>
+        <a class="search-workspace__clear" href="/search" {{ search_reset_nav_attrs | html_attrs }}
+           aria-label="Clear search and filters" title="Clear search and filters">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </a>
         <div class="search-workspace__loading htmx-indicator" id="search-page-loading" aria-hidden="true">
           <span class="search-page__spinner"></span>
         </div>

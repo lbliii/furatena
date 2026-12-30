@@ -988,7 +988,7 @@
     input.value = params.get("q") || "";
     if (section) section.value = params.get("section") || "";
     if (globalToggle) globalToggle.checked = params.get("global") === "1";
-    form.toggleAttribute("data-filtered", ["mount", "tag", "channel"].some(key => params.get(key)));
+    form.toggleAttribute("data-filtered", ["mount", "tag", "channel", "edition", "scope"].some(key => params.get(key)));
 
     // Static pages use the exported index for both search and navigation filters.
     function disablePartialRequests(control) {
@@ -999,7 +999,7 @@
       });
     }
     disablePartialRequests(form);
-    var topics = filters && filters.querySelector(".search-workspace-panel__topics");
+    var resultCount = document.getElementById("search-page-count");
     var request = 0;
     var links = document.querySelectorAll('a[hx-target="#search-results-panel"], a[data-filter-href]');
     function syncLinks() {
@@ -1016,7 +1016,7 @@
           if (active) link.setAttribute("aria-current", "true");
           else link.removeAttribute("aria-current");
         }
-        if (link.matches(".search-workspace-panel__reset")) return;
+        if (link.matches(".search-workspace__clear")) return;
         var values = new URLSearchParams(params);
         ["mount", "section", "tag"].forEach(function (key) {
           if (target.searchParams.has(key)) values.set(key, target.searchParams.get(key));
@@ -1068,19 +1068,18 @@
         }
         var empty = document.getElementById("static-empty-page");
         if (query && !data.total && empty) panel.prepend(empty.content.cloneNode(true));
+        if (resultCount) {
+          resultCount.textContent = query ? data.total + (data.total === 1 ? " result" : " results") : "";
+        }
         if (filters) {
-          var count = element("strong", "", data.total + (data.total === 1 ? " result" : " results"));
-          var reset = element("a", "search-workspace-panel__reset", "Reset");
-          reset.href = basePath + "/search/";
-          var summary = element("div", "search-workspace-panel__summary");
-          summary.append(count, reset);
           var scopeLabel = [params.get("mount"), params.get("tag")].filter(Boolean).join(" / ");
-          if (scopeLabel && !global) summary.append(element("span", "search-workspace-panel__active", scopeLabel));
-          if (topics) summary.append(topics);
-          filters.replaceChildren(summary);
+          filters.querySelector(".search-workspace-panel__active")?.remove();
+          if (scopeLabel && !global) filters.prepend(element("span", "search-workspace-panel__active", scopeLabel));
         }
       } catch (error) {
-        if (id === request) panel.textContent = "Couldn’t load the search index. Check your connection and try again.";
+        if (id !== request) return;
+        if (resultCount) resultCount.textContent = "";
+        panel.textContent = "Couldn’t load the search index. Check your connection and try again.";
       } finally {
         if (id === request) {
           panel.inert = false;

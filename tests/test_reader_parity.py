@@ -1566,7 +1566,15 @@ def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path
         expect(picker).to_be_visible()
         picker.select_option("guides")
         expect(tab).to_have_url(re.compile(r"section=guides"))
-        reset = tab.locator(".search-workspace-panel__summary .search-workspace-panel__reset")
+        # Like quick search, keep clearing and filtering in the query row.
+        # The first hit must immediately follow it, including on branded exports.
+        expect(tab.get_by_text("pages indexed", exact=False)).to_have_count(0)
+        expect(tab.locator(".search-workspace-panel__topics")).to_have_count(0)
+        count = tab.locator(".search-workspace__intro #search-page-count")
+        expect(count).to_have_text("1 result")
+        reset = tab.locator(".search-workspace__input-wrap").get_by_role(
+            "link", name="Clear search and filters"
+        )
         expect(reset).to_be_visible()
         assert reset.evaluate("""el => {
             const target = parseFloat(getComputedStyle(el).getPropertyValue('--reader-touch'));
@@ -1575,6 +1583,13 @@ def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path
         for width in (1280, 1024, 320):
             tab.set_viewport_size({"width": width, "height": 700})
             expect(picker).to_have_value("guides")
+            assert count.evaluate("""el => {
+                const title = el.parentElement.querySelector("h1").getBoundingClientRect();
+                const box = el.getBoundingClientRect();
+                return box.top < title.bottom && box.left >= title.right &&
+                    document.documentElement.scrollWidth <= innerWidth;
+            }""")
+            expect(tab.locator("#search-workspace-panel")).to_be_hidden()
             if width > 1024:
                 expect(picker).to_be_hidden()
                 expect(rail).to_be_visible()
@@ -1583,6 +1598,12 @@ def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path
             else:
                 expect(picker).to_be_visible()
                 expect(rail).to_be_hidden()
+        reset.click()
+        expect(tab).to_have_url(re.compile(r"/manual/search/?$"))
+        expect(tab.locator("#search-page-input")).to_have_value("")
+        expect(picker).to_have_value("")
+        expect(count).to_be_empty()
+        expect(reset).to_be_hidden()
     finally:
         tab.close()
 
