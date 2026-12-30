@@ -768,6 +768,7 @@
     .search-workspace__scope-select {
       padding:0 10px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);
       font:13px var(--interface);min-height:var(--reader-row);border-radius:var(--reader-radius);
+      @media (pointer: coarse) {font-size:var(--reader-field-size)}
     }
     .search-workspace__global {gap:7px;min-height:var(--reader-row);margin:0 0 0 5px;font:13px var(--interface);color:var(--ink)}
     .search-workspace__command:not([data-filtered]):not(:has(
@@ -844,7 +845,7 @@
     .search-discovery__block--compact {display:none}
     @media (min-width:64rem) {
       .search-workspace__input-wrap {flex:1 1 210px}
-      .search-workspace__input {font-size:14px}
+      @media (pointer: fine) { .search-workspace__input {font-size:14px} }
       .chirp-theme-search-layout .chirp-theme-doc-catalog-rail__group--actions {display:none}
     }
     @media (max-width:360px) {
@@ -873,8 +874,8 @@
       :is(.search-shell-mount-rail__item,.search-shell-scope-rail__item) {padding-block:11px}
       .search-workspace {padding:22px 16px}
       .search-workspace__header {gap:12px}
-      .search-workspace__input-wrap {flex:1 1 0;min-width:0;padding-inline:0 9px;gap:0}
-      .search-workspace__scope {max-width:50%}
+      .search-workspace__input-wrap {padding-inline:0 9px;gap:0}
+      .search-workspace__scope {max-width:100%}
       .search-workspace__scope-select {max-width:100%;font-size:var(--reader-field-size);padding-inline:6px}
       .search-workspace__global {margin:0}
       .search-product-card__stats {display:none}

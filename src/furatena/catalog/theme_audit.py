@@ -171,11 +171,29 @@ def check_code_blocks(page: Page) -> None:
     )
 
 
+def _reader_targets(page: Page, selector: str) -> None:
+    """Check the actual hit areas, including branded controls in compact headers."""
+    missed = page.locator(selector).evaluate_all("""controls => controls.flatMap(el => {
+        const style = getComputedStyle(el);
+        const size = parseFloat(style.getPropertyValue('--reader-target'));
+        const box = el.getBoundingClientRect();
+        if (!box.width || !box.height || style.visibility === 'hidden') return [];
+        if (box.width >= size && box.height >= size) return [];
+        return [el.getAttribute('aria-label') || el.textContent.trim() || el.className];
+    })""")
+    if missed:
+        raise ValueError(f"Reader controls smaller than the target size: {', '.join(missed)}")
+
+
 def _reader(page: Page) -> None:
     from playwright.sync_api import expect
 
     guide = page.locator("[data-reader-guide]")
     expect(guide).to_have_attribute("data-ready", "true")
+    _reader_targets(
+        page,
+        ".docs-bar :is(.nav-search-trigger, [data-fura-theme-switch], .theme-dropdown__button)",
+    )
     focus = page.locator("[data-reader-focus]")
     if page.evaluate("""() => matchMedia(document.querySelector('.vanilla-page')
             ? '(min-width: 48rem)' : '(min-width: 64rem)').matches"""):
@@ -204,6 +222,7 @@ def _reader(page: Page) -> None:
                 el.scrollWidth<=el.clientWidth+1;
         }"""):
             raise ValueError(f"The {name} reader panel extends beyond the visible viewport.")
+        _reader_targets(page, f"#reader-{name} :is(button[popovertargetaction], summary)")
         _contrast(page, f"#reader-{name} :is(a,button,input)")
         page.keyboard.press("Escape")
         expect(sheet).to_be_hidden()
@@ -244,7 +263,7 @@ def _search(page: Page, root: Path, prefix: str) -> None:
     from playwright.sync_api import expect
 
     dialog = page.locator("#search-modal")
-    field = dialog.get_by_role("combobox")
+    field = dialog.locator("#search-modal-input")
     trigger = page.locator(".nav-search-trigger:visible").first
     if trigger.count():
         trigger.focus()
@@ -253,14 +272,25 @@ def _search(page: Page, root: Path, prefix: str) -> None:
         page.keyboard.press("Control+k")
     expect(field).to_be_focused()
     expect(dialog.locator("#search-modal-empty")).to_be_visible()
+    # The field includes the search icon and surrounding padding.
+    dialog.locator(".search-modal__close").focus()
+    dialog.locator(".search-modal__input-wrapper").click(position={"x": 8, "y": 8})
+    expect(field).to_be_focused()
     field.fill("get")
-    options = dialog.get_by_role("option")
+    options = dialog.get_by_role("listbox").get_by_role("option")
     expect(options.nth(1)).to_be_visible()
     expect(dialog.locator("#search-modal-empty")).to_be_hidden()
     expect(options.first).to_have_attribute("aria-selected", "true")
+    picker = dialog.locator(".search-suggestion-filters")
+    if picker.is_visible() and not picker.evaluate("""el => {
+        const row = parseFloat(getComputedStyle(el).getPropertyValue('--reader-row'));
+        const rect = el.getBoundingClientRect();
+        return rect.height === row && rect.left >= 0 && rect.right <= innerWidth;
+    }"""):
+        raise ValueError("The section picker must fit in one reader row.")
     _contrast(
         page,
-        "#search-modal :is(input,button,.docs-all-results,.search-modal__result-title,.search-modal__result-snippet,.search-modal__result-badge)",
+        "#search-modal :is(input,button,select,.docs-all-results,.search-modal__result-title,.search-modal__result-snippet,.search-modal__result-badge)",
     )
     before = _pixels(options.first.screenshot(animations="disabled"))
     field.press("ArrowDown")

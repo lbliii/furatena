@@ -1004,6 +1004,19 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             await expect(section).to_be_visible()
             await expect(section).to_have_value("about")
             await expect(rail).to_be_hidden()
+            # The appearance of Ignore filters used to squeeze the input
+            # down to zero beside the submit button on narrow screens.
+            query = page.locator("#search-page-input")
+            await expect(query).to_be_visible()
+            assert await query.evaluate("""el => {
+                const box = el.getBoundingClientRect();
+                const section = document.querySelector('#search-page-section');
+                return box.width >= innerWidth / 2 && box.bottom <= section.getBoundingClientRect().top;
+            }""")
+            await query.click()
+            await query.fill("install")
+            await expect(page).to_have_url(re.compile("q=install"))
+            await expect(section).to_have_value("about")
             await page.locator("#search-page-global").check()
             await expect(page).to_have_url(re.compile("global=1"))
             await section.select_option("operations")

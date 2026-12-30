@@ -716,7 +716,12 @@
         list.append(row);
         return;
       }
-      var snippet = hit.snippet || hit.entry.description || heading;
+      // For a title match, prefer relevant author copy to a raw code or
+      // diagram excerpt. Body-only matches still need their passage.
+      const needle = query.trim().toLowerCase();
+      const description = hit.entry.description || "";
+      const described = needle && label.toLowerCase().includes(needle) && description.toLowerCase().includes(needle);
+      var snippet = described ? description : hit.snippet || description || heading;
       if (compact && distinct && !snippet.toLowerCase().includes(query.toLowerCase())) snippet = heading;
       if (!compact && distinct && hit.entry.description) snippet = heading + " — " + snippet;
       if (snippet) {
