@@ -1047,7 +1047,18 @@
     }
   }
 
-  .fura-root #page-root .search-workspace__input-wrap:has(.search-workspace__scope) {
+  .fura-root #page-root .search-workspace__input-wrap:has(.search-workspace__clear) {
+    /* Use one reset target across engines, including filter-only searches. */
+    & input::-webkit-search-cancel-button { appearance: none; }
+    & .search-workspace__clear {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: var(--reader-target); height: var(--reader-row);
+      color: var(--quiet, var(--color-text-secondary));
+      &:hover { color: var(--accent, var(--color-primary)); }
+      &:focus-visible { outline: var(--reader-focus-ring); }
+    }
     display: flex; align-items: center; gap: 0;
     padding: 0; min-height: var(--reader-row); height: auto;
     border-radius: var(--reader-radius);
@@ -1061,8 +1072,16 @@
       padding: 0; padding-inline-end: var(--reader-control-gap); border: 0; background: transparent;
       outline: none; box-shadow: none;
     }
-    & .search-workspace__scope { max-width: min(42%, calc(var(--ui-size-step-rem) * 12)); }
+    & .search-workspace__scope {
+      /* Leave room for the query between submit and clear on narrow screens. */
+      max-width: min(42%, calc(100% - 2 * var(--reader-target) - var(--ui-size-step-rem) * 7.5), calc(var(--ui-size-step-rem) * 12));
+    }
     & .search-workspace__loading:not(.htmx-request) { display: none; }
+  }
+  .fura-root #page-root .search-workspace__command:not([data-filtered]):not(:has(
+    input[type="hidden"][value]:not([value=""]), #search-page-section option:checked:not([value=""])
+  )) .search-workspace__input:placeholder-shown ~ .search-workspace__clear {
+    display: none;
   }
   /* Keep one section control. The form still submits the current section
      while the desktop rail is visible. The base drawer includes 1024px. */

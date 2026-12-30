@@ -2,12 +2,24 @@
 title = "Search Spotlight Oob"
 
 @data
+[types.Spotlight]
+result_count = "int"
+
+[search_spotlight]
+type = "Spotlight?"
+input = true
+
+[search_query]
+type = "str?"
+input = true
+
 [search_oob]
 type = "bool?"
 input = true
 
 @layout
 {% block search_spotlight_oob %}
+<span id="search-page-count" role="status" hx-swap-oob="true">{% if search_query and search_spotlight %}{{ search_spotlight.result_count }} {{ "result" if search_spotlight.result_count == 1 else "results" }}{% end %}</span>
 <div id="search-workspace-panel" class="search-workspace__panel"{% if search_oob | default(false) %} hx-swap-oob="true"{% end %}>
   {% block host_search_workspace_panel %}{% end %}
 </div>

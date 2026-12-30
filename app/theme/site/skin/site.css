@@ -740,7 +740,6 @@
     .search-workspace__header {display:grid;gap:var(--ui-space-14);margin:0;padding:0;border:0}
     .search-workspace__intro {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:var(--ui-space-6)}
     .search-workspace .search-workspace__intro h1 {margin:0;font-size:clamp(calc(var(--ui-text-step-px) * 28),2.6vw,calc(var(--ui-text-step-px) * 40))}
-    .search-workspace__meta {display:none}
     .search-workspace__command {padding:0;margin:0;box-shadow:none;background:none;border:none}
     .search-workspace__command-row {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-8)}
     /* A visible rail owns section filtering. Keep the select in the form so
@@ -749,9 +748,6 @@
       .chirp-theme-search-layout:has(.search-shell-scope-rail) {
         .search-workspace__scope, .search-discovery__block:has(.search-discovery__nav) {display:none}
       }
-    }
-    @media (width > 1100px) {
-      .chirp-theme-search-layout:has(.search-discovery__tag[href]) .search-workspace-panel__topics {display:none}
     }
     .search-workspace__input-wrap {
       display:flex;align-items:center;gap:var(--ui-space-2);padding:0 var(--ui-space-14) 0 0;background:var(--surface);
@@ -787,21 +783,14 @@
       }
     }
     .search-workspace__panel,.search-workspace__results {margin:0;padding:0;display:block}
-    .search-workspace-panel,.search-workspace-panel__summary {
+    .search-workspace-panel {
       display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-4) var(--ui-space-16);margin:var(--ui-space-8) 0 0;padding:var(--ui-space-8) 0;
       border:none;border-bottom:var(--fura-stroke) solid var(--rule);border-radius:0;min-height:calc(var(--ui-size-step-px) * 52);
     }
-    .search-workspace-panel__header,.search-workspace-panel__actions {display:contents}
-    .search-workspace-panel__stats {order:-1;gap:var(--ui-space-14);margin:0}
-    .search-workspace-panel__stat,.search-workspace-panel__summary strong {font:var(--ui-text-13) var(--interface);color:var(--muted)}
-    .search-workspace-panel__stat strong {font-size:var(--ui-text-14);color:var(--ink)}
-    .search-workspace-panel__intro,.search-workspace-panel__stat--tags,.search-product-card__mark {display:none}
+    .search-product-card__mark {display:none}
     .search-workspace-panel__active {color:var(--muted);font:var(--font-weight-medium) var(--ui-text-13)/var(--ui-leading-140) var(--interface);overflow-wrap:anywhere}
-    .search-workspace-panel__reset {order:2;color:var(--jade);display:inline-flex;align-items:center;justify-content:center;
-      min-height:var(--reader-row);min-width:var(--reader-target);font:var(--font-weight-medium) var(--ui-text-13)/var(--ui-leading-140) var(--interface);margin-inline-start:auto}
-    .search-workspace-panel__topics {order:1;min-width:0;max-width:100%;padding:0;border:none;margin:0;background:none}
-    .search-workspace-panel__topics[open],.search-workspace-panel__strip {order:3;flex:1 0 100%}
-    :is(.search-workspace-panel__topics,.search-product-card__matches) summary {
+    .search-workspace-panel__strip {order:3;flex:1 0 100%}
+    .search-product-card__matches summary {
       display:list-item;cursor:pointer;font:var(--font-weight-medium) var(--ui-text-13)/var(--reader-row) var(--interface);color:var(--jade);
       background:none;border:none;padding:0;margin:0;overflow-wrap:anywhere;
     }
@@ -879,7 +868,6 @@
       .search-workspace__scope-select {max-width:100%;font-size:var(--reader-field-size);padding-inline:var(--ui-space-6)}
       .search-workspace__global {margin:0}
       .search-product-card__stats {display:none}
-      .search-workspace-panel__stat:nth-child(2) {display:none}
     }
   }
 }

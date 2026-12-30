@@ -1,4 +1,5 @@
 {% block search_spotlight_oob %}
+<span id="search-page-count" role="status" hx-swap-oob="true">{% if search_query and search_spotlight %}{{ search_spotlight.result_count }} {{ "result" if search_spotlight.result_count == 1 else "results" }}{% end %}</span>
 <div id="search-workspace-panel" class="search-workspace__panel"{% if search_oob | default(false) %} hx-swap-oob="true"{% end %}>
   {% include "partials/search_workspace_panel.html" %}
 </div>
