@@ -38,7 +38,7 @@
 .mermaid svg[aria-roledescription^="flowchart"] .flowchart-link {
   fill: none;
   stroke: var(--color-text-secondary, currentColor);
-  stroke-width: 2px;
+  stroke-width: var(--ui-stroke-strong);
 }
 
 .mermaid svg[aria-roledescription^="flowchart"] .marker {
@@ -49,7 +49,7 @@
 .mermaid svg[aria-roledescription^="flowchart"] .node > :is(rect, circle, ellipse, polygon, path) {
   fill: var(--color-bg-primary);
   stroke: var(--color-primary);
-  stroke-width: 1.5px;
+  stroke-width: var(--ui-stroke-medium);
 }
 
 .mermaid svg[aria-roledescription^="flowchart"] .nodeLabel,
@@ -72,15 +72,15 @@
   }
 
   .mermaid-wrapper .mermaid:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -2px;
+    outline: var(--fura-focus-width) solid currentColor;
+    outline-offset: calc(-1 * var(--ui-stroke-strong));
   }
 
   .mermaid-wrapper:has(.mermaid[tabindex="0"])::after {
     content: "Scroll horizontally to explore the diagram";
     display: block;
     margin-block-start: var(--space-2, 0.5rem);
-    font-size: 0.875rem;
+    font-size: var(--font-size-14);
     color: var(--color-text-secondary);
   }
 }
@@ -93,14 +93,14 @@
   display: flex;
   gap: var(--space-1);
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-1);
   opacity: 0;
   visibility: hidden;
   transition: opacity var(--transition-fast), visibility var(--transition-fast);
-  z-index: 10;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  z-index: var(--z-10);
+  box-shadow: var(--ui-depth-lift) var(--ui-shadow-10);
 }
 
 .mermaid-wrapper:hover .mermaid-toolbar,
@@ -122,8 +122,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: var(--size-8);
+  height: var(--size-8);
   padding: 0;
   background: transparent;
   border: none;
@@ -139,13 +139,13 @@
 }
 
 .mermaid-toolbar__button:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-border-focus);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 .mermaid-toolbar__button svg {
-  width: 1rem;
-  height: 1rem;
+  width: var(--size-4);
+  height: var(--size-4);
   stroke: currentColor;
 }
 
@@ -166,7 +166,7 @@
 [data-theme="dark"] .mermaid-toolbar {
   background: var(--color-bg-secondary);
   border-color: var(--color-border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--ui-depth-lift) var(--ui-shadow-30);
 }
 
 /* Lightbox for enlarged diagrams */
@@ -176,7 +176,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--ui-shadow-85);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -217,27 +217,27 @@
   width: auto;
   height: auto;
   transform-origin: 0 0; /* Transform from top-left */
-  transition: transform 0.1s ease-out; /* Smooth zoom/pan */
+  transition: transform var(--duration-100) var(--ui-timing-ease-out); /* Smooth zoom/pan */
 }
 
 .mermaid-lightbox__close {
   position: absolute;
   top: var(--space-4);
   right: var(--space-4);
-  width: 2.5rem;
+  width: var(--size-10);
   max-width: 2.5rem;
   /* Prevent flexbox from stretching */
-  height: 2.5rem;
+  height: var(--size-10);
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--radius-full);
   color: var(--color-text-primary);
   cursor: pointer;
   transition: all var(--transition-fast);
-  z-index: 20;
+  z-index: var(--z-20);
   overflow: hidden;
   /* Contain SVG within button bounds */
   flex-shrink: 0;
@@ -249,8 +249,8 @@
 }
 
 .mermaid-lightbox__close svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: var(--size-5);
+  height: var(--size-5);
   stroke: var(--color-text-primary);
   stroke-width: 2.5;
   flex-shrink: 0;
@@ -268,10 +268,10 @@
   display: flex;
   gap: var(--space-1);
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-1);
-  z-index: 20;
+  z-index: var(--z-20);
 }
 
 .mermaid-lightbox__controls {
@@ -282,11 +282,11 @@
   display: flex;
   gap: var(--space-2);
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--radius-full);
   padding: var(--space-2);
-  z-index: 20;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: var(--z-20);
+  box-shadow: var(--ui-depth-menu) var(--ui-shadow-15);
 }
 
 /* Print styles - ensure diagrams are visible */
@@ -295,7 +295,7 @@
   .mermaid {
     page-break-inside: avoid;
     background: transparent;
-    border: 1px solid var(--color-border);
+    border: var(--fura-stroke) solid var(--color-border);
   }
 
   .mermaid-toolbar,

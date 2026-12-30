@@ -32,6 +32,96 @@
  */
 
 :root {
+  /* Core surface colors */
+  --fura-accent-6: rgba(14, 116, 144, 0.06);
+  --fura-accent-8: rgba(14, 116, 144, 0.08);
+  --fura-accent-9: rgba(14, 116, 144, 0.09);
+  --fura-accent-10: rgba(14, 116, 144, 0.1);
+  --fura-accent-12: rgba(14, 116, 144, 0.12);
+  --fura-accent-day: #0e7490;
+  --fura-accent-night: #2dd4bf;
+  --fura-amber-12: rgba(251, 191, 36, 0.12);
+  --fura-audio-brand: #191414;
+  --fura-audio-deep: #0d0d0d;
+  --fura-audio-loading: #121212;
+  --fura-audio-surface: #1a1a1a;
+  --fura-blue-5: rgba(33, 150, 243, 0.05);
+  --fura-blue-10: rgba(33, 150, 243, 0.1);
+  --fura-blue-15: rgba(33, 150, 243, 0.15);
+  --fura-blue-16: rgba(33, 150, 243, 0.16);
+  --fura-bronze-8: rgba(180, 83, 9, 0.08);
+  --fura-charcoal-85: rgba(26, 26, 26, 0.85);
+  --fura-charcoal-90: rgba(26, 26, 26, 0.9);
+  --fura-charcoal-95: rgba(26, 26, 26, 0.95);
+  --fura-cloud-93: rgba(226, 226, 226, 0.93);
+  --fura-danger-10: rgba(239, 68, 68, 0.1);
+  --fura-destructive: #dc2626;
+  --fura-destructive-hover: #b91c1c;
+  --fura-error-marker: red;
+  --fura-explorer-backdrop: #021e21a6;
+  --fura-explorer-focus: #77f1ce;
+  --fura-explorer-shadow: #001a1970;
+  --fura-explorer-text: #fafdf9;
+  --fura-focus-15: rgba(96, 165, 250, 0.15);
+  --fura-fog-96: rgba(238, 238, 238, 0.96);
+  --fura-graphite-96: rgba(40, 40, 44, 0.96);
+  --fura-green-8: rgba(76, 175, 80, 0.08);
+  --fura-green-10: rgba(76, 175, 80, 0.1);
+  --fura-header-dark-82: rgba(16, 24, 27, 0.82);
+  --fura-header-light-80: rgba(251, 248, 242, 0.8);
+  --fura-header-rule-dark-70: rgba(66, 85, 91, 0.7);
+  --fura-header-rule-light-66: rgba(183, 196, 188, 0.66);
+  --fura-highlight: #ff0;
+  --fura-ink-92: rgba(32, 32, 36, 0.92);
+  --fura-match-20: rgba(255, 215, 0, 0.2);
+  --fura-match-30: rgba(255, 215, 0, 0.3);
+  --fura-mist-95: rgba(245, 245, 245, 0.95);
+  --fura-neutral-10: rgba(128, 128, 128, 0.1);
+  --fura-neutral-light: #ccc;
+  --fura-neutral-mid: #666;
+  --fura-neutral-strong: #333;
+  --fura-neutral-subtle: #999;
+  --fura-night-88: rgba(24, 24, 26, 0.88);
+  --fura-night-92: rgba(24, 24, 26, 0.92);
+  --fura-orange-6: rgba(255, 152, 0, 0.06);
+  --fura-print-code: #f3f6f4;
+  --fura-print-header: #e4ddd2;
+  --fura-print-ink: #111c24;
+  --fura-print-key: #e7f0ea;
+  --fura-print-key-stripe: #dce8e1;
+  --fura-print-rule-color: #c5cdc8;
+  --fura-print-secondary: #333f49;
+  --fura-print-stripe: #f4f1eb;
+  --fura-rail-shadow: #03201c1a;
+  --fura-search-highlight: #60a5fa;
+  --fura-share-blue: #4299e1;
+  --fura-share-blue-10: rgba(66, 153, 225, 0.1);
+  --fura-share-bronze-10: rgba(168, 122, 80, 0.1);
+  --fura-share-sky: #8ab4f8;
+  --fura-share-sky-10: rgba(138, 180, 248, 0.1);
+  --fura-share-teal: #74c3c2;
+  --fura-share-teal-10: rgba(116, 195, 194, 0.1);
+  --fura-sheet-backdrop: #021b1955;
+  --fura-sky-6: rgba(59, 130, 246, 0.06);
+  --fura-sky-12: rgba(59, 130, 246, 0.12);
+  --fura-slate-92: rgba(30, 30, 32, 0.92);
+  --fura-slate-96: rgba(30, 30, 32, 0.96);
+  --fura-snow-85: rgba(250, 250, 250, 0.85);
+  --fura-snow-92: rgba(250, 250, 250, 0.92);
+  --fura-snow-98: rgba(250, 250, 250, 0.98);
+  --fura-success-15: rgba(34, 197, 94, 0.15);
+  --fura-success-30: rgba(34, 197, 94, 0.3);
+  --fura-success-ink: #4cae4f;
+  --fura-teal-8: rgba(45, 212, 191, 0.08);
+  --fura-teal-10: rgba(45, 212, 191, 0.1);
+  --fura-teal-12: rgba(45, 212, 191, 0.12);
+  --fura-teal-14: rgba(45, 212, 191, 0.14);
+  --fura-teal-18: rgba(45, 212, 191, 0.18);
+  --fura-tray-backdrop-44: rgba(0, 16, 15, 0.44);
+  --fura-violet-4: rgba(139, 92, 246, 0.04);
+  --fura-window-close: #ef6b5e;
+  --fura-window-minimize: #f5bd4f;
+
   /* ============================================
      SEMANTIC COLORS
      ============================================ */
@@ -556,12 +646,6 @@
      SEMANTIC TRANSITIONS
      ============================================ */
 
-  /* Easing function aliases */
-  --ease-in: var(--ease-in);
-  --ease-out: var(--ease-out);
-  --ease-in-out: var(--ease-in-out);
-  --ease-smooth: var(--ease-smooth);
-
   --transition-fast: var(--duration-150) var(--ease-out);
   --transition-base: var(--duration-200) var(--ease-out);
   --transition-slow: var(--duration-300) var(--ease-in-out);
@@ -590,14 +674,6 @@
   /* ============================================
      SEMANTIC Z-INDEX
      ============================================ */
-
-  /* Z-index aliases */
-  --z-0: var(--z-0);
-  --z-10: var(--z-10);
-  --z-20: var(--z-20);
-  --z-30: var(--z-30);
-  --z-40: var(--z-40);
-  --z-50: var(--z-50);
 
   --z-base: var(--z-0);
   --z-dropdown: 1000;

@@ -10,11 +10,11 @@
 
 .chirp-theme-author-bio__avatar,
 .chirp-theme-blog-author-card__avatar {
-  width: 5rem;
+  width: var(--size-20);
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: var(--fura-radius-full);
-  border: 1px solid var(--fura-border-subtle);
+  border: var(--fura-stroke) solid var(--fura-border-subtle);
 }
 
 .chirp-theme-author-bio__text {

@@ -107,8 +107,8 @@ a:hover {
 
 /* Base focus - accessible outline */
 a:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: var(--fura-state-focus-offset);
   border-radius: var(--radius-sm);
 }
 
@@ -135,11 +135,11 @@ kbd,
 samp,
 pre {
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: var(--ui-text-em-90);
 }
 
 code {
-  padding: 0.125em 0.25em;
+  padding: calc(var(--ui-space-step-em) * 0.125) calc(var(--ui-space-step-em) * 0.25);
   background-color: var(--color-bg-code);
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
@@ -245,7 +245,7 @@ button:disabled,
 [type="reset"]:disabled,
 [type="submit"]:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: var(--ui-opacity-50);
 }
 
 button::-moz-focus-inner,
@@ -316,10 +316,10 @@ summary {
 /* Screen reader only */
 .sr-only {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: var(--ui-hairline);
+  height: var(--ui-hairline);
   padding: 0;
-  margin: -1px;
+  margin: calc(var(--ui-space-step-px) * -1);
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
@@ -332,9 +332,9 @@ summary {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: var(--ui-motion-reduced) !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: var(--ui-motion-reduced) !important;
     scroll-behavior: auto !important;
   }
 }
@@ -344,10 +344,10 @@ summary {
    ============================================ */
 
 :focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 3px;
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: var(--ui-stroke-heavy);
   border-radius: var(--radius-sm);
-  box-shadow: 0 0 0 4px rgba(var(--color-primary-rgb, 33, 150, 243), 0.1);
+  box-shadow: var(--ui-depth-halo) rgba(var(--color-primary-rgb, 33, 150, 243), 0.1);
 }
 
 :focus:not(:focus-visible) {
@@ -360,7 +360,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb, 33, 150, 243), 0.15);
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: var(--fura-state-focus-offset);
+  box-shadow: var(--ui-depth-ring-wide) rgba(var(--color-primary-rgb, 33, 150, 243), 0.15);
 }

@@ -1,4 +1,4 @@
 #page-root .docs-workspace > a[data-catalog-explorer] {
   width: fit-content;
-  font: 600 14px var(--interface);
+  font: var(--font-weight-semibold) var(--ui-text-14) var(--interface);
 }

@@ -12,28 +12,28 @@
     margin-block: var(--space-12) auto;
     margin-inline: auto;
     padding: var(--space-6);
-    animation: fadeIn 0.4s var(--ease-smooth);
+    animation: fadeIn calc(var(--ui-motion-step) * 40) var(--ease-smooth);
 }
 
 .empty-state__code {
     /* Responsive display size - larger than --text-display for emphasis */
-    font-size: clamp(5rem, 4rem + 5vw, 7.5rem);
+    font-size: clamp(calc(var(--ui-text-step-rem) * 5), calc(var(--ui-text-step-rem) * 4) + 5vw, calc(var(--ui-text-step-rem) * 7.5));
     font-weight: var(--weight-extrabold);
     line-height: 1;
     color: var(--color-primary);
-    opacity: 0.2;
+    opacity: var(--ui-opacity-20);
     margin-bottom: var(--space-4);
-    animation: scaleIn 0.5s var(--ease-smooth) 0.1s both;
+    animation: scaleIn var(--duration-500) var(--ease-smooth) var(--duration-100) both;
     will-change: transform, opacity;
 }
 
 .empty-state__icon {
     margin: 0 auto var(--space-6) auto;
-    width: 120px;
-    height: 120px;
+    width: var(--ui-size-120);
+    height: var(--ui-size-120);
     color: var(--color-primary);
-    opacity: 0.15;
-    animation: fadeIn 0.6s var(--ease-smooth) 0.15s both;
+    opacity: var(--ui-opacity-15);
+    animation: fadeIn var(--ui-duration-600) var(--ease-smooth) var(--duration-150) both;
     will-change: transform, opacity;
 }
 
@@ -48,7 +48,7 @@
     font-weight: var(--weight-bold);
     color: var(--color-text-primary);
     margin: 0 0 var(--space-4) 0;
-    animation: slideUp 0.5s var(--ease-smooth) 0.2s both;
+    animation: slideUp var(--duration-500) var(--ease-smooth) var(--duration-200) both;
     will-change: transform, opacity;
 }
 
@@ -57,7 +57,7 @@
     color: var(--color-text-secondary);
     margin: 0 0 var(--space-8) 0;
     line-height: var(--leading-relaxed);
-    animation: slideUp 0.5s var(--ease-smooth) 0.3s both;
+    animation: slideUp var(--duration-500) var(--ease-smooth) var(--duration-300) both;
     will-change: transform, opacity;
 }
 
@@ -67,7 +67,7 @@
     justify-content: center;
     flex-wrap: wrap;
     margin-bottom: var(--space-12);
-    animation: slideUp 0.5s var(--ease-smooth) 0.4s both;
+    animation: slideUp var(--duration-500) var(--ease-smooth) calc(var(--ui-motion-step) * 40) both;
     will-change: transform, opacity;
 }
 
@@ -78,8 +78,8 @@
 }
 
 .empty-state__actions .button svg {
-    width: 16px;
-    height: 16px;
+    width: var(--ui-size-16);
+    height: var(--ui-size-16);
     flex-shrink: 0;
 }
 
@@ -92,11 +92,11 @@
     background: linear-gradient(180deg,
         var(--color-bg-elevated),
         var(--color-bg-secondary));
-    border: 1px solid var(--color-border);
+    border: var(--fura-stroke) solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: var(--space-6);
     margin-top: var(--space-10);
-    animation: slideUp 0.5s var(--ease-smooth) 0.5s both;
+    animation: slideUp var(--duration-500) var(--ease-smooth) var(--duration-500) both;
     will-change: transform, opacity;
     box-shadow: var(--neumorphic-subtle);
 }
@@ -148,12 +148,12 @@
 .empty-state__suggestions a:hover {
     color: var(--color-text-link-hover);
     text-decoration: underline;
-    text-underline-offset: 2px;
+    text-underline-offset: var(--ui-stroke-strong);
 }
 
 .empty-state__suggestions a:focus-visible {
-    outline: 2px solid var(--color-border-focus);
-    outline-offset: 2px;
+    outline: var(--fura-focus-width) solid var(--color-border-focus);
+    outline-offset: var(--fura-state-focus-offset);
     border-radius: var(--radius-sm);
 }
 
@@ -169,14 +169,14 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-1);
-    animation: fadeIn 0.5s var(--ease-smooth) 0.6s both;
+    animation: fadeIn var(--duration-500) var(--ease-smooth) var(--ui-duration-600) both;
 }
 
 .empty-state__search-hint kbd {
     background: linear-gradient(180deg,
         var(--color-surface),
         var(--color-bg-secondary));
-    border: 1px solid var(--color-border);
+    border: var(--fura-stroke) solid var(--color-border);
     border-radius: var(--radius-sm);
     padding: var(--space-0-5) var(--space-2);
     font-family: var(--font-mono);
@@ -227,8 +227,8 @@
 
 @media (max-width: 640px) {
     .empty-state__icon {
-        width: 80px;
-        height: 80px;
+        width: calc(var(--ui-size-step-px) * 80);
+        height: calc(var(--ui-size-step-px) * 80);
     }
 
     .empty-state__title {

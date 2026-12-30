@@ -204,6 +204,11 @@ browser-responsive: ci-browser-responsive
 agent: ci-agent
 
 
+# The runtime compiler and the CLI used to audit authored styles evolve independently.
+.PHONY: style-check
+style-check:
+	uv run --no-project --python 3.14 --with 'plume-pages @ git+https://github.com/lbliii/plume.git@cb43428944539db466aadc1323e1396d61b914b0' plume design --review --check
+
 .PHONY: plume-check
 plume-check:
 	sh app/site_templates/render.sh --check

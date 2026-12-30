@@ -17,6 +17,48 @@
    *   hero:  wash (default) | minimal
    */
   :root {
+    /* Site artwork and type */
+    --site-hero-mobile-leading: 1.09;
+    --site-hero-title-leading: 1.01;
+    --site-action-fill: #82f3d3;
+    --site-action-ink: #08372c;
+    --site-chip-surface: #081c2080;
+    --site-code-action: #add4c9;
+    --site-code-day: #f9fcfb;
+    --site-code-ink: #a3f1d1;
+    --site-code-marker: #ccaa68;
+    --site-code-night: #091417;
+    --site-code-rule: #b9f7d821;
+    --site-copy-feedback: #ffe69e;
+    --site-dialog-scrim: #0015188a;
+    --site-dialog-shadow: #00161555;
+    --site-diff-add: #56d9991c;
+
+    --site-font-book: Georgia, "Times New Roman", serif;
+    --site-font-console: Menlo, Consolas, monospace;
+    --site-font-inter: Inter, sans-serif;
+    --site-font-menlo: Menlo, monospace;
+    --site-font-outfit: Outfit;
+    --site-font-system-code: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --site-frame-glaze: #79eab706;
+    --site-header-action: #f5d38c;
+    --site-header-focus: #f8d57a;
+    --site-header-ink: #fafff7;
+    --site-header-muted: #d1e1e0;
+    --site-header-rule: #203937;
+    --site-hero-ink: #fffef5;
+    --site-hero-kicker: #ffdf95;
+    --site-hero-shadow: #06211e66;
+    --site-menu-ink: #e5f1ef;
+    --site-portal-ink: #fffdf7;
+    --site-sidebar-ink: #eefaf7;
+    --site-sidebar-rule: #33504d;
+    --site-sidebar-shadow: #04171625;
+    --site-subtitle-day: #034e40;
+    --site-subtitle-night: #b2efda;
+    --site-valley-glow: #ffd58855;
+    --site-valley-light: #ffedbb;
+
     --fura-effect-code-wrapper-shadow: none;
     --fura-effect-code-wrapper-animation: none;
     --fura-effect-code-inner-shadow: none;

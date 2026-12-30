@@ -26,7 +26,7 @@
 /* Restore list styling for nested ordered lists inside steps */
 .steps ol ol {
   list-style: decimal;
-  padding-inline-start: 1.5rem;
+  padding-inline-start: var(--space-6);
   margin-top: var(--space-3);
   margin-bottom: var(--space-3);
 }
@@ -34,7 +34,7 @@
 /* Restore list styling for nested unordered lists inside steps */
 .steps ol ul {
   list-style: disc;
-  padding-inline-start: 1.5rem;
+  padding-inline-start: var(--space-6);
   margin-top: var(--space-3);
   margin-bottom: var(--space-3);
 }
@@ -60,15 +60,15 @@
   height: var(--step-marker-size);
   background: var(--color-surface);
   color: var(--color-text-primary);
-  border: 2px solid var(--color-primary);
-  border-radius: 50%;
+  border: var(--ui-stroke-strong) solid var(--color-primary);
+  border-radius: var(--ui-radius-circle);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: var(--weight-bold);
   font-size: var(--text-sm);
   text-decoration: none;
-  z-index: 1;
+  z-index: var(--ui-layer-raised);
   transition: all var(--transition-fast);
 }
 
@@ -94,13 +94,13 @@
 .steps > ol > li > .step-marker:hover {
   background: var(--color-primary);
   color: var(--color-text-inverse);
-  box-shadow: 0 0 0 4px var(--color-primary-muted);
+  box-shadow: var(--ui-depth-halo) var(--fura-accent-light);
 }
 
 /* Focus state for accessibility */
 .steps > ol > li > .step-marker:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 /* Step titles (headings inside steps) */
@@ -129,7 +129,7 @@
   margin-bottom: var(--space-4);
   font-weight: var(--weight-light);
   line-height: var(--leading-relaxed);
-  letter-spacing: 0.01em;
+  letter-spacing: var(--ui-tracking-wide-10);
 }
 
 /* Step metadata - container for badges and duration */
@@ -150,14 +150,14 @@
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-full);
   text-transform: uppercase;
-  letter-spacing: 0.025em;
+  letter-spacing: calc(var(--ui-tracking-step) * 25);
 }
 
 /* Optional badge styling */
 .step-badge-optional {
   background: var(--color-warning-muted, rgba(234, 179, 8, 0.15));
   color: var(--color-warning, #ca8a04);
-  border: 1px solid var(--color-warning, #ca8a04);
+  border: var(--fura-stroke) solid var(--color-warning, #ca8a04);
 }
 
 /* Step duration display */
@@ -171,7 +171,7 @@
 
 .step-duration::before {
   content: "⏱";
-  font-size: 0.9em;
+  font-size: var(--ui-text-em-90);
 }
 
 /* Optional step - dashed border on marker */
@@ -184,7 +184,7 @@
 /* Optional step - faded connecting line */
 .steps > ol > li.step-optional::after {
   background: var(--color-border);
-  opacity: 0.5;
+  opacity: var(--ui-opacity-50);
 }
 
 /* Content spacing - remove bottom margin from last element */

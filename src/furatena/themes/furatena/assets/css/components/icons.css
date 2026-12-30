@@ -25,9 +25,9 @@
 
   /* Smooth transitions for hover effects */
   transition:
-    color var(--transition-fast, 150ms) ease,
-    transform var(--transition-fast, 150ms) ease,
-    opacity var(--transition-fast, 150ms) ease;
+    color var(--transition-fast, 150ms) var(--ui-timing-ease),
+    transform var(--transition-fast, 150ms) var(--ui-timing-ease),
+    opacity var(--transition-fast, 150ms) var(--ui-timing-ease);
 }
 
 /* Ensure SVG inherits size from container */
@@ -39,33 +39,33 @@
 
 /* Size variants (can be combined with directive :size: option) */
 .bengal-icon.icon-xs {
-  width: 12px;
-  height: 12px;
+  width: var(--ui-size-12);
+  height: var(--ui-size-12);
 }
 
 .bengal-icon.icon-sm {
-  width: 16px;
-  height: 16px;
+  width: var(--ui-size-16);
+  height: var(--ui-size-16);
 }
 
 .bengal-icon.icon-md {
-  width: 24px;
-  height: 24px;
+  width: var(--ui-size-24);
+  height: var(--ui-size-24);
 }
 
 .bengal-icon.icon-lg {
-  width: 32px;
-  height: 32px;
+  width: var(--ui-size-32);
+  height: var(--ui-size-32);
 }
 
 .bengal-icon.icon-xl {
-  width: 48px;
-  height: 48px;
+  width: calc(var(--ui-size-step-px) * 48);
+  height: calc(var(--ui-size-step-px) * 48);
 }
 
 .bengal-icon.icon-2xl {
-  width: 64px;
-  height: 64px;
+  width: var(--ui-size-64);
+  height: var(--ui-size-64);
 }
 
 /* Color variants using semantic tokens
@@ -81,7 +81,7 @@
 
 .bengal-icon.icon--muted {
   color: var(--color-text-tertiary);
-  opacity: 0.7;
+  opacity: var(--ui-opacity-70);
 }
 
 .bengal-icon.icon--success {
@@ -152,7 +152,7 @@
 /* Icon in navigation */
 .nav-item .bengal-icon {
   margin-inline-end: var(--space-2, 0.5rem);
-  opacity: 0.8;
+  opacity: var(--ui-opacity-80);
 }
 
 .nav-item:hover .bengal-icon {
@@ -167,7 +167,7 @@
 
 /* Spinning animation for loading icons */
 .bengal-icon.icon-spin {
-  animation: bengal-icon-spin 1s linear infinite;
+  animation: bengal-icon-spin var(--duration-1000) var(--ease-linear) infinite;
 }
 
 @keyframes bengal-icon-spin {
@@ -181,7 +181,7 @@
 
 /* Pulse animation for attention */
 .bengal-icon.icon-pulse {
-  animation: bengal-icon-pulse 2s ease-in-out infinite;
+  animation: bengal-icon-pulse calc(var(--ui-motion-step) * 200) var(--ui-timing-ease-in-out) infinite;
 }
 
 @keyframes bengal-icon-pulse {
@@ -190,7 +190,7 @@
     transform: scale(1);
   }
   50% {
-    opacity: 0.5;
+    opacity: var(--ui-opacity-50);
     transform: scale(0.95);
   }
 }
@@ -214,8 +214,8 @@
   padding: var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-light);
-  transition: all var(--transition-fast) ease;
+  border: var(--fura-stroke) solid var(--color-border-light);
+  transition: all var(--transition-fast) var(--ui-timing-ease);
   text-align: center;
 }
 

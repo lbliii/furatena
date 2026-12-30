@@ -42,11 +42,11 @@
   #page-root[data-fura-surface="app"] .rosettes pre code :is(.syntax-control, .syntax-declaration, .syntax-import, .syntax-tag),
   .rosettes pre code :is(.syntax-control, .syntax-declaration, .syntax-import, .syntax-tag) {
     color: var(--_accent);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   .rosettes pre code .syntax-attribute {
     color: var(--reader-attribute, var(--_key));
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   #page-root[data-fura-surface="app"] .rosettes pre code :is(.syntax-string, .syntax-docstring, .syntax-regex),
   .rosettes pre code :is(.syntax-string, .syntax-docstring, .syntax-regex) {
@@ -60,7 +60,7 @@
   }
   .rosettes pre code .syntax-function {
     color: var(--reader-function, var(--_function));
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   .rosettes pre code .syntax-variable { color: var(--reader-variable, var(--_variable)); }
   .rosettes pre code .syntax-operator { color: var(--reader-operator, var(--_number)); }

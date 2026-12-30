@@ -23,8 +23,8 @@
     align-items: center;
     gap: var(--space-2);
 }.author-avatar{
-    width: 32px;
-    height: 32px;
+    width: var(--ui-size-32);
+    height: var(--ui-size-32);
     aspect-ratio: 1 / 1; /* Added */
     border-radius: var(--radius-full);
     object-fit: cover;

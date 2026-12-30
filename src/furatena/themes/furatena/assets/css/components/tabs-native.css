@@ -25,7 +25,7 @@
 .tabs--native {
   position: relative;
   margin: var(--space-6) 0;
-  border: 1px solid var(--color-border-light);
+  border: var(--fura-stroke) solid var(--color-border-light);
   border-radius: var(--radius-lg);
   background-color: var(--color-bg-primary);
   overflow: visible;
@@ -41,7 +41,7 @@
   align-items: center;
   margin: 0;
   padding: 0;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--fura-stroke) solid var(--color-border-light);
   background-color: var(--color-bg-secondary);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   overflow: hidden;
@@ -56,7 +56,7 @@
   text-decoration: none;
   font-weight: var(--weight-medium);
   font-size: var(--text-sm);
-  border-bottom: 2px solid transparent;
+  border-bottom: var(--ui-stroke-strong) solid transparent;
   transition: all var(--transition-fast) var(--ease-out);
   cursor: pointer;
 }
@@ -127,8 +127,8 @@
 /* Fallback: Apply active styling to any focused/visited tab link */
 .tabs--native .tab-nav a:focus {
   color: var(--color-primary);
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
+  outline: var(--fura-focus-width) solid var(--color-primary);
+  outline-offset: calc(-1 * var(--ui-stroke-strong));
   border-radius: var(--radius-sm);
 }
 
@@ -140,7 +140,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: 3px;
+  height: var(--ui-size-3);
   background: linear-gradient(90deg,
       color-mix(in srgb, var(--color-primary) 40%, transparent) 0%,
       var(--color-primary) 50%,
@@ -172,10 +172,10 @@
    ============================================== */
 
 .tabs--native .tab-nav a[aria-disabled="true"] {
-  color: var(--color-text-disabled);
+  color: var(--color-text-muted);
   cursor: not-allowed;
   pointer-events: none;
-  opacity: 0.5;
+  opacity: var(--ui-opacity-50);
 }
 
 /* ==============================================
@@ -186,20 +186,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1em;
-  opacity: 0.75;
+  font-size: var(--ui-text-em-100);
+  opacity: var(--ui-opacity-75);
 }
 
 .tabs--native .tab-icon svg {
-  width: 1em;
-  height: 1em;
+  width: var(--ui-size-step-em);
+  height: var(--ui-size-step-em);
 }
 
 .tabs--native .tab-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.0625rem 0.375rem;
-  font-size: 0.625rem;
+  padding: calc(var(--ui-space-step-rem) * 0.0625) var(--space-1-5);
+  font-size: var(--font-size-10);
   font-weight: var(--weight-semibold);
   text-transform: uppercase;
   letter-spacing: var(--tracking-wide);
@@ -249,7 +249,7 @@
     font-weight: var(--weight-semibold);
     margin-bottom: var(--space-2);
     padding-bottom: var(--space-2);
-    border-bottom: 1px solid #ccc;
+    border-bottom: var(--fura-stroke) solid var(--fura-neutral-light);
   }
 
   /* Hide tab navigation */

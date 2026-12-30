@@ -3,7 +3,7 @@
   gap: var(--fura-spacing-md);
   margin-block: var(--fura-spacing-lg);
   padding: var(--fura-spacing-md);
-  border: 1px solid var(--fura-border);
+  border: var(--fura-stroke) solid var(--fura-border);
   border-radius: var(--fura-radius);
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--fura-accent) 8%, transparent), transparent 42%),
@@ -29,7 +29,7 @@
   font-family: var(--fura-code-font-family);
   font-size: var(--fura-ui-xs);
   font-weight: var(--fura-ui-font-weight-semibold);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ui-tracking-wide-40);
   text-transform: uppercase;
 }
 
@@ -39,8 +39,8 @@
   gap: var(--fura-spacing-sm);
   min-inline-size: 0;
   padding: var(--fura-spacing-md);
-  border: 1px solid color-mix(in srgb, var(--fura-border) 78%, transparent);
-  border-radius: calc(var(--fura-radius) - 0.125rem);
+  border: var(--fura-stroke) solid color-mix(in srgb, var(--fura-border) 78%, transparent);
+  border-radius: calc(var(--fura-radius) - var(--radius-sm));
   background: color-mix(in srgb, var(--fura-surface-alt) 68%, transparent);
 }
 

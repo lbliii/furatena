@@ -10,7 +10,7 @@
 .docs-footer {
   margin-top: var(--space-12);
   padding-top: var(--space-6);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--fura-stroke) solid var(--color-border);
 }
 
 .docs-footer-label {
@@ -44,11 +44,11 @@
   line-height: var(--leading-none);
   color: var(--color-primary);
   background-color: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  border: var(--fura-stroke) solid var(--color-border);
   border-radius: var(--radius-full);
   text-decoration: none;
   transition: all var(--transition-fast) var(--ease-out),
-              transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+              transform var(--duration-150) var(--ease-bounce);
   touch-action: manipulation;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -57,7 +57,7 @@
 /* Satisfying squeeze on press */
 .tag:active {
   transform: scale(0.92);
-  transition: transform 0.1s ease-out;
+  transition: transform var(--duration-100) var(--ui-timing-ease-out);
 }
 
 .tag--sm {
@@ -84,9 +84,9 @@
   }
 
   .tag {
-    padding: 2px 8px;
+    padding: var(--ui-space-2) var(--ui-space-8);
     font-size: var(--text-xxs);
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 }
 
@@ -163,8 +163,8 @@
 }
 
 .tag-icon {
-  width: 14px;
-  height: 14px;
+  width: var(--ui-size-14);
+  height: var(--ui-size-14);
 }
 
 /* Tag page layouts */
@@ -183,13 +183,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
-  font-size: 0.75rem;
+  gap: var(--space-1-5);
+  font-size: var(--font-size-12);
   color: var(--color-text-tertiary);
 }
 
 .page-hero--tags .page-hero__breadcrumb-sep {
-  opacity: 0.5;
+  opacity: var(--ui-opacity-50);
 }
 
 .page-hero--tags .page-hero__breadcrumb-current {
@@ -208,13 +208,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
-  font-size: 0.75rem;
+  gap: var(--space-1-5);
+  font-size: var(--font-size-12);
   color: var(--color-text-tertiary);
 }
 
 .page-hero--tag .page-hero__breadcrumb-sep {
-  opacity: 0.5;
+  opacity: var(--ui-opacity-50);
 }
 
 .page-hero--tag .page-hero__breadcrumb-current {
@@ -234,7 +234,7 @@
   font-weight: var(--weight-bold);
   width: auto;
   height: auto;
-  font-size: 1em;
+  font-size: var(--ui-text-em-100);
   line-height: 1;
 }
 
@@ -293,12 +293,12 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  border-inline-start: 3px solid var(--tag-accent, var(--color-primary));
+  border-inline-start: var(--ui-stroke-heavy) solid var(--tag-accent, var(--color-primary));
 }
 
 .tag-card.gradient-border {
   border: none;
-  border-inline-start: 3px solid var(--tag-accent, var(--color-primary));
+  border-inline-start: var(--ui-stroke-heavy) solid var(--tag-accent, var(--color-primary));
 }
 
 .tag-card.fluid-combined {
@@ -317,12 +317,12 @@
       color-mix(in srgb, var(--blob-color-1) 6%, transparent) 0%,
       color-mix(in srgb, var(--blob-color-2) 4%, transparent) 25%,
       transparent 50%);
-  border-radius: 50%;
-  animation: blob-morph var(--blob-duration-slow) ease-in-out infinite;
+  border-radius: var(--ui-radius-circle);
+  animation: blob-morph var(--blob-duration-slow, 8s) var(--ui-timing-ease-in-out) infinite;
   pointer-events: none;
   z-index: 0;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity var(--duration-300) var(--ui-timing-ease);
 }
 
 .tag-card:hover::after {
@@ -331,21 +331,21 @@
 
 .tag-card > * {
   position: relative;
-  z-index: 1;
+  z-index: var(--ui-layer-raised);
 }
 
 @supports not (color: color-mix(in srgb, black, white)) {
   .tag-card::after {
     background: radial-gradient(circle at 40% 40%,
-        rgba(59, 130, 246, 0.06) 0%,
-        rgba(139, 92, 246, 0.04) 25%,
+        var(--fura-sky-6) 0%,
+        var(--fura-violet-4) 25%,
         transparent 50%);
   }
 }
 
 .tag-card:hover {
   box-shadow: var(--elevation-high),
-    0 0 20px 0 color-mix(in srgb, var(--color-primary) 8%, transparent);
+    0 0 calc(var(--ui-shadow-step-px) * 20) 0 color-mix(in srgb, var(--color-primary) 8%, transparent);
   transform: translate3d(0, calc(-1 * var(--motion-distance-2)), 0);
 }
 
@@ -416,7 +416,7 @@
 
 .chirp-theme-taxonomy-card {
   position: relative;
-  border-inline-start: 3px solid color-mix(in srgb, var(--fura-accent) 65%, transparent);
+  border-inline-start: var(--ui-stroke-heavy) solid color-mix(in srgb, var(--fura-accent) 65%, transparent);
   transition: box-shadow var(--motion-medium), transform var(--motion-medium),
               border-color var(--transition-fast);
 }
@@ -424,7 +424,7 @@
 .chirp-theme-taxonomy-card:hover {
   border-inline-start-color: var(--fura-accent);
   box-shadow: var(--elevation-high),
-    0 0 0 1px color-mix(in srgb, var(--fura-accent) 14%, transparent);
+    var(--ui-depth-ring) color-mix(in srgb, var(--fura-accent) 14%, transparent);
   transform: translate3d(0, calc(-1 * var(--motion-distance-2)), 0);
 }
 
@@ -436,16 +436,16 @@
 .chirp-theme-taxonomy-card__mark {
   display: inline-grid;
   place-items: center;
-  inline-size: 1.85rem;
-  block-size: 1.85rem;
+  inline-size: var(--ui-size-rem-185);
+  block-size: var(--ui-size-rem-185);
   border-radius: var(--radius-md);
   color: var(--fura-accent);
   background: color-mix(in srgb, var(--fura-accent) 10%, transparent);
 }
 
 .chirp-theme-taxonomy-card__mark svg {
-  inline-size: 1.05rem;
-  block-size: 1.05rem;
+  inline-size: var(--ui-size-rem-105);
+  block-size: var(--ui-size-rem-105);
 }
 
 /* Tighten clamped descriptions on the section landing reference cards. */
@@ -479,8 +479,8 @@
   }
 
   .chirp-theme-taxonomy-card__mark {
-    inline-size: 1.65rem;
-    block-size: 1.65rem;
+    inline-size: var(--ui-size-rem-165);
+    block-size: var(--ui-size-rem-165);
   }
 }
 

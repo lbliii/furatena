@@ -62,26 +62,6 @@
    --font-weight-black: 900;
 
    /* ============================================
-     LINE HEIGHTS (Foundation)
-     ============================================ */
-
-   /**
-   * Line heights are unitless ratios for better scaling
-   * Tight: 1.2  (headings)
-   * Snug:  1.35 (subheadings)
-   * Normal: 1.5  (body text)
-   * Relaxed: 1.7 (comfortable reading - optimized for long-form docs)
-   * Loose: 2.0  (spacious)
-   */
-
-   --line-height-none: 1;
-   --line-height-tight: 1.2;
-   --line-height-snug: 1.35;
-   --line-height-normal: 1.5;
-   --line-height-relaxed: 1.7;
-   --line-height-loose: 2;
-
-   /* ============================================
      LETTER SPACING (Foundation)
      ============================================ */
 

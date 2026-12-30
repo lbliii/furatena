@@ -30,7 +30,7 @@
   font-weight: var(--weight-semibold);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--ui-tracking-wide-50);
 }
 
 .example-label-prefix {
@@ -42,7 +42,7 @@
 .example-label.featured {
   font-size: var(--text-base);
   color: var(--color-success);
-  border-inline-start: 3px solid var(--color-success);
+  border-inline-start: var(--ui-stroke-heavy) solid var(--color-success);
   padding-inline-start: var(--space-3);
   text-transform: none;
   letter-spacing: normal;
@@ -66,7 +66,7 @@
 /* When example-label is followed by a code block, add subtle connection */
 .example-label + pre,
 .example-label + .code-block-wrapper {
-  border-inline-start: 3px solid var(--color-success-light);
+  border-inline-start: var(--ui-stroke-heavy) solid var(--color-success-light);
   margin-top: 0;
 }
 
@@ -102,7 +102,7 @@
   text-transform: none;
   font-size: var(--text-base);
   letter-spacing: normal;
-  border-bottom: 2px solid var(--color-success-light);
+  border-bottom: var(--ui-stroke-strong) solid var(--color-success-light);
   padding-bottom: var(--space-1);
 }
 
@@ -143,17 +143,17 @@
 
 @media print {
   .example-label {
-    color: #333;
-    border-bottom: 1px solid #999;
-    padding-bottom: 2px;
+    color: var(--fura-neutral-strong);
+    border-bottom: var(--fura-stroke) solid var(--fura-neutral-subtle);
+    padding-bottom: var(--ui-space-2);
   }
 
   .example-label-prefix {
-    color: #333;
-    font-weight: bold;
+    color: var(--fura-neutral-strong);
+    font-weight: var(--font-weight-bold);
   }
 
   .example-label + pre {
-    border-inline-start: 2px solid #666;
+    border-inline-start: var(--ui-stroke-strong) solid var(--fura-neutral-mid);
   }
 }

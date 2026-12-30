@@ -22,8 +22,8 @@ a.button:focus-visible,
 .card:focus-visible,
 [role="button"]:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 2px;
+  outline: var(--fura-focus-width) solid var(--color-border-focus);
+  outline-offset: var(--fura-state-focus-offset);
 }
 
 /* ============================================
@@ -93,7 +93,7 @@ button:active,
 .button:active,
 .btn:active {
   transform: translate3d(0, 1px, 0) scale(0.98);
-  transition: transform 0.05s ease-out, box-shadow 0.05s ease-out;
+  transition: transform var(--ui-duration-50) var(--ui-timing-ease-out), box-shadow var(--ui-duration-50) var(--ui-timing-ease-out);
 }
 
 /* ============================================
@@ -138,7 +138,7 @@ button:disabled,
 .button:disabled,
 .btn:disabled,
 [aria-disabled="true"] {
-  opacity: 0.5;
+  opacity: var(--ui-opacity-50);
   cursor: not-allowed;
   pointer-events: none;
 }

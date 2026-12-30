@@ -19,8 +19,8 @@
   margin-bottom: var(--space-4);
 
   background: color-mix(in srgb, var(--banner-color) 8%, var(--color-bg-primary));
-  border: 1px solid color-mix(in srgb, var(--banner-color) 25%, transparent);
-  border-inline-start: 3px solid var(--banner-color);
+  border: var(--fura-stroke) solid color-mix(in srgb, var(--banner-color) 25%, transparent);
+  border-inline-start: var(--ui-stroke-heavy) solid var(--banner-color);
   border-radius: var(--radius-md);
 
   font-size: var(--text-sm);
@@ -42,7 +42,7 @@
 
 .stale-content-banner__text {
   flex: 1;
-  min-width: 200px;
+  min-width: calc(var(--ui-size-step-px) * 200);
 }
 
 .stale-content-banner__action {
@@ -59,7 +59,7 @@
   background: color-mix(in srgb, var(--banner-color) 10%, transparent);
   border-radius: var(--radius-sm);
 
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--duration-150) var(--ui-timing-ease), color var(--duration-150) var(--ui-timing-ease);
 }
 
 .stale-content-banner__action:hover {
