@@ -130,7 +130,12 @@ async def test_reader_touch_controls_keep_a_compact_face_and_a_live_edge() -> No
             await page.locator(".docs-search").first.tap()
             await check_face("[data-search-commands]")
             await check_face(".search-modal__close")
-            await check_face(".search-scopes button")
+            picker = page.locator(".search-modal__input-wrapper .search-suggestion-filters")
+            await expect(picker).to_be_visible()
+            await expect(page.locator(".search-scopes button")).to_have_count(0)
+            assert await picker.evaluate("el => el.offsetHeight >= 40 && el.offsetWidth >= 40")
+            await picker.select_option("Docs")
+            await expect(page.locator("#search-modal-input")).to_be_focused()
             await page.keyboard.press("Escape")
             await page.goto(ORIGIN + "/docs/authoring/directives/")
             field = page.locator(".fura-api-embed [data-local-fields] input").first
@@ -1011,7 +1016,9 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             assert await query.evaluate("""el => {
                 const box = el.getBoundingClientRect();
                 const section = document.querySelector('#search-page-section');
-                return box.width >= innerWidth / 2 && box.bottom <= section.getBoundingClientRect().top;
+                const scope = section.getBoundingClientRect();
+                return box.width >= 120 && box.right <= scope.left && box.top < scope.bottom
+                    && box.bottom > scope.top && scope.right <= innerWidth;
             }""")
             await query.click()
             await query.fill("install")
@@ -1357,13 +1364,16 @@ async def test_docs_route_layouts_and_mobile_navigation(tmp_path: Path) -> None:
             await page.set_viewport_size({"width": 390, "height": 844})
             await page.locator(".docs-search").click()
             dialog = page.locator("#search-modal")
-            search = dialog.get_by_role("combobox")
+            search = dialog.get_by_role("combobox", name="Search", exact=True)
             await expect(search).to_be_focused()
             await expect(dialog.locator(".docs-shortcuts")).to_be_visible()
-            await dialog.get_by_role("button", name="Product", exact=True).click()
+            scope = dialog.get_by_role("combobox", name="Search scope")
+            await scope.select_option("Product")
             await search.fill("Publishing")
-            await expect(dialog.get_by_role("option")).to_contain_text("Publishing")
-            await dialog.get_by_role("button", name="All", exact=True).click()
+            await expect(dialog.get_by_role("listbox").get_by_role("option")).to_contain_text(
+                "Publishing"
+            )
+            await scope.select_option("All")
             await search.fill("quickstart")
             active = dialog.locator('[role="option"][aria-selected="true"]')
             await expect(active).to_contain_text("Quickstart")
@@ -1801,14 +1811,14 @@ async def test_quick_search_keeps_focus_and_only_opens_the_latest_query() -> Non
             trigger = page.locator(".docs-search:visible")
             await trigger.tap()
             dialog = page.locator("#search-modal")
-            field = dialog.get_by_role("combobox")
+            field = dialog.get_by_role("combobox", name="Search", exact=True)
             await expect(field).to_be_focused()
             top = await field.evaluate("el => el.getBoundingClientRect().top")
             commands = dialog.get_by_role("button", name="Commands")
             await commands.tap()
             await expect(commands).to_have_attribute("aria-pressed", "true")
             await expect(field).to_be_focused()
-            options = dialog.get_by_role("option")
+            options = dialog.get_by_role("listbox").get_by_role("option")
             await expect(options.filter(has_text="Edit page")).to_have_count(0)
             await expect(options.filter(has_text="Pages")).to_have_count(0)
             await expect(options.filter(has_text="Copy page link")).to_be_visible()
@@ -1831,7 +1841,7 @@ async def test_quick_search_keeps_focus_and_only_opens_the_latest_query() -> Non
             await expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             await trigger.tap()
             await field.fill("guide")
-            options = dialog.get_by_role("option")
+            options = dialog.get_by_role("listbox").get_by_role("option")
             await expect(options.nth(1)).to_be_visible()
             await expect(options.first.locator(".search-modal__result-badge")).to_be_visible()
             assert await field.evaluate("el => el.getBoundingClientRect().top") == top
@@ -1930,9 +1940,9 @@ async def test_preview_search_passages_and_revisit_current_navigation() -> None:
             await expect(dialog.locator(f'a[href$="{installation}"]:visible')).to_have_count(1)
             await expect(recent).to_contain_text("Installation")
 
-            field = dialog.get_by_role("combobox")
+            field = dialog.get_by_role("combobox", name="Search", exact=True)
             await field.fill("serve modes")
-            first = dialog.get_by_role("option").first
+            first = dialog.get_by_role("listbox").get_by_role("option").first
             await expect(first).to_have_attribute("href", re.compile("#serve-modes$"))
             target = await first.get_attribute("href")
             assert target

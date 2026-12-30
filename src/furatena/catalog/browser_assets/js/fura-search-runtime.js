@@ -131,6 +131,7 @@
   }
   document.addEventListener("fura:search-results", function (event) {
     markOperations(event.target);
+    scopeCaption(document.getElementById("search-page-section"));
     enablePreviews(event.target);
   });
 
@@ -540,6 +541,21 @@
     }
   }
 
+  // Native selects keep their full option text and keyboard navigation.
+  // Mirror only the closed value so WebKit also ellipsizes long names.
+  function scopeCaption(select) {
+    if (!select?.parentElement?.classList.contains("search-scope-control")) return;
+    const option = select.selectedOptions[0];
+    let caption = select.nextElementSibling;
+    if (!caption) {
+      caption = document.createElement("span");
+      caption.setAttribute("aria-hidden", "true");
+      select.after(caption);
+    }
+    select.title = option?.dataset.name || option?.text || "";
+    caption.textContent = select.title;
+  }
+
   function setupSearchModal() {
     var els = searchModalElements();
     if (!els.modal || !els.input || !els.results) return;
@@ -807,23 +823,41 @@
       if (next < -1) next = shortcuts.length - 1;
       (shortcuts[next] || els.input).focus();
     });
-    // Only filter suggestions already returned by the authorized search surface.
+    // Keep a native picker outside the listbox. Its compact caption omits
+    // counts, while the opened menu includes the full section names.
+    var sectionControl = document.createElement("span");
+    sectionControl.className = "search-scope-control";
+    sectionControl.hidden = true;
     var sectionPicker = document.createElement("select");
     sectionPicker.className = "search-suggestion-filters";
     sectionPicker.setAttribute("aria-label", document.body.dataset.furaLabelFilterSuggestions || "Filter suggestions by section");
     sectionPicker.setAttribute("aria-controls", els.results.id);
-    sectionPicker.hidden = true;
-    els.modal.querySelector(".search-modal__header").after(sectionPicker);
+    sectionControl.append(sectionPicker);
+    els.input.after(sectionControl);
+    els.input.closest(".search-modal__input-wrapper")?.addEventListener("click", event => {
+      if (!sectionControl.contains(event.target)) els.input.focus({preventScroll:true});
+    });
+    function showScope() {
+      const option = sectionPicker.selectedOptions[0];
+      sectionControl.hidden = !option || els.modal.hasAttribute("data-local-search");
+      scopeCaption(sectionPicker);
+      if (option?.value === "" && els.modal.dataset.allLabel) {
+        const short = document.createElement("span");
+        short.className = "search-scope-short";
+        short.textContent = els.modal.dataset.allLabel;
+        sectionPicker.nextElementSibling.append(short);
+      }
+    }
     function groupSuggestions() {
-      var links = searchModalResultLinks(els.results);
-      var groups = new Map();
-      var rows = links.map(function (link) {
-        var label = link.querySelector(".search-modal__result-badge")?.textContent.trim();
-        if (label) groups.set(label, (groups.get(label) || 0) + 1);
-        // Keep badges machine-readable for filtering. Disambiguate similar
-        // titles with the parent section, never the domain or export prefix.
-        var row = {element:link.closest("li") || link, label};
-        if (link.matches(".search-answer")) return row;
+      const links = searchModalResultLinks(els.results);
+      const groups = new Map();
+      links.forEach(function (link) {
+        const key = link.dataset.searchSection;
+        if (key) groups.set(key, (groups.get(key) || 0) + 1);
+        const label = link.querySelector(".search-modal__result-badge")?.textContent.trim();
+        // Use the label only for the visible breadcrumb. The filter uses
+        // the original section key, even for translated or omitted badges.
+        if (link.matches(".search-answer")) return;
         var path = new URL(link.href, location.href).pathname.split("/").filter(Boolean);
         var section = label?.split(" · ")[0].toLowerCase();
         var index = path.findIndex(part => part.replace(/[-_]/g, " ").toLowerCase() === section);
@@ -833,24 +867,25 @@
           var parent = document.createElement("span");
           parent.className = "fura-suggestion-path";
           parent.textContent = trail.slice(-2).join(" › ").replace(/[-_]/g, " ");
-          badge.before(parent);
+          badge.after(parent);
         }
-        return row;
       });
-      if (scopes || groups.size < 2) return;
-      var all = els.modal.dataset.allSections || "All sections";
-      sectionPicker.add(new Option(all + " (" + links.length + ")", ""));
-      groups.forEach(function (count, label) {
-        sectionPicker.add(new Option(label + " (" + count + ")", label));
-      });
-      sectionPicker.onchange = function () {
-        closePreview();
-        rows.forEach(function (row) {
-          row.element.hidden = Boolean(sectionPicker.value && sectionPicker.value !== row.label);
+      // A scoped response has only one section. Keep the menu that led
+      // here, even when there are no hits, so the reader can switch back.
+      if (scopes || sectionPicker.value) return;
+      sectionPicker.replaceChildren();
+      if (groups.size > 1) {
+        const add = (key, name, count) => {
+          const option = new Option(name + " (" + count + ")", key);
+          option.dataset.name = name;
+          sectionPicker.add(option);
+        };
+        add("", els.modal.dataset.allSections || "All sections", links.length);
+        groups.forEach((count, key) => {
+          add(key, key === "api" ? "API" : key.replace(/[-_]/g, " "), count);
         });
-        setSearchModalActiveIndex(0);
-      };
-      sectionPicker.hidden = false;
+      }
+      showScope();
     }
     var status = els.modal.querySelector(".search-modal__status");
     var full = els.modal.querySelector("[data-search-all]");
@@ -896,6 +931,18 @@
     }
     if (scopes) {
       if (scopes.dataset.searchPlaceholder) els.input.placeholder = scopes.dataset.searchPlaceholder;
+      const choices = Array.from(scopes.querySelectorAll("[data-search-scope]"));
+      // A custom partial may supply only shortcuts. Preserve those buttons
+      // unless there is an explicit option to return to the whole catalog.
+      if (choices.some(button => button.dataset.searchScope === allScope)) {
+        for (const button of choices) {
+          sectionPicker.add(new Option(button.textContent.trim(), button.dataset.searchScope));
+        }
+        sectionPicker.value = scope;
+        sectionPicker.setAttribute("aria-label", scopes.getAttribute("aria-label") || "Search scope");
+        scopes.remove();
+        showScope();
+      }
       scopes.addEventListener("click", function (event) {
         var button = event.target.closest("[data-search-scope]");
         if (!button) return;
@@ -907,6 +954,15 @@
         els.input.focus();
       });
     }
+    sectionPicker.addEventListener("change", function () {
+      if (scopes) scope = sectionPicker.value;
+      // Counts describe the original, unfiltered suggestion set only.
+      for (const option of sectionPicker.options) {
+        if (option.dataset.name) option.text = option.dataset.name;
+      }
+      els.input.dispatchEvent(new Event("input"));
+      if (matchMedia("(pointer: coarse)").matches) els.input.focus({preventScroll:true});
+    });
     var searchPath = window.FURA_STATIC ? window.FURA_STATIC.basePath + "/search/" : full && full.getAttribute("href");
     els.input.addEventListener("input", function () {
       if (els.modal.open) window.visualViewport?.addEventListener("resize", sizeForKeyboard);
@@ -917,9 +973,6 @@
       var request = ++searchRequest;
       cancelSuggestions();
       els.results.replaceChildren();
-      sectionPicker.onchange = null;
-      sectionPicker.replaceChildren();
-      sectionPicker.hidden = true;
       setSearchModalActiveIndex(-1);
       if (empty) empty.hidden = Boolean(query);
       var commandMode = !!commands && query.startsWith(">");
@@ -928,11 +981,15 @@
       var label = headingMode ? commands?.dataset.jump : listLabel;
       els.results.setAttribute("aria-label", commandMode ? commands.getAttribute("aria-label") : label || listLabel);
       els.modal.toggleAttribute("data-local-search", commandMode || headingMode);
+      if (!scopes && (!query || commandMode || headingMode)) sectionPicker.replaceChildren();
+      showScope();
       if (commandMode) return showCommands(query);
       if (headingMode) return;
       const params = new URLSearchParams(location.search);
       const edition = params.get("edition") || params.get("channel") || els.modal.dataset.searchEdition;
-      const suffix = edition && edition !== "latest" ? "&channel=" + encodeURIComponent(edition) : "";
+      const section = scopes ? "" : sectionPicker.value;
+      const suffix = (edition && edition !== "latest" ? "&channel=" + encodeURIComponent(edition) : "") +
+        (section ? "&section=" + encodeURIComponent(section) : "");
       if (full) {
         full.href = searchPath + (query ? "?q=" + encodeURIComponent(query) + suffix : "");
         full.textContent = query ? full.dataset.resultsLabel || "View all results" : fullLabel;
@@ -970,7 +1027,7 @@
         try {
           var content;
           if (window.FURA_STATIC) {
-            content = await window.FuraStaticSearch.suggest(query, edition);
+            content = await window.FuraStaticSearch.suggest(query, edition, section);
           } else {
             var response = await fetch("/search/suggest?q=" + encodeURIComponent(query) + suffix, {
               headers: { "HX-Request": "true" }, signal: job.controller.signal,
@@ -1159,8 +1216,12 @@
   // Choosing a specific section re-applies filters, just like a rail click.
   document.addEventListener("change", function (event) {
     if (event.target.id !== "search-page-section") return;
+    scopeCaption(event.target);
     var toggle = document.getElementById("search-page-global");
     if (toggle) toggle.checked = false;
+    if (matchMedia("(pointer: coarse)").matches) {
+      document.getElementById("search-page-input")?.focus({preventScroll:true});
+    }
   }, true);
 
   // The previous query's links are still visible during the input delay.
@@ -1178,6 +1239,7 @@
     var panel = document.getElementById("search-results-panel");
     if (panel && (event.target === panel || event.detail?.target === panel)) {
       setupSearchPageSync(true);
+      scopeCaption(document.getElementById("search-page-section"));
     }
   }
 
@@ -1186,6 +1248,7 @@
     followSection();
     setupSearchModal();
     setupSearchPageSync();
+    scopeCaption(document.getElementById("search-page-section"));
     const results = document.getElementById("search-results-panel");
     if (results) enablePreviews(results);
     if (preview && !preview.panel.isConnected) closePreview();

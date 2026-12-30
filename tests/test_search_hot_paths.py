@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from furatena.catalog import search as search_module
-from furatena.catalog.models import DocNode
+from furatena.catalog.models import DocNode, TocEntry
 from furatena.catalog.sources import parse as parse_module
 
 
@@ -85,6 +85,36 @@ def test_title_word_precedes_substrings_in_module_paths() -> None:
     hits = search_module.search_nodes([module, guide, exact], "GET")
     assert [hit.node for hit in hits] == [exact, guide, module]
     assert search_module.search_nodes([guide, module], "project.targets")[0].node == module
+
+
+def test_page_names_and_short_words_are_ranked_before_truncation() -> None:
+    install = replace(
+        _node(1),
+        title="Install bengal-pkg with Python",
+        url="/docs/get-started/installation/",
+        body_text="python -m pip install bengal-pkg",
+        toc=(TocEntry("verify", "Verify", 2),),
+    )
+    other = replace(_node(0), title="Pipeline", url="/installation/desktop/?q=install")
+    guide = replace(_node(2), title="Python CLI commands", url="/docs/reference/cli/")
+    module = replace(_node(3), title="pkg.cli", url="/api/pkg/cli/")
+    tutorial = replace(_node(4), title="Build an install wizard", url="/docs/wizard/")
+    verify = replace(_node(5), title="pkg.verify", url="/api/pkg/verify/")
+    literal = replace(_node(6), title="Install")
+    assert search_module.search_nodes([install, literal], "install", limit=1)[0].node == literal
+    for query, expected in (
+        ("installation", install),
+        ("verify installation", install),
+        ("How do I install pkg?", install),
+        ("pip", install),
+        ("cli", guide),
+        ("pkg.cli", module),
+        ("install wizard", tutorial),
+    ):
+        hits = search_module.search_nodes(
+            [other, module, tutorial, install, guide, verify], query, limit=1
+        )
+        assert hits[0].node == expected, query
 
 
 def test_header_fast_path_preserves_yaml_types_and_fallback(monkeypatch) -> None:

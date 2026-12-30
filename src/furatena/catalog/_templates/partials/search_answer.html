@@ -3,7 +3,7 @@
 {% let answer = search_answer | default(none) %}
 {% if answer and answer.answered %}
 <a class="search-answer {{ 'search-modal__result-link' if answer.compact else 'search-page__result-link' }}"
-   {% if answer.compact %}role="option"{% end %}
+   {% if answer.compact %}role="option" data-search-section="{{ answer.section or '' }}"{% end %}
    href="{{ answer.url }}"{{ route_link_attrs(answer.url) | html_attrs }}>
   <span class="search-answer__passage">{{ answer.text }}</span>
   <span class="search-answer__source">
