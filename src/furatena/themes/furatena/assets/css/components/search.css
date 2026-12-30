@@ -2011,6 +2011,10 @@
 }
 
 .search-workspace-panel__summary .search-workspace-panel__reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--reader-target);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

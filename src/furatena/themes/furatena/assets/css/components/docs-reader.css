@@ -1101,6 +1101,9 @@
         font-family: var(--mono, monospace); text-align: center; color: var(--color-primary);
       }
       &:is(:active, :focus-visible, .is-active) { background: var(--option-fill); }
+      @media (hover: hover) {
+        &:hover { background: var(--option-fill); }
+      }
     }
     .search-modal__results { min-height: 0; overscroll-behavior: contain; }
     .search-modal__empty:has(.docs-section-shortcuts) { padding: .25rem; }

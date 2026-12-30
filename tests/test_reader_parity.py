@@ -1516,6 +1516,12 @@ def test_docs_without_a_skin_keeps_one_section_filter(browser: Browser, tmp_path
         expect(picker).to_be_visible()
         picker.select_option("guides")
         expect(tab).to_have_url(re.compile(r"section=guides"))
+        reset = tab.locator(".search-workspace-panel__summary .search-workspace-panel__reset")
+        expect(reset).to_be_visible()
+        assert reset.evaluate("""el => {
+            const target = parseFloat(getComputedStyle(el).getPropertyValue('--reader-touch'));
+            return el.offsetWidth >= target && el.offsetHeight >= target;
+        }""")
         for width in (1280, 1024, 320):
             tab.set_viewport_size({"width": width, "height": 700})
             expect(picker).to_have_value("guides")
