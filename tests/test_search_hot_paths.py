@@ -177,3 +177,24 @@ def test_search_without_indexed_text_still_extracts_markdown() -> None:
     node = replace(_node(0), body_text="", body_md="# Guide\n\nThe **needle** is here.")
     (hit,) = search_module.search_nodes([node], "needle")
     assert "needle" in hit.snippet and "**" not in hit.snippet
+
+
+def test_search_fields_follow_page_revisions_and_live_metadata() -> None:
+    from patitas import parse
+
+    node = replace(_node(0), body_text="firstrevision")
+    assert search_module.search_nodes([node], "firstrevision")
+    updated = replace(node, body_text="secondrevision")
+    assert not search_module.search_nodes([updated], "firstrevision")
+    assert search_module.search_nodes([updated], "secondrevision")
+    node.meta["aliases"] = ["movedalias"]
+    assert search_module.search_nodes([node], "movedalias")
+    node.meta.clear()
+    assert not search_module.search_nodes([node], "movedalias")
+    fallback = replace(node, body_text="", body_md="")
+    assert search_module.search_nodes(
+        [fallback], "changing", documents={fallback.node_id: parse("changing")}
+    )
+    assert not search_module.search_nodes(
+        [fallback], "changing", documents={fallback.node_id: parse("different")}
+    )

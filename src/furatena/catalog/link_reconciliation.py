@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -444,12 +444,17 @@ class IncrementalLinkIndex:
             }
             if snapshot is None:
                 payload["deleted"] = True
+                payload["integrity_sha256"] = _record_integrity(payload)
+                encoded = _canonical_json(payload)
             else:
                 payload["shard"] = _snapshot_to_dict(snapshot)
-            payload["integrity_sha256"] = _record_integrity(payload)
-            encoded = (json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n").encode()
+                # In a live record integrity_sha256 sorts before key, schema_version
+                # and shard. Reuse the exact bytes we hashed for the large body.
+                body = _canonical_json(payload)
+                header = _canonical_json({"integrity_sha256": hashlib.sha256(body).hexdigest()})
+                encoded = header[:-1] + b"," + body[1:]
             target = shards_root / f"{_shard_state_name(key)}.json"
-            self._atomic_write(target, encoded)
+            self._atomic_write(target, encoded + b"\n")
 
     @staticmethod
     def _atomic_write(target: Path, encoded: bytes) -> None:
@@ -474,13 +479,27 @@ class IncrementalLinkIndex:
                 temporary.unlink()
 
 
-def _snapshot_fingerprint(nodes: tuple[LinkNode, ...], outbound: tuple[OutboundLink, ...]) -> str:
-    payload = {
-        "nodes": [asdict(node) for node in nodes],
-        "outbound": [asdict(edge) for edge in outbound],
+# Both record types contain only scalar values. Avoid a recursive dataclass
+# copy for each page and each edge, including while computing fingerprints.
+_NODE_FIELDS = tuple(field.name for field in fields(LinkNode))
+_EDGE_FIELDS = tuple(field.name for field in fields(OutboundLink))
+
+
+def _link_records(
+    nodes: tuple[LinkNode, ...], outbound: tuple[OutboundLink, ...]
+) -> dict[str, Any]:
+    return {
+        "nodes": [{name: getattr(node, name) for name in _NODE_FIELDS} for node in nodes],
+        "outbound": [{name: getattr(edge, name) for name in _EDGE_FIELDS} for edge in outbound],
     }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-    return hashlib.sha256(encoded).hexdigest()
+
+
+def _canonical_json(payload: Mapping[str, Any]) -> bytes:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _snapshot_fingerprint(nodes: tuple[LinkNode, ...], outbound: tuple[OutboundLink, ...]) -> str:
+    return _record_integrity(_link_records(nodes, outbound))
 
 
 def _shard_state_name(key: str) -> str:
@@ -488,8 +507,7 @@ def _shard_state_name(key: str) -> str:
 
 
 def _record_integrity(payload: Mapping[str, Any]) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-    return hashlib.sha256(encoded).hexdigest()
+    return hashlib.sha256(_canonical_json(payload)).hexdigest()
 
 
 def _edge_sort_key(edge: OutboundLink) -> tuple[str, str, str]:
@@ -508,8 +526,7 @@ def _snapshot_to_dict(snapshot: ShardLinkSnapshot) -> dict[str, Any]:
         "mount": snapshot.mount,
         "edition": snapshot.edition,
         "fingerprint": snapshot.fingerprint,
-        "nodes": [asdict(node) for node in snapshot.nodes],
-        "outbound": [asdict(edge) for edge in snapshot.outbound],
+        **_link_records(snapshot.nodes, snapshot.outbound),
     }
 
 

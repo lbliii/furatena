@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import heapq
 import io
 import json
 import os
@@ -16,6 +17,7 @@ from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import islice, repeat
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Protocol
@@ -29,7 +31,6 @@ from furatena.catalog.federated_search import (
     FederatedSearchResult,
     FederatedShardSearchHit,
     FederatedShardSearchIndex,
-    rank_merge_federated_hits,
 )
 from furatena.catalog.federation_artifacts import (
     MAX_PUBLISHED_OBJECT_BYTES,
@@ -247,6 +248,20 @@ class RemoteShardGeneration:
     presentations: Mapping[str, RemoteObjectRef]
     search: RemoteObjectRef
     semantic: RemoteObjectRef
+
+
+def _shard_hit_key(
+    pair: tuple[RemoteShardGeneration, FederatedShardSearchHit],
+) -> tuple[float, float, str, str, str, str]:
+    shard, hit = pair
+    return (
+        -hit.score,
+        -hit.keyword_score,
+        shard.mount,
+        shard.edition,
+        hit.title.casefold(),
+        hit.node_id,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -754,7 +769,12 @@ class RemoteShardMountRegistry:
                 f"Remote search could not verify/query shard indexes: {identities}.",
                 operation="remote_shard_search",
             ) from failures[0][1]
-        merged = [
+        # Each shard already orders ties by folded title and node ID. Mount
+        # and edition are constant within a stream, so the global ordering is
+        # also a valid merge key. Only materialize the requested global hits.
+        streams = (zip(repeat(shard), hits, strict=False) for shard, hits in shard_hits)
+        ordered = heapq.merge(*streams, key=_shard_hit_key)
+        merged = tuple(
             FederatedSearchHit(
                 node_id=hit.node_id,
                 title=hit.title,
@@ -766,11 +786,10 @@ class RemoteShardMountRegistry:
                 keyword_score=hit.keyword_score,
                 tfidf_score=hit.tfidf_score,
             )
-            for shard, hits in shard_hits
-            for hit in hits
-        ]
+            for shard, hit in islice(ordered, limit)
+        )
         return FederatedSearchResult(
-            hits=rank_merge_federated_hits(merged, limit=limit),
+            hits=merged,
             searched_shards=tuple(sorted(shard.identity for shard in candidates)),
             skipped_shards=tuple(sorted(skipped)),
         )

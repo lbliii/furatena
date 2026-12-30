@@ -420,3 +420,38 @@ def test_freeze_prunes_discovery_artifacts_when_mount_becomes_protected(
     assert "/sitemaps/beta.xml" not in (output / "sitemap.xml").read_text(encoding="utf-8")
     assert not (output / "llms" / "beta.txt").exists()
     assert not (output / "sitemaps" / "beta.xml").exists()
+
+
+def test_replacement_and_tombstone_match_original_canonical_bytes(tmp_path: Path) -> None:
+    from dataclasses import asdict, replace
+
+    from furatena.catalog.link_reconciliation import _snapshot_fingerprint
+
+    snapshot = _snapshot("alpha", fingerprint="v1", urls=("/a/",), links=(("/a/", "/b/", "beta"),))
+    snapshot = replace(
+        snapshot, outbound=(replace(snapshot.outbound[0], label='Café "Δ"\n\\', line=4),)
+    )
+
+    def canonical(value: object) -> bytes:
+        return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+    expected = asdict(snapshot)
+    content = {name: expected[name] for name in ("nodes", "outbound")}
+    assert (
+        _snapshot_fingerprint(snapshot.nodes, snapshot.outbound)
+        == hashlib.sha256(canonical(content)).hexdigest()
+    )
+    index = IncrementalLinkIndex(tmp_path)
+    for replacement in (snapshot, None):
+        index.reconcile({snapshot.key: replacement})
+        payload: dict[str, object] = {"key": snapshot.key, "schema_version": 1}
+        if replacement is None:
+            payload["deleted"] = True
+        else:
+            payload["shard"] = expected
+        payload["integrity_sha256"] = hashlib.sha256(canonical(payload)).hexdigest()
+        (record,) = (tmp_path / "shards").glob("*.json")
+        assert record.read_bytes() == canonical(payload) + b"\n"
+        assert IncrementalLinkIndex(tmp_path).fingerprint_for(snapshot.key) == (
+            None if replacement is None else "v1"
+        )
