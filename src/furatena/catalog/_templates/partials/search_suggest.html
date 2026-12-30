@@ -12,6 +12,7 @@
   <li class="search-modal__result fura-search-suggest__item" role="presentation">
     <a class="search-modal__result-link"
        href="{{ hit_href }}"
+       data-search-section="{{ hit.node.section or '' }}"
        role="option"{{ route_link_attrs(hit_href) | html_attrs }}>
       <div class="search-modal__result-content">
         <span class="search-modal__result-title">{{ hit.node.title | highlight_search(search_query) }}</span>

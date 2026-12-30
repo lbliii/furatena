@@ -757,6 +757,7 @@
       content.append(title);
       const detail = element("div", "search-modal__result-detail");
       var section = hit.entry.section || "";
+      if (compact && section) link.dataset.searchSection = section;
       var badge = section === "api" ? "API" : section.replace(/[-_]/g, " ");
       // Translations often have identical technical titles. Make the destination
       // language visible before the reader follows a cross-language result.
@@ -842,8 +843,8 @@
   }
 
   window.FuraStaticSearch = {
-    suggest: async function (query, edition) {
-      var data = await lookup({kind: "suggest", query: query, filters: edition ? {edition} : null});
+    suggest: async function (query, edition, section) {
+      var data = await lookup({kind: "suggest", query, filters: {edition, section}});
       return renderHits(data.hits, query, true);
     },
   };
