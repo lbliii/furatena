@@ -217,6 +217,13 @@
     --ui-timing-ease-out: ease-out;
     --ui-timing-linear: linear;
 
+    /* Keep the compiler's motion stylesheet intact and inherit reader defaults. */
+    --plume-duration-lift: var(--ui-duration-160);
+    --plume-duration-press: var(--ui-duration-100);
+    --plume-ease-feedback: var(--ui-timing-ease-out);
+    --plume-ease-scroll: var(--ui-timing-linear);
+    --plume-scroll-opacity: var(--ui-opacity-35);
+
     /* Type families, weight, leading and tracking */
     --ui-font-mono: ui-monospace, monospace;
     --ui-font-sans: ui-sans-serif, system-ui, sans-serif;

@@ -78,18 +78,18 @@ defaults in the settings stylesheet.
 ### Preview theme changes
 
 After setting up the development environment, run `./studio.sh` from the
-repository root. It uses uv to prepare the same Plume revision as visual review
+repository root. It uses uv to prepare the same Plume release as visual review
 and install Chromium, or uses your `PLUME` executable if set. Click an element,
 open **Trace styles** and select a token. Use **Compare live** to see
 the homepage and a dark reader while editing. Undo or reset to discard a trial.
 Only **Review** followed by **Apply to source** writes local CSS. Stop with Ctrl-C.
 
 Use the Plume CLI from a separate environment with its `visual` extra and Chromium.
-Set `PLUME` to that executable. For example, from the Plume source checkout run
+Set `PLUME` to that executable. From the repository root run
 `uv venv --python 3.14 .venv-visual`, then
-`uv pip install --python .venv-visual/bin/python -e '.[visual]'`,
+`uv pip install --python .venv-visual/bin/python 'plume-pages[visual]==0.5.0' 'playwright==1.66.0'`,
 `.venv-visual/bin/playwright install chromium` and
-`export PLUME="$PWD/.venv-visual/bin/plume"`. Return to the Furatena checkout.
+`export PLUME="$PWD/.venv-visual/bin/plume"`.
 
 ```sh
 PYTHON_GIL=0 .venv/bin/python scripts/theme_preview.py preview

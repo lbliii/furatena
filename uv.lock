@@ -451,7 +451,7 @@ dev = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "import-linter", specifier = ">=2.18" },
     { name = "playwright", specifier = ">=1.61.0" },
-    { name = "plume-pages", extras = ["browser"], specifier = ">=0.4.0,<0.5" },
+    { name = "plume-pages", extras = ["browser"], specifier = "==0.5.0" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-asyncio", specifier = ">=0.23" },
     { name = "pytest-timeout", specifier = ">=2.3" },
@@ -799,16 +799,16 @@ wheels = [
 
 [[package]]
 name = "plume-pages"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "esprima2" },
     { name = "kida-templates" },
     { name = "tinycss2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b5/df/2de49176feaea437acbe1284993e9509db4693ccfcb54f79689c4e183d11/plume_pages-0.4.0.tar.gz", hash = "sha256:a66686997dad60bb3125ede14f8966a998b496b7e91825192b38104ce0fc5dd5", size = 470617, upload-time = "2026-12-20T13:07:06.563Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/e8/3a5af0137afa02a02420eae8851ea3da038be61b5753f543da32c52b2ac3/plume_pages-0.5.0.tar.gz", hash = "sha256:8307f18c99b955d368d5264d5ecaafdaa4156fe0ab5fdbc67e5232ee4e85536d", size = 548491, upload-time = "2026-12-30T23:15:21.117Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d8/a1/555297b4ae024868f1bf370ad67ba31ad0437636ea8837328bb60c99ea50/plume_pages-0.4.0-py3-none-any.whl", hash = "sha256:fcee7e88fe3205f6e6deeff87243f70a47e54cda09f7e10519117b891c31066f", size = 343777, upload-time = "2026-12-20T13:07:04.342Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/71/a1a51f956718cec36682f71dea04085c20c70b59f08b502d07f4c9779dea/plume_pages-0.5.0-py3-none-any.whl", hash = "sha256:0d4e92403824ed413cc5410bad569f7d867746080748b0d1efc055388308cbee", size = 412375, upload-time = "2026-12-30T23:15:19.706Z" },
 ]
 
 [package.optional-dependencies]
