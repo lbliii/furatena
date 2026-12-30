@@ -1832,10 +1832,35 @@
     border-radius: .55rem; padding: .65rem; margin-block: .7rem; font-size: 1rem;
     border: 1px solid var(--rule); background: var(--panel);
   }
-  .fura-root #search-modal .search-modal__result-content {
-    align-items: baseline;
-    & .search-modal__result-title { min-width: 0; overflow-wrap: anywhere; }
-    & .search-modal__result-badge { flex-shrink: 0; max-width: 35%; overflow-wrap: anywhere; }
+  /* A destination owns the title line. Optional section, parent and excerpt
+     share the next line. Only suggestions limit this context to two lines. */
+  .fura-root :is(#search-modal, #search-results-panel) :is(.search-modal__result-link, .search-page__result-link) {
+    & .search-modal__result-content {
+      display: block; margin: 0;
+      & .search-modal__result-title {
+        display: block; overflow-wrap: anywhere; line-height: 1.4;
+      }
+    }
+    & .search-modal__result-detail {
+      margin-block-start: var(--reader-tool-gap);
+      color: var(--quiet, var(--color-text-secondary));
+      font: 400 .8125rem/1.45 var(--interface, system-ui);
+      overflow-wrap: anywhere;
+      &:not(:has(> span)) { display: none; }
+      & :is(.search-modal__result-badge, .fura-suggestion-path) {
+        display: inline; margin: 0; padding: 0; border: 0; background: transparent;
+        color: inherit; font: inherit; font-weight: 600;
+        text-transform: capitalize;
+      }
+      & .fura-suggestion-path::before { content: " › " / ""; }
+      & .search-modal__result-snippet {
+        display: inline; white-space: normal; font: inherit; color: inherit;
+      }
+      & .search-modal__result-badge ~ .search-modal__result-snippet::before { content: " · " / ""; }
+    }
+    &.search-modal__result-link .search-modal__result-detail {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    }
   }
 }
 @media print { [data-tree-filter] { display: none; } }

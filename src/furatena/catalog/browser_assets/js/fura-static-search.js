@@ -755,6 +755,7 @@
           i ? [document.createElement("wbr"), part] : [part]));
       });
       content.append(title);
+      const detail = element("div", "search-modal__result-detail");
       var section = hit.entry.section || "";
       var badge = section === "api" ? "API" : section.replace(/[-_]/g, " ");
       // Translations often have identical technical titles. Make the destination
@@ -766,7 +767,7 @@
         }
       }
       if (badge && badge.toLowerCase() !== label.toLowerCase()) {
-        content.append(element("span", "search-modal__result-badge", badge));
+        detail.append(element("span", "search-modal__result-badge", badge));
       }
       link.append(content);
       var heading = hit.sectionMatch && hit.sectionMatch.section.heading;
@@ -777,7 +778,7 @@
         source.append(element("span", "", distinct ? label + " · " + heading : label));
         if (hit.entry.edition) source.append(element("small", "", hit.entry.edition));
         link.replaceChildren(element("span", "search-answer__passage", answer), source);
-        const sectionLabel = content.querySelector(".search-modal__result-badge");
+        const sectionLabel = detail.querySelector(".search-modal__result-badge");
         if (sectionLabel) {
           sectionLabel.hidden = true;
           link.append(sectionLabel);
@@ -797,8 +798,9 @@
       if (snippet) {
         var limit = compact ? 110 : 155;
         if (snippet.length > limit) snippet = snippet.slice(0, limit).replace(/\s+\S*$/, "") + "…";
-        link.append(highlighted("search-modal__result-snippet", snippet, query));
+        detail.append(highlighted("search-modal__result-snippet", snippet, query));
       }
+      if (detail.childNodes.length) link.append(detail);
       row.append(link);
       list.append(row);
     });

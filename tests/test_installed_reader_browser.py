@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlencode, urlsplit
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page, Route, sync_playwright
+from playwright.sync_api import Page, Route, expect, sync_playwright
 
 pytestmark = [
     pytest.mark.browser,
@@ -679,6 +679,59 @@ def test_heading_beats_repeated_body_mentions(page: Page, workers: bool) -> None
     assert results.first.get_attribute("href") == "/install/#verify"
     assert results.nth(1).get_attribute("href") == "/api/#m0"
     assert len(page.workers) == int(workers)
+
+
+@pytest.mark.parametrize("page", ["default", "custom"], indirect=True)
+def test_search_hits_keep_context_below_title_and_preview_separate(page: Page) -> None:
+    """Keep title width stable like the reader's command rows, even on a narrow phone."""
+    entry = {
+        "title": "Build an Install Wizard",
+        "section": "applied-tutorials",
+        "lang": "en",
+        "url": "/docs/applied-tutorials/forms/wizard/",
+        "description": "Install a multi-screen wizard with forms, validation and side effects. "
+        * 3,
+    }
+    page.route("**/search.json*", lambda route: route.fulfill(json={"entries": [entry]}))
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.reload()
+    page.keyboard.press("Control+k")
+    field = page.locator("#search-modal").get_by_role("combobox")
+    field.fill("install")
+    for compact in (True, False):
+        if not compact:
+            page.goto("https://manual.test/search/?q=install")
+        row = page.locator(
+            "#search-modal .search-modal__result"
+            if compact
+            else "#search-results-panel .search-page__result-item"
+        ).first
+        title = row.locator(".search-modal__result-title")
+        badge = row.locator(".search-modal__result-badge")
+        eye = row.locator("[data-search-preview]")
+        expect(title).to_have_text(entry["title"])
+        expect(badge).to_have_text("applied tutorials")
+        expect(eye).to_have_accessible_name("Preview · " + entry["title"])
+        t, b, e = title.bounding_box(), badge.bounding_box(), eye.bounding_box()
+        assert t and b and e
+        assert b["y"] >= t["y"] + t["height"] - 1
+        assert e["width"] >= 40 and e["height"] >= 40
+        assert t["x"] + t["width"] <= e["x"]
+        assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        detail = row.locator(".search-modal__result-detail")
+        lines = detail.evaluate(
+            "el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)"
+        )
+        if compact:
+            assert 1.9 < lines < 2.1
+            expect(row.locator(".fura-suggestion-path")).to_have_text("forms")
+            expect(field).to_be_focused()
+            field.press("Alt+p")
+            expect(eye).to_have_attribute("aria-expanded", "true")
+            eye.click()
+            expect(eye).to_have_attribute("aria-expanded", "false")
+        else:
+            assert lines > 2
 
 
 @pytest.mark.parametrize("workers", [True, False])

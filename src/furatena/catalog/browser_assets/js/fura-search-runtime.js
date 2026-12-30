@@ -833,7 +833,7 @@
           var parent = document.createElement("span");
           parent.className = "fura-suggestion-path";
           parent.textContent = trail.slice(-2).join(" › ").replace(/[-_]/g, " ");
-          badge.before(parent);
+          badge.after(parent);
         }
         return row;
       });

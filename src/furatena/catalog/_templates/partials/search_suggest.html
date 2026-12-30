@@ -15,20 +15,22 @@
        role="option"{{ route_link_attrs(hit_href) | html_attrs }}>
       <div class="search-modal__result-content">
         <span class="search-modal__result-title">{{ hit.node.title | highlight_search(search_query) }}</span>
+      </div>
+      <div class="search-modal__result-detail">
         {% let badge = (hit.node.section or "") | replace('-', ' ') | replace('_', ' ') %}
         {% if badge and (badge | lower) != title %}
         <span class="search-modal__result-badge">{{ 'API' if badge == 'api' else badge }}</span>
         {% end %}
+        {% if page_match and hit.node.description %}
+        <span class="search-modal__result-snippet">{{ hit.node.description }}</span>
+        {% elif hit_heading %}
+        <span class="search-modal__result-snippet">{{ hit_heading }}</span>
+        {% elif hit.snippet %}
+        <span class="search-modal__result-snippet">{{ hit.snippet }}</span>
+        {% elif hit.node.description %}
+        <span class="search-modal__result-snippet">{{ hit.node.description }}</span>
+        {% end %}
       </div>
-      {% if page_match and hit.node.description %}
-      <span class="search-modal__result-snippet">{{ hit.node.description }}</span>
-      {% elif hit_heading %}
-      <span class="search-modal__result-snippet">{{ hit_heading }}</span>
-      {% elif hit.snippet %}
-      <span class="search-modal__result-snippet">{{ hit.snippet }}</span>
-      {% elif hit.node.description %}
-      <span class="search-modal__result-snippet">{{ hit.node.description }}</span>
-      {% end %}
     </a>
   </li>
   {% end %}
