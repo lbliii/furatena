@@ -739,6 +739,27 @@ review the dependency and content changes, inspect both viewport sizes and
 copy only intentional changes to the corresponding reference filenames.
 Run again from a fresh export. The comparison never updates references.
 
+### Consumer theme stress checks
+
+Chirp, Kida, Milo, Patitas, Pounce, Rosettes and Zoomies use the shared
+[Docs theme action](../.github/actions/docs-theme-stress/action.yml) on the
+staged Pages directory before publishing. It serves the library under its
+production URL prefix on loopback. Plume exercises the landing page and Docs
+reader in light and dark mode on phone and desktop with current, compact and
+roomy profiles. The action uses the Chromium installed for the Pages theme
+audit. Keep its Playwright version aligned with that install.
+
+The `docs-theme-stress` artifact contains an offline `index.html` and a
+`report.json`. A failing check blocks publication. Compare text on artwork
+and gradients by eye. The action never updates the pinned library screenshots.
+
+To reproduce from this checkout with uv and a staged Kida export, run
+
+```sh
+uv run --no-project --python 3.14 --with playwright==1.66.0 playwright install chromium
+python3 -I .github/actions/docs-theme-stress/run.py kida /path/to/guide/pages build/kida-stress
+```
+
 ### Automatic layout checks
 
 `make ci-export` runs `make ci-layout` against the finished Pages build before

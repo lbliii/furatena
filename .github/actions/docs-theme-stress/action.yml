@@ -1,0 +1,26 @@
+name: Docs theme stress
+description: Exercise the staged Pages site with Plume using the publisher job's Chromium.
+inputs:
+  pages:
+    description: Directory containing the exported landing page and Docs reader
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Exercise the library home and Docs reader
+      id: stress
+      shell: bash
+      env:
+        PAGES: ${{ inputs.pages }}
+        LIBRARY: ${{ github.event.repository.name }}
+      run: |
+        python3 -I "$GITHUB_ACTION_PATH/run.py" "$LIBRARY" "$PAGES" "$RUNNER_TEMP/docs-theme-stress"
+
+    - name: Retain theme previews and diagnostics
+      if: ${{ always() && steps.stress.outcome != 'skipped' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: docs-theme-stress
+        path: ${{ runner.temp }}/docs-theme-stress/
+        if-no-files-found: error
+        retention-days: 14
