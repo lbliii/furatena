@@ -149,25 +149,14 @@ def search_nodes(
         )
         if node_status not in selected_statuses:
             continue
-        document = None
-        if documents is not None:
-            document = documents.get(node.node_id) or documents.get(node.slug)
-        title_l = node.title.lower()
-        desc_l = node.description.lower()
-        path_l = " ".join(
-            value
-            for value in (
-                node.url,
-                node.slug,
-                node.source_path,
-                node.section,
-            )
-            if value
-        ).lower()
-        tag_l = " ".join(sorted(node.tags)).lower()
+        title_l, desc_l, path_l, tag_l, body_l, toc_l = node._search_text_fields
+        # Metadata is mutable and callers can supply a different AST per request.
         meta_l = _metadata_text(node).lower()
-        body_l = (node.body_text or plain_text(node, document)).lower()
-        toc_l = " ".join(entry.text for entry in node.toc).lower()
+        if not body_l:
+            document = None
+            if documents is not None:
+                document = documents.get(node.node_id) or documents.get(node.slug)
+            body_l = plain_text(node, document).lower()
 
         # Admit route-only matches before the lexical shortlist is truncated.
         page = _page_match(node.url, node.title, target)

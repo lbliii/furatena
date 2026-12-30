@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import math
 import re
@@ -35,7 +36,7 @@ class EmbeddingIndex:
         self.chunks = chunks
         self.provider = dict(provider or _local_provider_metadata())
         self._chunk_map = {chunk.chunk_id: chunk for chunk in chunks}
-        self._vectors: list[dict[str, float]] = []
+        self._postings: dict[str, dict[int, float]] = {}
         self._norms: list[float] = []
         self._idf: dict[str, float] = {}
         self._build_lock = Lock()
@@ -44,15 +45,12 @@ class EmbeddingIndex:
         # Serialization, fingerprinting and chunk lookup require no scoring.
         # Publish the complete table once, even on free-threaded Python.
         with self._build_lock:
-            if self.chunks and not self._vectors:
+            if self.chunks and not self._norms:
                 self._build()
 
     def _build(self) -> None:
         # Each chunk contributes once per distinct term to document frequency.
-        counts = [
-            Counter(self._tokens(chunk.text + " " + chunk.title + " " + chunk.heading))
-            for chunk in self.chunks
-        ]
+        counts = [self._chunk_counts(chunk) for chunk in self.chunks]
         doc_count = max(len(counts), 1)
         df: Counter[str] = Counter()
         for terms in counts:
@@ -60,13 +58,23 @@ class EmbeddingIndex:
         self._idf = {
             term: math.log((doc_count + 1) / (freq + 1)) + 1.0 for term, freq in df.items()
         }
-        vectors = [self._tfidf(terms) for terms in counts]
-        self._norms = [self._norm(vector) for vector in vectors]
-        self._vectors = vectors
+        # Store weights once, by term. A query only visits matching chunks.
+        postings: dict[str, dict[int, float]] = {term: {} for term in df}
+        norms: list[float] = []
+        for index, terms in enumerate(counts):
+            vector = self._tfidf(terms)
+            norms.append(self._norm(vector))
+            for term, weight in vector.items():
+                postings[term][index] = weight
+        self._postings = postings
+        self._norms = norms
 
     @staticmethod
     def _tokens(text: str) -> list[str]:
         return [t.lower() for t in _WORD_RE.findall(text) if len(t) > 2]
+
+    def _chunk_counts(self, chunk: DocChunk) -> Counter[str]:
+        return Counter(self._tokens(chunk.text + " " + chunk.title + " " + chunk.heading))
 
     def _tfidf(self, counts: Counter[str]) -> dict[str, float]:
         total = sum(counts.values()) or 1
@@ -79,12 +87,39 @@ class EmbeddingIndex:
     def _norm(vector: dict[str, float]) -> float:
         return math.sqrt(sum(value * value for value in vector.values()))
 
-    @staticmethod
-    def _cosine(a: dict[str, float], b: dict[str, float], norm_a: float, norm_b: float) -> float:
-        if not norm_a or not norm_b or b.keys().isdisjoint(a):
-            return 0.0
-        shared = set(a) & set(b)
-        return sum(a[t] * b[t] for t in shared) / (norm_a * norm_b)
+    def _rank(
+        self,
+        vector: dict[str, float],
+        norm: float,
+        *,
+        limit: int,
+        mount: str | None,
+        edition: str | None,
+        exclude: int | None = None,
+    ) -> list[SemanticHit]:
+        if not norm or limit == 0:
+            return []
+        # Preserve sum()'s compensated floating-point accumulation. Terms
+        # absent from the corpus still contribute to the query norm.
+        products: dict[int, list[float]] = {}
+        for term, weight in vector.items():
+            for i, value in self._postings.get(term, {}).items():
+                products.setdefault(i, []).append(weight * value)
+
+        def candidates():
+            for i, values in products.items():
+                chunk = self.chunks[i]
+                if i == exclude or (mount is not None and chunk.mount != mount):
+                    continue
+                if edition is not None and chunk.edition != edition:
+                    continue
+                # Nonempty postings always have a positive document norm.
+                score = sum(values) / (norm * self._norms[i])
+                yield -score, chunk.title.lower(), i
+
+        # The source ordinal preserves the previous stable sort on exact ties.
+        best = heapq.nsmallest(limit, candidates()) if limit > 0 else sorted(candidates())[:limit]
+        return [SemanticHit(chunk=self.chunks[i], score=-score) for score, _, i in best]
 
     def search(
         self,
@@ -96,18 +131,9 @@ class EmbeddingIndex:
     ) -> list[SemanticHit]:
         self._ensure_vectors()
         query_vec = self._tfidf(Counter(self._tokens(query)))
-        query_norm = self._norm(query_vec)
-        hits: list[SemanticHit] = []
-        for chunk, vector, norm in zip(self.chunks, self._vectors, self._norms, strict=True):
-            if mount is not None and chunk.mount != mount:
-                continue
-            if edition is not None and chunk.edition != edition:
-                continue
-            score = self._cosine(query_vec, vector, query_norm, norm)
-            if score > 0:
-                hits.append(SemanticHit(chunk=chunk, score=score))
-        hits.sort(key=lambda hit: (-hit.score, hit.chunk.title.lower()))
-        return hits[:limit]
+        return self._rank(
+            query_vec, self._norm(query_vec), limit=limit, mount=mount, edition=edition
+        )
 
     def get_chunk(self, chunk_id: str) -> DocChunk | None:
         return self._chunk_map.get(chunk_id)
@@ -119,18 +145,15 @@ class EmbeddingIndex:
             return []
         self._ensure_vectors()
         source = self.chunks[index]
-        vector = self._vectors[index]
-        hits: list[SemanticHit] = []
-        for idx, (chunk, candidate) in enumerate(zip(self.chunks, self._vectors, strict=True)):
-            if idx == index:
-                continue
-            if chunk.mount != source.mount or chunk.edition != source.edition:
-                continue
-            score = self._cosine(vector, candidate, self._norms[index], self._norms[idx])
-            if score > 0:
-                hits.append(SemanticHit(chunk=chunk, score=score))
-        hits.sort(key=lambda hit: (-hit.score, hit.chunk.title.lower()))
-        return hits[:limit]
+        vector = self._tfidf(self._chunk_counts(source))
+        return self._rank(
+            vector,
+            self._norms[index],
+            limit=limit,
+            mount=source.mount,
+            edition=source.edition,
+            exclude=index,
+        )
 
     def to_json(self) -> dict[str, Any]:
         return {

@@ -132,6 +132,21 @@ class DocNode(_AstStorage):
     sections: tuple[SectionChunk, ...] = ()
 
     @cached_property
+    def _search_text_fields(self) -> tuple[str, str, str, str, str, str]:
+        """Normalized immutable fields live only as long as this page revision."""
+        path = " ".join(
+            part for part in (self.url, self.slug, self.source_path, self.section) if part
+        )
+        return (
+            self.title.lower(),
+            self.description.lower(),
+            path.lower(),
+            " ".join(sorted(self.tags)).lower(),
+            self.body_text.lower(),
+            " ".join(entry.text for entry in self.toc).lower(),
+        )
+
+    @cached_property
     def _ast_fingerprint(self) -> int:
         # Incremental validation compares every page after each edit. Retain
         # only its small fingerprint across sweeps.
