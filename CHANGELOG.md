@@ -6,6 +6,23 @@ reviewed files in `changelog.d/`.
 
 <!-- towncrier release notes start -->
 
+## [0.10.2] — 2026-12-30
+
+### Added
+
+- Theme authors can preview public homepage and reader changes locally and review phone and desktop differences in both color schemes before merging. ([#378](https://github.com/lbliii/furatena/issues/378))
+
+### Fixed
+
+- The docs reader offers Run for standalone examples, keeps app fragments editable, and includes working Python examples in the Markdown and return value guides. ([#928](https://github.com/lbliii/furatena/issues/928))
+- Search now prioritizes dedicated guides for queries such as “install” and “quick start” and distinguishes short terms like “pip” from incidental matches in “pipeline”.
+
+  Search results give the title its own line and group the section, parent path and excerpt below it. Quick suggestions show up to two lines of context and keep the preview icon in a separate tap target.
+
+  Quick search and full search put the native section menu beside the query. Choosing a section searches that section as you type and keeps the selection when you open all results. ([#1005](https://github.com/lbliii/furatena/issues/1005))
+- Studio now shows keyboard focus when opening Releases, and reader and Studio styles use shared theme defaults consistently. ([#1006](https://github.com/lbliii/furatena/issues/1006))
+
+
 ## [0.10.1] — 2026-12-30
 
 ### Fixed
