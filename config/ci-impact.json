@@ -395,7 +395,6 @@
         "benchmarks/profiles/**",
         "scripts/benchmark_*.py",
         "scripts/bench_dense_cost.py",
-        "scripts/railway_embeddings_benchmark.py",
         "scripts/eval_multisite_retrieval.py",
         "scripts/extract-from-chirp.py",
         "scripts/lint_raise_messages.py",
