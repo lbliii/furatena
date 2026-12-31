@@ -70,6 +70,7 @@ catalog:
         - operations/deployment-profiles
         - operations/build
         - operations/migrate-from-js-docs
+        - operations/kubernetes-showcase
         - platform/governed-pr-previews
     - id: operate
       label: Operate
