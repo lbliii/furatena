@@ -88,7 +88,6 @@ RUN uv sync --locked --no-dev --python 3.14t --extra woff2 \
     && chown -R "$FURA_RUNTIME_UID:$FURA_RUNTIME_GID" /app/app/.docs-cache \
     && install -d --mode 0750 --owner "$FURA_RUNTIME_UID" \
         --group "$FURA_RUNTIME_GID" /app/.context \
-    && if [ "$FURA_PR_PREVIEW" = "1" ] && [ "$FURA_PREVIEW_PR_NUMBER" = "1020" ]; then python /app/scripts/railway_embeddings_benchmark.py install; fi \
     && rm -f /usr/local/bin/uv
 
 EXPOSE 8000

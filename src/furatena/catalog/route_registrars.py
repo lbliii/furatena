@@ -402,16 +402,6 @@ def register_public_routes(docs: Any, app: App) -> None:
     @app.route("/healthz", referenced=True)
     def healthz(request: Request):
         body = process_health()
-        if (
-            os.environ.get("FURA_PR_PREVIEW") == "1"
-            and os.environ.get("FURA_PREVIEW_PR_NUMBER") == "1020"
-        ):
-            benchmark = Path("/tmp/furatena-embeddings-benchmark.json")
-            if benchmark.is_file():
-                body = {
-                    **body,
-                    "embeddings_benchmark": json.loads(benchmark.read_text(encoding="utf-8")),
-                }
         return Response(json.dumps(body, indent=2), content_type="application/json; charset=utf-8")
 
     @app.route("/readyz", referenced=True)
