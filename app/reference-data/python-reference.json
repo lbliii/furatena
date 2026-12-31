@@ -30293,6 +30293,48 @@
       "url": "/api/furatena/catalog/search_experience/"
     },
     {
+      "description": "Route and title helpers shared by catalog search without an import cycle.",
+      "name": "furatena.catalog.search_routes",
+      "source_path": "src/furatena/catalog/search_routes.py",
+      "symbols": [
+        {
+          "annotations": {
+            "return": "str",
+            "text": "str"
+          },
+          "description": "Normalize route and query vocabulary shared with the static reader.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.search_routes.page_terms",
+          "signature": "def page_terms(text: str) -> str",
+          "url": "/api/furatena/catalog/search_routes/#furatenacatalogsearch_routespage_terms"
+        },
+        {
+          "annotations": {
+            "return": "str",
+            "url": "str"
+          },
+          "description": "Return the normalized final route segment of a page URL.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.search_routes.page_leaf",
+          "signature": "def page_leaf(url: str) -> str",
+          "url": "/api/furatena/catalog/search_routes/#furatenacatalogsearch_routespage_leaf"
+        },
+        {
+          "annotations": {
+            "return": "tuple[str, bool, bool]",
+            "title": "str",
+            "url": "str"
+          },
+          "description": "Precompute the route leaf and title flags used by concurrent search.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.search_routes.route_fields",
+          "signature": "def route_fields(url: str, title: str) -> tuple[str, bool, bool]",
+          "url": "/api/furatena/catalog/search_routes/#furatenacatalogsearch_routesroute_fields"
+        }
+      ],
+      "url": "/api/furatena/catalog/search_routes/"
+    },
+    {
       "description": "Hybrid search and agent retrieval over the catalog graph.",
       "name": "furatena.catalog.semantic",
       "source_path": "src/furatena/catalog/semantic.py",
