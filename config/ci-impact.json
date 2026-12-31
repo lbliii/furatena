@@ -426,8 +426,10 @@
     },
     {
       "paths": [
+        "scripts/check_chrome_slots.py",
         "scripts/check_studio_design.py",
         "tests/reader_visuals.py",
+        "tests/test_chrome_stability.py",
         "tests/test_*_browser.py"
       ],
       "lanes": [

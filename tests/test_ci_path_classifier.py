@@ -70,6 +70,8 @@ def selected(paths: list[str]) -> set[str]:
         ("scripts/theme_preview.py", RENDER_LANES),
         ("studio.sh", RENDER_LANES),
         (".github/ISSUE_TEMPLATE/starter.yml", MANDATORY),
+        ("scripts/check_chrome_slots.py", MANDATORY | {"browser"}),
+        ("tests/test_chrome_stability.py", MANDATORY | {"browser"}),
         ("scripts/check_starter_journey.py", MANDATORY | {"release", "browser"}),
         ("scripts/check_distributions.py", MANDATORY | {"release"}),
         ("scripts/verify-unprivileged-image.sh", MANDATORY | {"image"}),

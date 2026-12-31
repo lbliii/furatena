@@ -7,7 +7,7 @@ for scheduling, not as enforced performance thresholds.
 
 | Lane | Local command | Scope | Extra dependency | Expected runtime |
 | --- | --- | --- | --- | --- |
-| Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, Plume template parity and failure checks, and core catalog/config/theme unit tests | First run of `make plume-check` fetches pinned Plume and Kida via uv | ~30 seconds |
+| Fast | `make ci-fast` | Ruff 0.15.20 formatting and lint (including public return annotations), zero-diagnostic typed boundaries, owned ty diagnostic ratchets, steward-map integrity, Plume template parity and failure checks, chrome slot markers, and core catalog/config/theme unit tests | First run of `make plume-check` fetches pinned Plume and Kida via uv | ~30 seconds |
 | Contract | `make ci-contract` | Structured `fura check`, authorization, content, response-shape, template reachability, card and callout search, CSP, and boost contracts | None beyond `make install` | ~60 seconds |
 | Public safety | `make ci-public-safety` | Visibility canaries, public-projection privacy, access isolation, RBAC, retrieval private/archived parity, preview HTML exclusion, export/freeze public-filter proofs, and the proof-map ratchet | None beyond `make install` | ≤2 runner-minutes (target) |
 | Coverage | `make ci-coverage` | Branch coverage and per-module ratchets for graph, access, export, and loader foundations | None beyond `make install` | ~60 seconds |
@@ -819,7 +819,17 @@ enforces that contract so new browser tests cannot silently bypass tiered runs.
 | Authoring | `browser_authoring` | `make ci-browser-authoring` | Preview reload, studio save, and draft creation workflows |
 | Responsive | `browser_responsive` | `make ci-browser-responsive` | Mobile and responsive layout/interaction checks |
 | htmx 4 preview | `browser_htmx4` | `make ci-browser-htmx4-preview` | Browser checks for the exact beta5 and 4.0.2 pins |
+| Chrome | `browser_chrome` | `make ci-browser-chrome` | Header stability, rail density, and chrome slot placement |
 | Full | `browser_full` | `make ci-browser-full` or `make ci-browser` | Complete browser regression set used by main CI |
+
+### Chrome stability and density
+
+`make check-chrome-slots` fails the fast lane when either shell nav template
+loses `data-chrome="primary-nav"`, `data-chrome="search"`, or
+`data-chrome="theme"`. `make ci-browser-chrome` then opens two packaged docs
+pages and checks that the site header stays the same, visible rail labels stay
+within 16 px type, 24 px line height and 40 px row height, and the header sits
+outside the article swap target.
 
 The browser job gets 10 minutes for pull requests and 20 minutes when it runs
 the full suite. Both limits include installing Chromium and testing the pinned
