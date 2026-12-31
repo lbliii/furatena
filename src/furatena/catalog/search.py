@@ -6,12 +6,19 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from urllib.parse import urlsplit
 
 from furatena.catalog.content_profiles import ContentProfile, normalize, search_rules, starters
 from furatena.catalog.edition_lifecycle import lifecycle_rank_multiplier, lifecycle_statuses
 from furatena.catalog.models import DocNode
 from furatena.catalog.node_text import excerpt_text, plain_text
+from furatena.catalog.search_routes import (
+    DOTTED_SYMBOL_RE as _DOTTED_SYMBOL_RE,
+)
+from furatena.catalog.search_routes import (
+    HTTP_METHOD_RE as _HTTP_METHOD_RE,
+)
+from furatena.catalog.search_routes import page_leaf as _page_leaf
+from furatena.catalog.search_routes import page_terms as _page_terms
 
 if TYPE_CHECKING:
     from patitas.nodes import Document
@@ -44,26 +51,10 @@ _STOP_WORDS = {
 }
 
 
-_SEP_RE = re.compile(r"[-_\s]+")
-_INSTALL_WORD_RE = re.compile(r"\binstallation\b")
-_CONFIG_WORD_RE = re.compile(r"\b(?:configure|configuration)\b")
-_GETTING_STARTED_RE = re.compile(r"\bgetting started\b")
-_QUICK_START_RE = re.compile(r"\bquick start\b")
 _HOW_QUERY_RE = re.compile(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+")
 _PIP_QUERY_RE = re.compile(r"^(?:python -m |uv )?pip install\b")
-_HTTP_METHOD_RE = re.compile(r"^(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE) /")
-_DOTTED_SYMBOL_RE = re.compile(r"\w+(?:\.\w+)+")
 _PIP_INSTALL_RE = re.compile(r"(?:^|\n)(?:python -m |uv )?pip install [a-z0-9]")
 _META_KEYS = ("keywords", "aliases", "summary", "source", "source_provider", "content_format")
-
-
-# Shared vocabulary with the static reader in fura-static-search.js.
-def _page_terms(text: str) -> str:
-    words = _SEP_RE.sub(" ", text).strip()
-    words = _INSTALL_WORD_RE.sub("install", words)
-    words = _CONFIG_WORD_RE.sub("config", words)
-    words = _GETTING_STARTED_RE.sub("get started", words)
-    return _QUICK_START_RE.sub("quickstart", words)
 
 
 def _page_query(needle: str) -> str:
@@ -71,10 +62,6 @@ def _page_query(needle: str) -> str:
     text = _HOW_QUERY_RE.sub("", needle)
     text = _PIP_QUERY_RE.sub("install", text.removesuffix("?"))
     return _page_terms(text)
-
-
-def _page_leaf(url: str) -> str:
-    return _page_terms(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1].lower())
 
 
 def _page_match_precomputed(

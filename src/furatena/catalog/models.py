@@ -149,12 +149,9 @@ class DocNode(_AstStorage):
     @cached_property
     def _search_route_fields(self) -> tuple[str, bool, bool]:
         """Precomputed route leaf and title flags for lock-free concurrent search."""
-        from furatena.catalog.search import _DOTTED_SYMBOL_RE, _HTTP_METHOD_RE, _page_leaf
+        from furatena.catalog.search_routes import route_fields
 
-        leaf = _page_leaf(self.url) if self.url else ""
-        is_http = bool(_HTTP_METHOD_RE.match(self.title))
-        is_dotted = bool(_DOTTED_SYMBOL_RE.fullmatch(self.title))
-        return (leaf, is_http, is_dotted)
+        return route_fields(self.url, self.title)
 
     @cached_property
     def _ast_fingerprint(self) -> int:
