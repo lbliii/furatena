@@ -1,13 +1,15 @@
 ---
 title: Kubernetes Documentation Showcase (Unofficial)
 description: Unofficial migration report, link audit, scale benchmarks, and multilingual retrieval results for importing the Kubernetes docs into Furatena.
+owner: security-operations
+reviewed_at: "2026-12-31"
 weight: 90
 ---
 
 # Kubernetes Documentation Showcase (Unofficial)
 
-> **Unofficial Showcase — Attribution & License Notice**  
-> This showcase is an independent, unofficial technical demonstration built by Furatena to test large-scale, multilingual documentation imports. **It is not affiliated with, endorsed by, or sponsored by the Cloud Native Computing Foundation (CNCF) or the Kubernetes project.**  
+> **Unofficial Showcase — Attribution & License Notice**
+> This showcase is an independent, unofficial technical demonstration built by Furatena to test large-scale, multilingual documentation imports. **It is not affiliated with, endorsed by, or sponsored by the Cloud Native Computing Foundation (CNCF) or the Kubernetes project.**
 > Kubernetes® is a registered trademark of The Linux Foundation. Imported documentation content is copyright **The Kubernetes Authors** and licensed under **CC-BY-4.0** (documentation) and **Apache-2.0** (code samples), sourced from the public `kubernetes/website` repository. No outreach has been sent to the Kubernetes project.
 
 ## 1. Migration Report
