@@ -1,10 +1,14 @@
-# [![Furatena — documentation publishing](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://furatena.dev/)
+# [![Furatena — the docs platform your agent runs end to end](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://furatena.dev/)
 
-Furatena publishes Markdown guides as a searchable website. Try a small edit
-to the starter guide. Give readers a way to check that a command worked.
+**Furatena is the docs platform your agent runs end to end: draft, publish, test, measure, and fix, with proof each step worked.** With your permission, your agent can do each of these steps through [MCP or the `fura` CLI](docs/AGENT_WORKFLOWS.md). Furatena previews changes before writing them and reports the results. One build produces a searchable website, Markdown copies of each page, `llms.txt`, and a catalog.
 
-[Try a broken guide and repair it](content/furatena/docs/operations/check-and-lint.md#try-a-broken-guide) in a disposable preview.
-Already have a site? [Check a guide on your current host](content/furatena/docs/operations/check-and-lint.md#test-a-guide-you-already-have).
+## What your agent can do
+
+- **Draft.** Create a private draft with `fura author new` or the `author_create_draft` MCP tool. The agent writes the text.
+- **Publish.** Preview what readers will see, mark the page public with `fura author publish`, and build the site with `fura build`. You can host the static files or run a live site.
+- **Test.** Check content and links with `fura check`. Use `fura evals --questions questions.json --public-dir public` to check that your built site contains the pages and headings your questions expect.
+- **Measure search and coverage.** Compare your site's check results before and after a change with `fura evals --baseline`, and find undocumented features, stale pages and orphan pages with `fura docs-quality`.
+- **Fix.** Find stale content with `fura impact`, preview an edit, and apply it with `fura author edit` after confirmation. Then validate the page again.
 
 ## Quickstart
 
@@ -53,6 +57,9 @@ to get a direct link to the new section.
 [Report a starter problem](https://github.com/lbliii/furatena/issues/new?template=starter.yml).
 Include only the public details from `uv run --quiet python -m furatena.project.starter_info`.
 
+To see a check fail and then repair it, [try a broken guide](content/furatena/docs/operations/check-and-lint.md#try-a-broken-guide) in a disposable preview.
+Already have a site? [Check a guide on your current host](content/furatena/docs/operations/check-and-lint.md#test-a-guide-you-already-have).
+
 ## Published package
 
 For basic publishing without the preview, start in a separate directory.
@@ -72,9 +79,14 @@ or [trace the published content back to its source](https://lbliii.github.io/lbl
 
 ## When to choose Furatena
 
-If you maintain separate jobs to publish a site, extract Markdown and index
-guides for search, Furatena builds all three together. Host the static files
-or run a live site with [Chirp](https://github.com/lbliii/chirp).
+Most docs tools add AI to a docs site. Furatena is a docs system your agent works inside. If you maintain
+separate jobs to publish a site, extract Markdown and index guides for search,
+Furatena builds all three together. Host the static files on GitHub Pages or run a
+live site with [Chirp](https://github.com/lbliii/chirp).
+
+To bring in existing docs, preview an MDX conversion with `fura migrate --dry-run`
+or import a Hugo site with `fura migrate --hugo`.
+See the [migration guide](https://furatena.dev/migration/).
 
 See how [Kida](https://lbliii.github.io/kida/),
 [Rosettes](https://lbliii.github.io/rosettes/) and
@@ -178,7 +190,7 @@ tests/         Catalog and runtime tests
 - [Author mutation threat model](docs/AUTHOR_MUTATION_THREAT_MODEL.md)
 - [Retrieval architecture](docs/RETRIEVAL_ARCHITECTURE.md)
 - [Agent workflows](docs/AGENT_WORKFLOWS.md) · [Verify a retrieval change](docs/AGENT_WORKFLOWS.md#verify-a-retrieval-change)
-- [Agent-readiness score operations](docs/AGENT_SCORE.md)
+- [Agent Score (AFDocs) operations](docs/AGENT_SCORE.md)
 - [CLI contract](docs/CLI_CONTRACT.md)
 - [HTTP QUERY prototype](docs/HTTP_QUERY.md)
 - [htmx 4 preview report](docs/HTMX4_PREVIEW.md)

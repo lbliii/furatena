@@ -1,62 +1,60 @@
-aria_label: Furatena documentation publishing
+aria_label: Furatena, the docs platform your agent runs end to end
 
 cta_primary:
-  label: Try a question
-  href: "#reader-questions"
+  label: Get started
+  href: /docs/get-started/
 cta_secondary:
-  label: Publish your first guide
-  href: /docs/get-started/one-edit/
+  label: Connect your agent
+  href: /docs/operations/consume-agent-outputs/
 
 visual:
   eyebrow: Write a guide
   title: Add a checkpoint
   description: >-
-    Search for “Add a checkpoint” to find the guide. A support tool can use the
-    catalog to link straight to this heading.
+    Search for "Add a checkpoint" to find the guide. An agent can use the catalog to link straight to this heading.
   cta_label: See what an agent found
   cta_href: "#report"
 
 ideas:
   eyebrow: Publishing
-  title: What happens after you save?
+  title: What your agent can do with your docs
   features:
-    - eyebrow: Site search
-      title: Test your docs
-      body: Choose a question and check that the first result takes readers to the right passage.
+    - eyebrow: Draft
+      title: Draft
+      body: "Your agent creates a private draft from text it writes. Readers won't see the draft."
       action:
-        label: Test your docs
-        href: /product/testing/
-    - eyebrow: One source, many formats
-      title: Publishing
-      body: Compare a page on this site with its Markdown copy and catalog entry.
+        label: Draft
+        href: /docs/authoring/lifecycle-workflow/
+    - eyebrow: Publish
+      title: Publish
+      body: "Your agent previews the public page and publishes it after confirmation. One build produces the website, Markdown copies and search."
       action:
-        label: Compare outputs
+        label: Publish
         href: /platform/
-    - eyebrow: Retrieval and MCP
-      title: Agent readiness
-      body: Try a question your readers ask. Check which passage an agent finds.
+    - eyebrow: Test
+      title: Test
+      body: "Your agent checks links and content, and checks which pages your questions lead to."
       action:
-        label: Check a search result
-        href: /agents/
-    - eyebrow: Versioned documentation
-      title: Editions
-      body: Give readers a stable link to the instructions for their release.
+        label: Test
+        href: /product/testing/
+    - eyebrow: Measure
+      title: Measure
+      body: "Your agent finds gaps in your docs and compares checks before and after a change."
       action:
-        label: Compare editions
-        href: /product/editions/
-    - eyebrow: Editorial review
+        label: Measure
+        href: /docs/operations/docs-quality/
+    - eyebrow: Fix
+      title: Fix
+      body: "Your agent finds stale content, shows you the edit and validates the page after the fix."
+      action:
+        label: Fix
+        href: /docs/authoring/lifecycle-workflow/
+    - eyebrow: Studio
       title: Studio
-      body: Correct a page in the browser and share the draft for review.
+      body: "Edit a page yourself in the browser and share the draft for review."
       action:
-        label: Review a change
+        label: Studio
         href: /product/studio/
-
-    - eyebrow: Published evidence
-      title: Eight real searches
-      body: See which guides readers found first before and after we updated search across eight libraries.
-      action:
-        label: Compare searches
-        href: /proof/
 
 quick_start:
   eyebrow: First guide
@@ -79,7 +77,7 @@ explore:
       href: /product/testing/
     - label: Publishing
       href: /platform/
-    - label: Agent readiness
+    - label: Search and MCP
       href: /agents/
     - label: Editions
       href: /product/editions/
