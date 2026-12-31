@@ -171,7 +171,8 @@
       "paths": [
         "config/pilots/**",
         "config/autodoc.yaml",
-        "examples/railway-content-starter/**"
+        "examples/railway-content-starter/**",
+        "examples/kubernetes-showcase/**"
       ],
       "lanes": [
         "fast",
