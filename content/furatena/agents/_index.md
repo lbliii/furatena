@@ -134,4 +134,4 @@ report measures retrieval. It can’t tell you what a model did with the
 text. The [regression gate](/docs/operations/check-and-lint/#retrieval-regression-gate)
 tracks the retrieval results across changes.
 
-[Interpret the agent readiness score](/docs/operations/agent-readiness-score/) · [Developer onboarding](/use-cases/developer-onboarding/) · [Get started](/start/)
+[Interpret Agent Score (AFDocs)](/docs/operations/agent-readiness-score/) · [Developer onboarding](/use-cases/developer-onboarding/) · [Get started](/start/)

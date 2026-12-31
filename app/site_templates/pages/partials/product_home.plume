@@ -22,7 +22,7 @@ input = true
 <section class="wrap index valley-uses"><div class="label">The platform</div><h2>From the first draft to the <em>first answer.</em></h2>
 <div class="tiles">
 <a href="/platform/"{{ route_link_attrs("/platform/") | html_attrs }}>{{ gilt_icon("publishing") }}<h3>Publishing {{ gilt_icon("arrow") }}</h3><p>Write a guide in your repository. Give developers a website, agents clean text, and your own tools a structured catalog.</p></a>
-<a href="/agents/"{{ route_link_attrs("/agents/") | html_attrs }}>{{ gilt_icon("agents") }}<h3>Agent readiness {{ gilt_icon("arrow") }}</h3><p>Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.</p></a>
+<a href="/agents/"{{ route_link_attrs("/agents/") | html_attrs }}>{{ gilt_icon("agents") }}<h3>Agent Score (AFDocs) {{ gilt_icon("arrow") }}</h3><p>Check the questions your docs need to answer. Follow each search result to a source passage and spot gaps before release.</p></a>
 <a href="/product/editions/"{{ route_link_attrs("/product/editions/") | html_attrs }}>{{ gilt_icon("editions") }}<h3>Editions {{ gilt_icon("arrow") }}</h3><p>A developer on a released version needs the instructions for that version. Give every release a stable link and make the moving branch explicit.</p></a>
 <a href="/product/studio/"{{ route_link_attrs("/product/studio/") | html_attrs }}>{{ gilt_icon("studio") }}<h3>Studio {{ gilt_icon("arrow") }}</h3><p>Make a correction in the browser, save it and share a revision for review. Keep the author’s draft separate from public documentation.</p></a>
 </div></section>
