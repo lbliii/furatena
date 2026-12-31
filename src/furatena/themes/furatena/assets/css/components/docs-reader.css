@@ -405,8 +405,9 @@
       --bar-height: 60px;
       .docs-bar {padding-left: calc(var(--ui-space-step-px) * 46)}
       .header-appshell .theme-dropdown__button {padding:var(--ui-space-4) var(--ui-space-8)}
-      .header-appshell .fura-navbar__brand {min-width:0;overflow:hidden}
-      .header-appshell .brand-word {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .header-appshell .fura-navbar__brand {min-width:0;flex-shrink:1;overflow:hidden}
+      .header-appshell .logo {min-width:0;max-width:100%}
+      .header-appshell .brand-word {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .docs-sidebar-toggle[aria-expanded="true"] {
         position:fixed;
         .browse-open {display:none}

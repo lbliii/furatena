@@ -147,6 +147,13 @@ class DocNode(_AstStorage):
         )
 
     @cached_property
+    def _search_route_fields(self) -> tuple[str, bool, bool]:
+        """Precomputed route leaf and title flags for lock-free concurrent search."""
+        from furatena.catalog.search_routes import route_fields
+
+        return route_fields(self.url, self.title)
+
+    @cached_property
     def _ast_fingerprint(self) -> int:
         # Incremental validation compares every page after each edit. Retain
         # only its small fingerprint across sweeps.

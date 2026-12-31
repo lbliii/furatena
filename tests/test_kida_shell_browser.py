@@ -153,11 +153,13 @@ async def test_reader_touch_controls_keep_a_compact_face_and_a_live_edge() -> No
             await expect(package).to_be_visible()
             assert await package.evaluate("""el => {
                 const css = getComputedStyle(el);
+                const gap = parseFloat(getComputedStyle(el.parentElement).columnGap);
                 const count = el.nextElementSibling.getBoundingClientRect();
                 const button = el.getBoundingClientRect();
                 return css.appearance === 'none'
                     && button.height >= parseFloat(css.getPropertyValue('--reader-touch'))
-                    && count.left - button.right >= parseFloat(css.getPropertyValue('--reader-control-gap'))
+                    && gap > 0
+                    && count.left - button.right >= gap
                     && Math.abs((count.top + count.bottom - button.top - button.bottom) / 2) < 1;
             }""")
             prefix = await package.inner_text()

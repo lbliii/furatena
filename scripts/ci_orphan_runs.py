@@ -126,7 +126,12 @@ def process(ids: list[int], *, apply: bool, now: datetime) -> list[int]:
                 else:
                     eligible.append(run_id)
         except EVIDENCE_ERRORS as error:
-            status = f"API or evidence error ({type(error).__name__})"
+            detail = ""
+            if isinstance(error, subprocess.CalledProcessError) and error.stderr:
+                first_line = " ".join(error.stderr.strip().splitlines()[:1])[:160]
+                if first_line:
+                    detail = f": {first_line}"
+            status = f"API or evidence error ({type(error).__name__}{detail})"
             failures += 1
         if status != "protected":
             link = f"https://github.com/{REPO}/actions/runs/{run_id}"
