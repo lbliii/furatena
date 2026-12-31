@@ -193,6 +193,7 @@ class HugoImportResult:
     default_canonical_slugs: tuple[str, ...]
     link_audit: dict[str, Any] = field(default_factory=dict)
     image_audit: dict[str, Any] = field(default_factory=dict)
+    video_audit: dict[str, Any] = field(default_factory=dict)
     shortcode_substitutions: dict[str, int] = field(default_factory=dict)
 
 
@@ -1183,6 +1184,12 @@ def transform_hugo_shortcodes(
             src = named.get("src") or named.get("link") or (pos[0] if pos else "")
             alt = named.get("alt") or named.get("caption") or named.get("title") or ""
             stats.record_converted(low)
+            if src.partition("?")[0].partition("#")[0].lower().endswith((".mp4", ".webm")):
+                label = html.escape(alt.strip() or "Video")
+                return (
+                    f'<video controls playsinline preload="none" aria-label="{label}" '
+                    f'src="{html.escape(src)}">{label}</video>'
+                )
             return f"![{alt}]({src})"
 
         if low == "version-check":
@@ -2086,6 +2093,7 @@ def import_hugo_site(
         default_canonical_slugs=tuple(sorted(default_slugs)),
         link_audit=link_audit,
         image_audit={"resolved": len(images.files), "missing": images.missing},
+        video_audit={"resolved": len(images.videos), "missing": images.missing_videos},
     )
 
 
@@ -2541,6 +2549,7 @@ def build_hugo_dry_run_report(
         if build_output_dir is not None and build_output_dir.is_dir()
         else None,
         "images": import_result.image_audit,
+        "videos": import_result.video_audit,
         "missing_translations": {
             "default_language_pages": len(import_result.default_canonical_slugs),
             "total_missing_slots": sum(
@@ -2654,6 +2663,10 @@ def render_hugo_dry_run_markdown(report: dict[str, Any]) -> str:
             "## Article images",
             f"- Local files resolved: {report.get('images', {}).get('resolved', 0)}",
             f"- Missing paths: {len(report.get('images', {}).get('missing', {}))}",
+            "",
+            "## Article videos",
+            f"- Local files resolved: {report.get('videos', {}).get('resolved', 0)}",
+            f"- Missing paths: {len(report.get('videos', {}).get('missing', {}))}",
             "",
             "## 4. Shortcodes (Converted vs. Unsupported)",
             f"- **Converted (including static substitutes):** {sc['converted_total']} occurrences across {sc['converted_distinct']} shortcodes",

@@ -1262,7 +1262,9 @@ class DocCatalog:
         # Patitas keeps parse state per call. Share its immutable configuration
         # so edits retain registry provenance, and register in source order.
         with ThreadPoolExecutor(max_workers=self._workers) as pool:
-            for node in pool.map(adapt_page, raw_pages, buffersize=self._workers * 4):
+            # Ordered map stops submitting work behind a long reference page.
+            # Keep a bounded backlog so shorter translations can run meanwhile.
+            for node in pool.map(adapt_page, raw_pages, buffersize=self._workers * 16):
                 self._index_sanitized_node(node)
 
     def _load(self) -> None:

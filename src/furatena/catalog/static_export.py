@@ -11,11 +11,12 @@ import os
 import re
 import shutil
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Coroutine, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from html import escape
+from itertools import batched
 from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Any
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
 
 from furatena.catalog.access import AccessPermission, AccessSubject
 from furatena.catalog.assets import RELEASE_PATH
-from furatena.catalog.atomic_directory import AtomicDirectoryTransaction
+from furatena.catalog.atomic_directory import AtomicDirectoryTransaction, copy_asset
 from furatena.catalog.catalog_shards import catalog_shard_url
 from furatena.catalog.channel_manifest import channel_manifest
 from furatena.catalog.deployment_manifest import (
@@ -50,7 +51,8 @@ from furatena.catalog.operation_lease import (
 )
 from furatena.catalog.packaging import (
     PackagingLifecycleError,
-    _prefix_compact_json,
+    _compact_json_parts,
+    _scoped_markdown_lines,
     normalize_base_path,
     prefix_manifest_urls,
     prefix_markdown_links,
@@ -702,7 +704,7 @@ def _copy_theme_assets(
         elif prepared is not None:
             target.write_text(prepared, encoding="utf-8")
         elif not target.is_file() or source.stat().st_size != target.stat().st_size:
-            shutil.copy2(source, target)
+            copy_asset(source, target)
         else:
             existing.append((source, target))
     # Read-only verification can overlap. Keep writes ordered and confined
@@ -712,7 +714,7 @@ def _copy_theme_assets(
     )
     for source, target in existing:
         if hashes[source] != hashes[target]:
-            shutil.copy2(source, target)
+            copy_asset(source, target)
     marker = Path(RELEASE_PATH.lstrip("/"))
     (output_dir / marker).parent.mkdir(parents=True, exist_ok=True)
     (output_dir / marker).write_text(release.marker, encoding="utf-8")
@@ -735,9 +737,8 @@ def _copy_frozen_sidecar(
     if not source.is_file():
         return False
     if compact:
-        (output_dir / name).write_bytes(
-            _prefix_compact_json(source.read_bytes(), base_path, routes)
-        )
+        with (output_dir / name).open("wb") as stream:
+            stream.writelines(_compact_json_parts(source.read_bytes(), base_path, routes))
         return True
     body = source.read_text(encoding="utf-8")
     if name.endswith(".json"):
@@ -952,6 +953,29 @@ def _search_projections(path: Path, site_url: str, localized: tuple[str, ...]) -
             }
         )
     return output
+
+
+def _locale_body_keys(
+    docs_app: DocsApp, localized: tuple[str, ...], digests: dict[str, str]
+) -> dict[str, str]:
+    """Identify each language's bodies across both generations of a verified edit."""
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for node in docs_app.catalog.nodes:
+        digest = digests.get(node.node_id)
+        if digest is None:
+            # Routes without standalone HTML can still contribute to a catalog.
+            digest = hashlib.sha256(node.body_md.encode()).hexdigest()
+        groups.setdefault(node.lang, []).append((node.node_id, digest))
+    keys = {
+        lang: hashlib.sha256(json.dumps(values).encode()).hexdigest()
+        for lang, values in groups.items()
+    }
+    return {
+        route: keys[lang]
+        for route in localized
+        if (lang := route.rsplit("/", 2)[-2]) in keys
+        and route.endswith(("/catalog.json", "/search.json"))
+    }
 
 
 def _i18n_sidecar_routes(docs_app: DocsApp) -> tuple[str, ...]:
@@ -1173,6 +1197,24 @@ async def _write_host_page(
         encoding="utf-8",
     )
     return target
+
+
+def _render_batches[Job, Result](
+    pool: ThreadPoolExecutor,
+    render: Callable[[Job], Coroutine[Any, Any, Result]],
+    jobs: Sequence[Job],
+    workers: int,
+) -> Iterator[Result]:
+    """Bound pending futures and amortize loop setup across small, isolated requests."""
+    context = contextvars.copy_context()
+
+    def run(batch: tuple[Job, ...]) -> list[Result]:
+        with asyncio.Runner() as runner:
+            return [runner.run(render(job), context=context.copy()) for job in batch]
+
+    size = min(16, max(1, len(jobs) // (4 * workers)))
+    for results in pool.map(run, batched(jobs, size, strict=False), buffersize=2 * workers):
+        yield from results
 
 
 def _export_worker_count() -> int:
@@ -1488,23 +1530,17 @@ async def _export_async(
                     incremental=options.incremental,
                 )
 
-            def _render_page_job(job: tuple[str, Path, DocNode | None]) -> tuple[Path, bool]:
-                return asyncio.run(_render_page_job_async(job))
-
             if workers > 1 and (len(unique_cards) > 1 or len(page_jobs) > 1):
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     card_futures = [
                         pool.submit(contextvars.copy_context().run, _render_card_job, card_obj)
                         for card_obj in unique_cards.values()
                     ]
-                    page_futures = [
-                        pool.submit(contextvars.copy_context().run, _render_page_job, job)
-                        for job in page_jobs
-                    ]
                     for cf in card_futures:
                         cf.result()
-                    for pf in page_futures:
-                        rel_written, was_skipped = pf.result()
+                    for rel_written, was_skipped in _render_batches(
+                        pool, _render_page_job_async, page_jobs, workers
+                    ):
                         written_paths.add(rel_written)
                         if was_skipped:
                             skipped_count += 1
@@ -1521,6 +1557,14 @@ async def _export_async(
                     else:
                         page_count += 1
 
+            # A verified body-only edit cannot change access, routing,
+            # relationships, headings or metadata. The spare tree can be
+            # two edits old, so compare every locale, not just the last edit.
+            body_keys = (
+                _locale_body_keys(docs_app, localized, digests)
+                if localized and options.local_receipt
+                else {}
+            )
             search_projections: dict[str, str] | None = None
             for url_path in sidecar_routes:
                 name = url_path.lstrip("/")
@@ -1539,6 +1583,17 @@ async def _export_async(
                     # The frozen bytes alone do not describe deployed links:
                     # a new renderer can change scoping without a source edit.
                     fp = _file_fingerprint(source) + "|" + renderer_fp
+                elif url_path in body_keys:
+                    fp = hashlib.sha256(
+                        repr(
+                            ("locale-body-v1", renderer_fp, url_path, body_keys[url_path])
+                        ).encode()
+                    ).hexdigest()
+                    route_fps[url_path] = fp
+                    # Store keys on full builds too, but only trust them when
+                    # the edit receipt and every staged output byte match.
+                    if verified is None:
+                        fp = None
                 elif url_path in localized and frozen_dir is not None:
                     # Localized projections use the complete public graph and
                     # their corresponding global sidecar. Never use this shortcut
@@ -1566,12 +1621,32 @@ async def _export_async(
                         skipped_count += 1
                         written_paths.add(rel)
                         continue
-                if options.local_receipt and url_path == "/catalog.json" and fp and source:
-                    # The local freeze produced the exact public catalog returned
-                    # by this route. Avoid materializing it as a Unicode ASGI response.
-                    (output_dir / rel).write_bytes(
-                        _prefix_compact_json(source.read_bytes(), base_path, overlap)
-                    )
+                if (
+                    options.local_receipt
+                    and url_path in ("/catalog.json", "/llms-full.txt")
+                    and fp
+                    and source
+                ):
+                    # These two public routes return the local freeze verbatim.
+                    # Scope in staging without retaining a second corpus or
+                    # widening an entire multilingual file to UTF-32.
+                    target = output_dir / rel
+                    if url_path == "/catalog.json":
+                        with target.open("wb") as stream:
+                            stream.writelines(
+                                _compact_json_parts(source.read_bytes(), base_path, overlap)
+                            )
+                    elif not base_path:
+                        shutil.copyfile(source, target)
+                    else:
+                        with (
+                            source.open(encoding="utf-8", newline="") as reader,
+                            target.open("w", encoding="utf-8", newline="") as writer,
+                        ):
+                            lines = (
+                                part for line in reader for part in line.splitlines(keepends=True)
+                            )
+                            writer.writelines(_scoped_markdown_lines(lines, base_path, overlap))
                     written_paths.add(rel)
                     sidecar_count += 1
                     continue
@@ -1727,33 +1802,19 @@ async def _export_async(
                     incremental=options.incremental,
                 )
 
-            def _render_text_job(job: tuple[str, Path]) -> tuple[Path, bool] | None:
-                return asyncio.run(_render_text_job_async(job))
-
-            def _render_md_job(job: tuple[str, Path]) -> tuple[Path, bool]:
-                return asyncio.run(_render_md_job_async(job))
-
             if workers > 1 and (len(text_jobs) > 1 or len(md_jobs) > 1):
                 with ThreadPoolExecutor(max_workers=workers) as pool:
-                    text_futures = [
-                        pool.submit(contextvars.copy_context().run, _render_text_job, job)
-                        for job in text_jobs
-                    ]
-                    md_futures = [
-                        pool.submit(contextvars.copy_context().run, _render_md_job, job)
-                        for job in md_jobs
-                    ]
-                    for tf in text_futures:
-                        res_t = tf.result()
-                        if res_t is not None:
-                            rel_written, was_skipped = res_t
+                    for result in _render_batches(pool, _render_text_job_async, text_jobs, workers):
+                        if result is not None:
+                            rel_written, was_skipped = result
                             written_paths.add(rel_written)
                             if was_skipped:
                                 skipped_count += 1
                             else:
                                 sidecar_count += 1
-                    for mf in md_futures:
-                        rel_written, was_skipped = mf.result()
+                    for rel_written, was_skipped in _render_batches(
+                        pool, _render_md_job_async, md_jobs, workers
+                    ):
                         written_paths.add(rel_written)
                         if was_skipped:
                             skipped_count += 1

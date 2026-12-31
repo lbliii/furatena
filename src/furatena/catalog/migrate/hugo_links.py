@@ -627,7 +627,7 @@ class _ArticleLinks(HTMLParser):
             self.anchors.add(identity)
         if tag == "a" and (name := attributes.get("name")):
             self.anchors.add(name)
-        if tag in {"a", "img"}:
+        if tag in {"a", "img", "video", "source"}:
             url = attributes.get("href" if tag == "a" else "src")
             if url:
                 self.urls.append(url)

@@ -11,6 +11,7 @@ from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from itertools import batched
 from pathlib import Path
 from typing import BinaryIO
 
@@ -40,14 +41,15 @@ from furatena.catalog.edition_projection import (
     write_edition_projection,
 )
 from furatena.catalog.edition_shards import EditionShardStatus, freeze_edition_shards
-from furatena.catalog.embedding_providers import build_embedding_index
+from furatena.catalog.embedding_providers import EmbeddingSearchIndex, build_embedding_index
+from furatena.catalog.embeddings import EmbeddingIndex
 from furatena.catalog.exceptions import ExportError
 from furatena.catalog.export import (
     _catalog_graph,
+    _llms_full_parts,
     api_operations_json,
     catalog_graph,
     compact_json,
-    llms_full_txt,
     llms_txt,
     meta_json,
     search_json,
@@ -271,6 +273,35 @@ def _write_array(
         mirror.write(b"]")
 
 
+def _write_semantic(root: Path, index: EmbeddingSearchIndex) -> None:
+    _write_bulk_json(root / "semantic.json", index.to_json())
+    scoring = root / "semantic.tfidf"
+    if isinstance(index, EmbeddingIndex):
+        index.write_scoring(scoring)
+    else:
+        scoring.unlink(missing_ok=True)
+
+
+@contextmanager
+def _writing_semantic(root: Path, registry: CatalogRegistry, workers: int) -> Iterator[None]:
+    """Overlap local scoring with independent catalog and search serialization."""
+    index = build_embedding_index(
+        accessible_nodes(registry, registry.nodes, permission=AccessPermission.EXPORT),
+        documents=registry.ast_documents(),
+    )
+    if workers <= 1 or not isinstance(index, EmbeddingIndex):
+        _write_semantic(root, index)
+        yield
+        return
+
+    # The worker owns the detached chunks. Only the caller reads the registry.
+    # Join before packaging, promotion or cleanup, including on either failure.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_write_semantic, root, index)
+        yield
+        pending.result()
+
+
 def _write_bulk_json(
     path: Path,
     payload: Mapping[str, object],
@@ -303,7 +334,7 @@ class _BodyEdit:
 
     after: DocNode
     validation_graph: CatalogGraphRecord
-    corpus: str | None
+    corpus: bytes | None
 
     def write_page(self, root: Path) -> None:
         mount = root / "mounts" / self.after.mount
@@ -373,7 +404,6 @@ class _BodyEdit:
 
     def write_projections(self, root: Path, registry: CatalogRegistry, *, base_url: str) -> None:
         from furatena.catalog.chunks import chunk_node
-        from furatena.catalog.embeddings import EmbeddingIndex
         from furatena.catalog.export import _search_entry
         from furatena.catalog.node_text import node_document
 
@@ -387,8 +417,9 @@ class _BodyEdit:
                 _write_bulk_json(search_path, index)
                 break
         if self.corpus is not None:
-            (root / "llms-full.txt").write_text(self.corpus, encoding="utf-8")
+            (root / "llms-full.txt").write_bytes(self.corpus)
 
+        del index
         path = root / "semantic.json"
         payload = json.loads(path.read_bytes())
         chunks = payload["chunks"]
@@ -399,14 +430,14 @@ class _BodyEdit:
             chunks[positions[0] : positions[-1] + 1] = [
                 asdict(chunk) for chunk in chunk_node(self.after)
             ]
-            _write_bulk_json(path, EmbeddingIndex.from_json(payload).to_json())
+            _write_semantic(root, EmbeddingIndex.from_json(payload))
         else:
             # An empty document had no position in the old chunk list.
             semantic = build_embedding_index(
                 accessible_nodes(registry, registry.nodes, permission=AccessPermission.EXPORT),
                 documents=registry.ast_documents(),
             )
-            _write_bulk_json(path, semantic.to_json())
+            _write_semantic(root, semantic)
 
 
 def _prepare_body_edit(
@@ -415,8 +446,7 @@ def _prepare_body_edit(
     """Prove this edit cannot change any other page before reusing its projection."""
     import hashlib
 
-    from furatena.catalog.export import _page_record
-    from furatena.catalog.node_text import llm_text
+    from furatena.catalog.export import _llms_full_record, _page_record
     from furatena.catalog.sources import source_provider_for_config
 
     (mount,) = registry.mounts
@@ -494,13 +524,14 @@ def _prepare_body_edit(
         return None
     corpus = None
     if old in registry.doc_nodes():
-        original = (root / "llms-full.txt").read_text(encoding="utf-8")
-        previous = llm_text(old, source=old.body_md)
-        replacement = llm_text(updated, source=updated.body_md)
-        needle = f"\n{previous}\n\n---\n"
-        if not previous or not replacement or original.count(needle) != 1:
+        # Imports can share a body across several articles. Identify the whole
+        # entry, including its title and description, using the full writer.
+        # An identical second entry still requires the conservative rebuild.
+        original = (root / "llms-full.txt").read_bytes()
+        needle = _llms_full_record(registry, old, None).encode()
+        if original.count(needle) != 1:
             return None
-        corpus = original.replace(needle, f"\n{replacement}\n\n---\n", 1)
+        corpus = original.replace(needle, _llms_full_record(registry, updated, None).encode(), 1)
 
     shard._replace_body_edit(old, updated)
     registry._finalize_federated({mount.id: shard})
@@ -599,12 +630,17 @@ def _freeze_shard(
         )
 
     if workers > 1 and len(jobs) > 1:
+        # Amortize future/queue overhead for the two small files per page.
+        # Keep enough independent batches for uneven multilingual documents.
+        size = min(8, max(1, len(jobs) // (workers * 8)))
+
+        def write_batch(batch: tuple[tuple[str, DocNode], ...]) -> list[Path]:
+            return [path for job in batch if (path := write_page(job)) is not None]
+
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            keep_ast.update(
-                path
-                for path in pool.map(write_page, jobs, buffersize=workers * 4)
-                if path is not None
-            )
+            batches = batched(jobs, size, strict=False)
+            for paths in pool.map(write_batch, batches, buffersize=workers * 4):
+                keep_ast.update(paths)
     else:
         keep_ast.update(path for path in map(write_page, jobs) if path is not None)
 
@@ -1182,14 +1218,15 @@ def _freeze_catalog_locked(
         if change:
             change.write_projections(out_dir, registry, base_url=base)
         else:
-            _write_bulk_json(
-                out_dir / "catalog.json", merged_graph, shard=graphs.shard if graphs else None
-            )
-            if graphs:
-                _write_catalog_shard_route_alias(out_dir, registry.mounts[0].id)
-                graphs = None
-            del merged_graph
-            _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
+            with _writing_semantic(out_dir, registry, worker_count):
+                _write_bulk_json(
+                    out_dir / "catalog.json", merged_graph, shard=graphs.shard if graphs else None
+                )
+                if graphs:
+                    _write_catalog_shard_route_alias(out_dir, registry.mounts[0].id)
+                    graphs = None
+                del merged_graph
+                _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
         (out_dir / "tools.json").write_text(
             compact_json(
                 tools_manifest(
@@ -1248,10 +1285,8 @@ def _freeze_catalog_locked(
             suffixes=(".txt",),
         )
         if not change:
-            (out_dir / "llms-full.txt").write_text(
-                llms_full_txt(registry, site_name=docs_config.site.name),
-                encoding="utf-8",
-            )
+            with (out_dir / "llms-full.txt").open("w", encoding="utf-8") as stream:
+                stream.writelines(_llms_full_parts(registry, site_name=docs_config.site.name))
         (out_dir / "meta.json").write_text(
             json.dumps(meta_json(registry), indent=2) + "\n",
             encoding="utf-8",
@@ -1270,16 +1305,6 @@ def _freeze_catalog_locked(
             + "\n",
             encoding="utf-8",
         )
-        if not change:
-            semantic = build_embedding_index(
-                accessible_nodes(
-                    registry,
-                    registry.nodes,
-                    permission=AccessPermission.EXPORT,
-                ),
-                documents=registry.ast_documents(),
-            )
-            _write_bulk_json(out_dir / "semantic.json", semantic.to_json())
         artifact_paths = [*required_agent_sidecars[:-1], *mount_discovery_paths]
         artifact_paths.extend(version_artifact_paths)
         artifact_paths.extend(

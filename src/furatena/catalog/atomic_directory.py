@@ -10,8 +10,8 @@ import uuid
 from pathlib import Path
 
 
-def _clone_directory(source: Path, destination: Path) -> None:
-    """Ask Darwin to clone the whole directory in one filesystem operation."""
+def _clone_path(source: Path, destination: Path) -> None:
+    """Ask Darwin to clone a file or directory in one filesystem operation."""
     import ctypes
 
     clone = ctypes.CDLL(None, use_errno=True).clonefile
@@ -20,6 +20,21 @@ def _clone_directory(source: Path, destination: Path) -> None:
     if clone(os.fsencode(source), os.fsencode(destination), 0) != 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), destination)
+
+
+def _clone_directory(source: Path, destination: Path) -> None:
+    _clone_path(source, destination)
+
+
+def copy_asset(source: Path, target: Path) -> None:
+    """Use copy-on-write for new local assets without ever sharing writable inodes."""
+    if sys.platform == "darwin" and not source.is_symlink() and not target.exists():
+        try:
+            _clone_path(source, target)
+            return
+        except ImportError, AttributeError, OSError:
+            pass
+    shutil.copy2(source, target)
 
 
 class AtomicDirectoryTransaction:

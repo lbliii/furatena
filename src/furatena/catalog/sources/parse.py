@@ -19,7 +19,10 @@ _NUMERIC_FIELDS = frozenset({"order", "priority", "weight"})
 # original loader so diagnostics and less common syntax remain portable.
 _FAST_SAFE_LOADER = getattr(yaml, "CSafeLoader", None)
 _SIMPLE_FIELD = re.compile(
-    r"(?:[a-zA-Z_][a-zA-Z0-9_-]*: |  )[\w/][\w ./()+&,'%-]*"
+    r"(?:[a-zA-Z_][a-zA-Z0-9_-]*: |  )[\w/]"
+    # Plain prose with typographic quotes, dashes and East Asian punctuation.
+    r"[\w ./()+&,'%!\u2013\u2014\u2019\u201c\u201d\u3001\u3002"
+    r"\u300c\u300d\u30fb\uff01\uff08\uff09\uff0c\uff1f-]*"
     r"|(?:aliases|tags):|- [\w/][\w./ -]*"
 )
 

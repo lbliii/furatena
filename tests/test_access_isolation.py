@@ -398,3 +398,42 @@ async def test_question_passages_obey_the_browser_subject(isolated_app: Path, pa
         else:
             assert _TEAM_CANARY not in result.text
             assert 'class="search-answer-gap"' in result.text
+
+
+def test_public_policy_reuse_rechecks_each_declaration_and_subject() -> None:
+    from furatena.catalog.access import ACCESS_EVALUATOR, AccessPermission
+
+    meta: dict[str, object] = {"title": "Search"}
+    default = AccessPolicy.from_page_meta(meta)
+    assert default is AccessPolicy.from_page_meta({"lang": "fr"})
+    for change in (
+        {"visibility": "private"},
+        {"admin_only": True},
+        {"draft": True},
+        {"archived_at": "2026-12-30"},
+        {"access": {"teams": ["alpha"]}},
+    ):
+        # Metadata can change in place between author requests.
+        meta.update(change)
+        assert AccessPolicy.from_page_meta(meta) == AccessPolicy.from_mapping(meta)
+        assert AccessPolicy.from_page_meta(meta) != default
+        meta.clear()
+    node = SimpleNamespace(mount="docs", meta=meta)
+    catalog = SimpleNamespace(
+        node_access_policy=lambda page: AccessPolicy.from_page_meta(page.meta),
+        mount_access_policy=lambda mount: AccessPolicy(),
+    )
+
+    def visible() -> list:
+        return ACCESS_EVALUATOR.filter_nodes(catalog, [node], permission=AccessPermission.SEARCH)
+
+    assert visible() == [node]
+    assert not ACCESS_EVALUATOR.filter_nodes(
+        catalog, [node], permission=AccessPermission.ADMINISTER
+    )
+    meta["access"] = {"admin_only": True}
+    assert not visible()
+    meta.clear()
+    assert visible() == [node]
+    catalog.mount_access_policy = lambda mount: AccessPolicy(admin_only=True)
+    assert not visible()

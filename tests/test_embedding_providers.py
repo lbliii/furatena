@@ -263,3 +263,67 @@ def test_postings_filter_before_cutoff_and_keep_source_order_on_ties() -> None:
     assert index.search("green", limit=0) == []
     assert index.search("green", limit=-1) == index.search("green")[:-1]
     assert EmbeddingIndex(()).search("green") == []
+
+
+def test_frozen_scoring_matches_queries_and_related_passages_without_building(tmp_path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog.chunks import DocChunk
+
+    index = EmbeddingIndex(
+        tuple(
+            DocChunk(str(i), str(i), "/", "Guide", "", text, "docs", "latest")
+            for i, text in enumerate(("café green green", "café 工作负载", "green", ""))
+        )
+    )
+    path = tmp_path / "semantic.json"
+    index.write(path)
+    index.write_scoring(path.with_suffix(".tfidf"))
+    with patch.object(EmbeddingIndex, "_build", side_effect=AssertionError):
+        loaded = EmbeddingIndex.load(path)
+        assert loaded is not None
+        for query in ("café green green absent", "工作负载", "absent"):
+            assert loaded.search(query, mount="docs") == index.search(query, mount="docs")
+        assert loaded.similar("0") == index.similar("0")
+        assert loaded.to_json() == index.to_json()
+
+
+@pytest.mark.parametrize("fault", ["missing", "truncated", "damaged", "stale"])
+def test_unusable_frozen_scoring_rebuilds_from_current_chunks(tmp_path, fault) -> None:
+    index = EmbeddingIndex.from_nodes([_node()])
+    path = tmp_path / "semantic.json"
+    cache = path.with_suffix(".tfidf")
+    index.write(path)
+    if fault == "stale":
+        EmbeddingIndex(()).write_scoring(cache)
+    elif fault != "missing":
+        index.write_scoring(cache)
+        raw = cache.read_bytes()
+        cache.write_bytes(raw[:5] if fault == "truncated" else raw[:-1] + bytes([raw[-1] ^ 1]))
+    loaded = EmbeddingIndex.load(path)
+    assert loaded is not None
+    assert loaded.search("deterministic") == index.search("deterministic")
+
+
+def test_author_scoring_reuses_only_current_text_and_handles_unwritable_cache(tmp_path) -> None:
+    import os
+    from unittest.mock import patch
+
+    original = EmbeddingIndex.from_nodes([_node()])
+    original.prepare_author_scoring(tmp_path)
+    path = tmp_path / "author.tfidf"
+    assert path.is_file()
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o077 == 0
+    with patch.object(EmbeddingIndex, "_build", side_effect=AssertionError):
+        same = EmbeddingIndex(original.chunks)
+        same.prepare_author_scoring(tmp_path)
+        assert same.search("retrieval") == original.search("retrieval")
+
+    changed = EmbeddingIndex((replace(original.chunks[0], text="different passage"),))
+    changed.prepare_author_scoring(tmp_path)
+    assert changed.search("different")
+    assert not changed.search("retrieval")
+    unavailable = EmbeddingIndex(original.chunks)
+    unavailable.prepare_author_scoring(path)
+    assert unavailable.search("retrieval") == original.search("retrieval")

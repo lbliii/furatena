@@ -128,8 +128,22 @@ PYTHONPATH="$PWD/src" uv run python benchmarks/frozen_search.py
 [The benchmark](../benchmarks/frozen_search.py) sends a readiness request
 through Chirp's in-process client, then requests `installation` and 20 more
 distinct terms per route. Each run uses a fresh app with one worker. The
-first semantic request includes building the TF-IDF vectors. The timer
-excludes app startup, network transfer and client-side JSON decoding.
+timer excludes app startup, network transfer and client-side JSON decoding.
+
+Current local catalogs precompute TF-IDF weights during a freeze. Keep
+`semantic.tfidf` beside `semantic.json` in the frozen directory for fast
+first searches and missing-page suggestions. This private file stays out
+of the static export. If it is absent, stale or damaged, the first semantic
+request builds the weights in memory, as in the measurements below.
+Measure catalog build time, storage and startup alongside request latency.
+
+The live `fura serve` command prepares scoring from current source alongside
+startup checks. On all-local sites it also prepares the link graph used
+by missing-page suggestions. The first launch after a text change can take longer. Later
+launches reuse `author.tfidf` in the runtime state directory (by default
+`.docs-cache`) only when its fingerprint matches the live passages. Keep
+this directory private because the vocabulary can contain draft terms.
+Deleting the file is safe. The next launch rebuilds it from source.
 
 The table shows median milliseconds across three runs on arm64 macOS
 27.2.1, free-threaded CPython 3.14.8, with 424 frozen pages. The last two
@@ -345,3 +359,82 @@ Frozen responses include a SHA-256 `ETag`, file `Last-Modified`, and
 `Cache-Control: public, max-age=0, must-revalidate`. Conditional requests are answered
 with `304 Not Modified`. Author mode keeps live serialization because its graph is
 mutable and may include authorized private content.
+
+## Large-site release checks
+
+[Python qualification](../.github/workflows/python-qualify.yml) runs
+[the scale benchmark](../scripts/benchmark_scale.py) against the staged wheel.
+Datadog and Kubernetes run on separate Linux hosts. Each host compares one
+candidate and a pinned reference with the same free-threaded Python, locked
+dependencies, imported content, seed and four build workers. The reference
+revision lives in the workflow. The upstream revisions live in `UPSTREAM`.
+Changing a pin or budget requires review of the before and after reports.
+
+| Workload | Datadog | Kubernetes |
+| --- | --- | --- |
+| All-language catalog | 20,532 pages in 5 languages | 6,458 pages in 17 languages |
+| Search entries | 20,532 | 6,441, excluding language home pages |
+| Static export under `/manual` | English | English, Chinese, Japanese, Korean and Persian |
+| Edited article | Error Tracking Dynamic Sampling | Kubernetes Self-Healing |
+| First search destination | Log Search Syntax | Jobs |
+
+On a multi-worker build, Furatena prepares local search weights while the main
+thread writes the catalog and keyword index. It waits for both writers before
+packaging. A failed writer aborts the update. Single-worker builds and external
+embedding providers keep serial execution.
+
+The catalog runs in reference, candidate, candidate, reference order, with
+fresh outputs and a new interpreter each time. The median for each version
+includes both runs. File system caches can stay warm. Each version also does
+one full static export, three consecutive edits and one undo. A marker must
+reach HTML, Markdown, plain text, search, the catalog and combined Markdown.
+The original HTML must return after undo.
+
+For a verified body edit, the static exporter compares the source fingerprints
+for each language against the staged generation. It reuses unchanged localized
+catalogs and search indexes only after verifying the staged files. A metadata
+change, a missing receipt or damaged output forces regeneration. This also
+protects edits that alternate between languages.
+
+Preview checks warm the query set, then use 24 clients for separate search,
+suggestion and mixed page/search workloads. Each workload takes the median
+throughput and median 95th-percentile latency of three rounds of 96 requests.
+Redirects, HTTP errors, missing responses, wrong known destinations, shortened
+catalogs and missing or invalid metrics fail qualification.
+
+| Metric | Limit relative to the fixed reference |
+| --- | ---: |
+| Catalog, export, median edit and undo wall time | At most 1.25× |
+| CPU time and peak process memory for those operations | At most 1.20× |
+| Full search requests per second | At least 1.50× |
+| Full search 95th-percentile latency | At most 0.85× |
+| Mixed and suggestion requests per second | At least 1.10× |
+| Mixed and suggestion 95th-percentile latency | At most 1.05× |
+
+The reference predates the public policy optimization. Requiring a search
+speedup prevents a return to the old behavior from qualifying. These limits
+are release budgets for a shared runner. Compare the individual
+measurements in the retained JSON when diagnosing a failure. A rerun uses
+the same pinned inputs. Avoid running unrelated builds during comparisons.
+
+### Run locally
+
+Build the distributions with `make ci-release`. Set `REFERENCE_SRC` to the
+absolute `src` directory of the workflow's fixed Furatena revision. Use a
+separate checkout of the pinned documentation and allow space for a working
+copy, a frozen catalog and two generations of static output.
+
+```sh
+PYTHON_GIL=0 uv run --locked python scripts/benchmark_scale.py \
+  --site kubernetes --source "$KUBERNETES_WEBSITE" \
+  --baseline "$REFERENCE_SRC" --dist dist --report build/scale-results/kubernetes.json
+```
+
+For Datadog, use `--site datadog` and the documentation checkout containing
+`hugo/`. To fetch the pinned public repositories instead, place the reference
+checkout at `build/scale-reference` and run `make ci-scale SCALE_SITE=datadog`
+or `make ci-scale SCALE_SITE=kubernetes`. Only the explicit fetch mode clones
+upstream content. It reads the documentation without running upstream builds.
+The local `--prepared` mode accepts existing imported pairs named `dd5` and
+`dd`, or `k17` and `km`, and copies them before editing. Release jobs always
+use fresh imports.

@@ -413,6 +413,10 @@ def test_single_paragraph_matches_full_build_and_respects_structural_changes(
     source = site / "content/docs/leaf.md"
     original = "---\ntitle: Leaf\ndescription: Example\n---\n\n## Test\n\nFirst version.\n"
     source.write_text(original)
+    # Datadog has multiple guides with identical bodies but distinct summaries.
+    # The unique complete record must be enough to avoid a whole-site rebuild.
+    twin = source.with_name("twin.md")
+    twin.write_text(original.replace("description: Example", "description: Another"))
     args = [
         "--app-root",
         str(site),
@@ -460,6 +464,18 @@ def test_single_paragraph_matches_full_build_and_respects_structural_changes(
         with patch.object(freeze, "_freeze_shard", wraps=freeze._freeze_shard) as complete:
             main([*args, "--incremental"])
         complete.assert_called_once()
+
+    # If even the header is identical, never guess which record to splice.
+    source.write_text(original)
+    twin.write_text(original)
+    main([*args, "--full"])
+    source.write_text(original.replace("First version.", "Only on the leaf."))
+    with patch.object(freeze, "_freeze_shard", wraps=freeze._freeze_shard) as complete:
+        main([*args, "--incremental"])
+        complete.assert_called_once()
+    corpus = (site / "public/llms-full.txt").read_text()
+    assert corpus.count("Only on the leaf.") == 1
+    assert corpus.count("First version.") == 1
 
 
 def test_paragraph_edit_rebuilds_includes_and_rejects_damaged_cache(tmp_path: Path) -> None:
@@ -726,3 +742,161 @@ def test_large_backlink_list_keeps_project_prefix_with_and_without_js(tmp_path: 
     assert 'href="/project/docs/guides/intro/"' in fragment
     for i in range(51):
         assert f'href="/project/docs/source-{i}/"' in fragment
+
+
+def test_batched_export_separates_request_contexts_and_reuses_loops() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from contextvars import ContextVar
+
+    from furatena.catalog.static_export import _render_batches
+
+    state = ContextVar("state", default=-1)
+    state.set(500)
+
+    async def render(i: int):
+        assert state.get() == 500
+        state.set(i)
+        await asyncio.sleep(0)
+        return state.get(), asyncio.get_running_loop()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(_render_batches(pool, render, range(96), 2))
+    assert [i for i, _ in results] == list(range(96))
+    loops = {loop for _, loop in results}
+    assert len(loops) < len(results)
+    assert all(loop.is_closed() for loop in loops)
+    assert state.get() == 500
+
+
+def test_exported_assets_are_independent_even_when_cloning_is_unavailable(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import atomic_directory
+
+    source = tmp_path / "source"
+    source.write_bytes(b"original")
+    clone = tmp_path / "clone"
+    atomic_directory.copy_asset(source, clone)
+    clone.write_bytes(b"updated")
+    assert source.read_bytes() == b"original"
+
+    fallback = tmp_path / "fallback"
+    with (
+        patch.object(atomic_directory.sys, "platform", "darwin"),
+        patch.object(atomic_directory, "_clone_path", side_effect=OSError) as attempt,
+    ):
+        atomic_directory.copy_asset(source, fallback)
+        attempt.assert_called_once_with(source, fallback)
+    source.write_bytes(b"changed")
+    assert fallback.read_bytes() == b"original"
+    atomic_directory.copy_asset(source, clone)
+    assert clone.read_bytes() == b"changed"
+
+
+def test_body_edits_reuse_only_verified_unchanged_locales(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import static_export
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "docs.yaml").write_text("""\
+site:
+  name: Localized test
+theme:
+  use: vanilla
+  id: furatena
+mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
+i18n:
+  default_language: en
+  languages:
+    - {code: en, name: English}
+    - {code: fr, name: French}
+""")
+    en = site / "content/docs/start.md"
+    fr = site / "content/_locale/fr/docs/start.md"
+    for file, lang in ((en, "en"), (fr, "fr")):
+        file.parent.mkdir(parents=True)
+        (file.parents[1] / "_index.md").write_text(
+            f"---\ntitle: Home {lang}\nlang: {lang}\n---\n\nWelcome.\n"
+        )
+        file.write_text(
+            f"---\ntitle: Start {lang}\nlang: {lang}\ntranslation_key: docs/start\ndescription: Intro\n---\n\nFirst {lang} paragraph.\n"
+        )
+    args = ["--app-root", str(site), "build", "--base-path", "/manual"]
+    main([*args, "--full"])
+    files = [site / "public/fr" / name for name in ("catalog.json", "search.json")]
+    initial = [p.read_bytes() for p in files]
+    original_get = static_export._ExportClient.get
+
+    async def guard(self, url_path, *args, **kwargs):
+        assert url_path not in {"/fr/catalog.json", "/fr/search.json"}
+        return await original_get(self, url_path, *args, **kwargs)
+
+    en.write_text(en.read_text().replace("First", "Changed"))
+    with patch.object(static_export._ExportClient, "get", guard):
+        main([*args, "--incremental"])
+    assert [p.read_bytes() for p in files] == initial
+    fr.write_text(fr.read_text().replace("First", "Nouveau"))
+    main([*args, "--incremental"])
+    translated = [p.read_bytes() for p in files]
+    assert all(b"Nouveau" in body for body in translated)
+    # The reusable staging tree may be one publication behind. Preserve
+    # the intermediate French change after a new English change.
+    en.write_text(en.read_text().replace("Changed", "Again"))
+    main([*args, "--incremental"])
+    assert [p.read_bytes() for p in files] == translated
+    main([*args, "--full"])
+    assert [p.read_bytes() for p in files] == translated
+    files[0].write_bytes(b"damaged")
+    en.write_text(en.read_text().replace("Again", "Last"))
+    main([*args, "--incremental"])
+    assert [p.read_bytes() for p in files] == translated
+    fr.write_text(fr.read_text().replace("title: Start fr", "title: Different"))
+    main([*args, "--incremental"])
+    assert all(b"Different" in p.read_bytes() for p in files)
+
+
+def test_parallel_freeze_preserves_scores_and_aborts_failed_worker(tmp_path: Path) -> None:
+    from dataclasses import replace
+    from unittest.mock import patch
+
+    import pytest
+
+    from furatena.catalog import freeze
+    from furatena.cli.main import main
+
+    site = tmp_path / "docs-site"
+    main(["init", str(site), "--name", "Parallel catalog"])
+    options = freeze.FreezeCatalogOptions(
+        app_root=site,
+        repo_root=site,
+        docs_config=site / "docs.yaml",
+        output_dir=site / "frozen",
+        full_rebuild=True,
+        workers=1,
+    )
+
+    def projection() -> dict[str, bytes]:
+        return {
+            name: (options.output_dir / name).read_bytes()
+            for name in ("semantic.json", "semantic.tfidf", "search.json", "catalog.json")
+        }
+
+    freeze.freeze_catalog(options)
+    initial = projection()
+    parallel = replace(options, workers=2)
+    freeze.freeze_catalog(parallel)
+    assert projection() == initial
+    (site / "content/docs/change.md").write_text("---\ntitle: Change\n---\n\nDo not publish.")
+    with (
+        patch.object(freeze, "_write_semantic", side_effect=OSError("scoring failed")),
+        pytest.raises(OSError, match="scoring failed"),
+    ):
+        freeze.freeze_catalog(parallel)
+    assert projection() == initial

@@ -184,3 +184,25 @@ def test_pinned_catalog_must_exist(tmp_path: Path) -> None:
     )
     assert result is not None and not result.ok
     assert "Pinned catalog not found" in result.summary
+
+
+def test_author_server_prepares_live_search_before_listening(
+    built_site: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog.embeddings import EmbeddingIndex
+
+    _serve(built_site, monkeypatch)
+    assert (built_site / ".docs-cache/author.tfidf").is_file()
+    assert not (built_site / "public/author.tfidf").exists()
+    line = _first_heading(built_site)
+    _edit(built_site, line, line + " liveindexcanary")
+    docs = _serve(built_site, monkeypatch)
+    with (
+        patch.object(EmbeddingIndex, "_build", side_effect=AssertionError),
+        patch("furatena.catalog.registry.build_graph_edges", side_effect=AssertionError),
+    ):
+        assert docs.embedding_index.search("liveindexcanary")
+        assert docs.catalog.graph_edges()
+        assert _get(docs, MISSING)[0].status == 404

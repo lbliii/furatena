@@ -422,6 +422,7 @@ class TestFullStaticExportSmoke:
         portal = (out / "portal/index.html").read_text()
         assert 'data-catalog-explorer="map"' in portal
         assert (out / "semantic.json").is_file()
+        assert not (out / "semantic.tfidf").exists()
         for mark in ("ridge", "ridge-small-dark", "ridge-small-light"):
             assert (skin / f"{mark}.svg").is_file()
         assert (skin / "ridge.svg").read_bytes() == (
@@ -464,6 +465,7 @@ def test_frozen_rail_preserves_short_labels_across_incremental_exports(tmp_path:
             f"---\ntitle: Installing the package\nnav_title: {label}\n---\nInstructions.\n"
         )
         freeze_catalog(FreezeCatalogOptions(config, tmp_path, tmp_path, frozen, autodoc=False))
+        assert (frozen / "semantic.tfidf").is_file()
         docs = DocsApp.from_paths(
             config,
             repo_root=tmp_path,

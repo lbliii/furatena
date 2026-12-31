@@ -1215,6 +1215,18 @@
       "source_path": "src/furatena/catalog/atomic_directory.py",
       "symbols": [
         {
+          "annotations": {
+            "return": "None",
+            "source": "Path",
+            "target": "Path"
+          },
+          "description": "Use copy-on-write for new local assets without ever sharing writable inodes.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.atomic_directory.copy_asset",
+          "signature": "def copy_asset(source: Path, target: Path) -> None",
+          "url": "/api/furatena/catalog/atomic_directory/#furatenacatalogatomic_directorycopy_asset"
+        },
+        {
           "description": "Build in a sibling tree and atomically promote only completed output.",
           "kind": "class",
           "qualified_name": "furatena.catalog.atomic_directory.AtomicDirectoryTransaction",
@@ -10388,6 +10400,28 @@
         },
         {
           "annotations": {
+            "return": "None",
+            "state": "Path"
+          },
+          "description": "Prepare the live source index before listening, without reading a frozen catalog.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.embeddings.EmbeddingIndex.prepare_author_scoring",
+          "signature": "def prepare_author_scoring(self, state: Path) -> None",
+          "url": "/api/furatena/catalog/embeddings/#furatenacatalogembeddingsembeddingindexprepare_author_scoring"
+        },
+        {
+          "annotations": {
+            "path": "Path",
+            "return": "None"
+          },
+          "description": "Freeze exact scores so the first reader never tokenizes every passage.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.embeddings.EmbeddingIndex.write_scoring",
+          "signature": "def write_scoring(self, path: Path) -> None",
+          "url": "/api/furatena/catalog/embeddings/#furatenacatalogembeddingsembeddingindexwrite_scoring"
+        },
+        {
+          "annotations": {
             "return": "str"
           },
           "description": "Return a stable content fingerprint for compatibility diagnostics.",
@@ -15190,12 +15224,13 @@
             "site": "HugoSiteConfig",
             "unsupported_samples": "dict[str, tuple[str, ...]]",
             "unsupported_shortcodes": "dict[str, int]",
+            "video_audit": "dict[str, Any]",
             "warnings": "tuple[str, ...]"
           },
           "description": "Summary of importing a Hugo site into a Furatena project.",
           "kind": "class",
           "qualified_name": "furatena.catalog.migrate.hugo.HugoImportResult",
-          "signature": "HugoImportResult(site, output_dir, selected_locales, section_filter, import_seconds, locale_metrics, aliases, converted_shortcodes, unsupported_shortcodes, unsupported_samples, warnings, default_canonical_slugs, link_audit=..., image_audit=..., shortcode_substitutions=...)",
+          "signature": "HugoImportResult(site, output_dir, selected_locales, section_filter, import_seconds, locale_metrics, aliases, converted_shortcodes, unsupported_shortcodes, unsupported_samples, warnings, default_canonical_slugs, link_audit=..., image_audit=..., video_audit=..., shortcode_substitutions=...)",
           "url": "/api/furatena/catalog/migrate/hugo/#furatenacatalogmigratehugohugoimportresult"
         },
         {
@@ -15312,7 +15347,7 @@
       "url": "/api/furatena/catalog/migrate/hugo/"
     },
     {
-      "description": "Publish only referenced local Hugo article images, with stable content URLs.",
+      "description": "Publish only referenced local Hugo article images and videos, with stable content URLs.",
       "name": "furatena.catalog.migrate.hugo_images",
       "source_path": "src/furatena/catalog/migrate/hugo_images.py",
       "symbols": [

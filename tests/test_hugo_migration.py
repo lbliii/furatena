@@ -921,3 +921,58 @@ def test_hugo_sitemaps_are_offline_exact_and_secondary(tmp_path: Path) -> None:
         with pytest.raises(ValueError):
             import_hugo_site(source, tmp_path / "unused", hugo_sitemaps=(file,))
     assert not (tmp_path / "unused").exists()
+
+
+def test_video_shortcode_publishes_referenced_media_and_reports_missing(tmp_path: Path) -> None:
+    src = _create_k8s_fixture(tmp_path / "source")
+    media = src / "static/images"
+    media.mkdir(parents=True, exist_ok=True)
+    (media / "demo.mp4").write_bytes(b"video fixture")
+    (media / "unused.mp4").write_bytes(b"unpublished")
+    (media / "cats&dogs.webm").write_bytes(b"second fixture")
+    (src / "content/en/docs/show.md").write_text(
+        """---
+title: Show
+---
+
+{{< img src="/demo.mp4" alt="Watch & learn" video="true" >}}
+
+<video controls data-src="/unused.mp4"><source src="/cats&amp;dogs.webm"></video>
+
+{{< img src="/missing.webm" video="true" >}}
+
+{{< img src="https://example.org/remote.mp4" >}}
+
+```
+<video src="/unused.mp4"></video>
+```
+"""
+    )
+    output = tmp_path / "import"
+    dry = import_hugo_site(src, output, dry_run=True, section="docs")
+    assert not output.exists()
+    actual = import_hugo_site(src, output, section="docs")
+    assert (
+        dry.video_audit
+        == actual.video_audit
+        == {"resolved": 2, "missing": {"/missing.webm": "content/en/docs/show.md"}}
+    )
+    assets = output / "theme/assets/imported-videos"
+    (video,) = assets.glob("*.mp4")
+    (alternate,) = assets.glob("*.webm")
+    assert alternate.read_bytes() == b"second fixture"
+    assert video.read_bytes() == b"video fixture"
+    run_hugo_build(output, output / "public")
+    report = build_hugo_dry_run_report(actual, build_output_dir=output / "public")
+    assert report["videos"] == dry.video_audit
+    assert "## Article videos" in render_hugo_dry_run_markdown(report)
+    article = (output / "public/docs/show/index.html").read_text()
+    assert "<video controls" in article
+    assert f"/docs-theme/imported-videos/{alternate.name}" in article
+    assert 'aria-label="Watch &amp; learn"' in article
+    assert f'src="/docs-theme/imported-videos/{video.name}?v=' in article
+    assert (
+        output / "public/docs-theme/imported-videos" / video.name
+    ).read_bytes() == b"video fixture"
+    assert "https://example.org/remote.mp4" in article
+    assert any("missing.webm" in row["target"] for row in report["rendered_links"]["unresolved"])

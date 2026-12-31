@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
@@ -725,17 +726,30 @@ def llms_full_txt(
     subject: AccessSubject | None = None,
 ) -> str:
     """Full LLM-safe corpus for agents (Patitas ``render_llm`` when AST is available)."""
+    return "".join(
+        _llms_full_parts(
+            catalog, site_name=site_name, include_private=include_private, subject=subject
+        )
+    )
+
+
+def _llms_full_parts(
+    catalog: CatalogReadable,
+    *,
+    site_name: str,
+    include_private: bool = False,
+    subject: AccessSubject | None = None,
+) -> Iterator[str]:
+    """Emit one record at a time, so a single emoji never widens the entire frozen file."""
     active_status = "current"
     lifecycle_for = getattr(catalog, "edition_lifecycle_for", None)
     default_mount = getattr(getattr(catalog, "default_mount", None), "id", "")
     if callable(lifecycle_for) and default_mount:
         active_status = lifecycle_for(default_mount, catalog.active_channel).status
-    lines = [
-        f"# {site_name} Documentation (full corpus)",
-        "",
-        f"> Edition: {catalog.active_channel} ({active_status})",
-        "",
-    ]
+    yield (
+        f"# {site_name} Documentation (full corpus)\n\n"
+        f"> Edition: {catalog.active_channel} ({active_status})\n"
+    )
     documents = (
         catalog.ast_documents()
         if hasattr(catalog, "ast_documents")
@@ -752,9 +766,11 @@ def llms_full_txt(
         document = None
         if isinstance(documents, dict):
             document = documents.get(node.node_id) or documents.get(node.slug)
-        lines.extend(_llms_full_entry(catalog, node, document))
-        lines.extend(("---", ""))
-    return "\n".join(lines).rstrip() + "\n"
+        yield _llms_full_record(catalog, node, document)
+
+
+def _llms_full_record(catalog: CatalogReadable, node: DocNode, document: Any) -> str:
+    return "\n" + "\n".join(_llms_full_entry(catalog, node, document)) + "\n---\n"
 
 
 def _llms_full_entry(catalog: CatalogReadable, node: DocNode, document: Any) -> list[str]:

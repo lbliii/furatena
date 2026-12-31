@@ -156,9 +156,14 @@ operation/resource, token, PID, host, acquisition, renewal, and expiry times.
 
 `FURA_OPERATION_LOCK_TIMEOUT` controls how long a contender waits (default 30
 seconds). `FURA_OPERATION_LEASE_SECONDS` controls worker-failure expiry (default
-3600 seconds). A heartbeat renews active leases; do not configure expiry below
-the longest expected scheduler pause. A live lease times out with its owner
-metadata. If a worker dies, a contender may reclaim the lease only after expiry.
+3600 seconds). A heartbeat renews active leases. Set expiry above the longest
+expected scheduler pause. A contender that times out reports the owner metadata.
+
+After an interrupted local freeze or export, retry immediately. On POSIX hosts
+Furatena can reclaim a deployment lease when the recorded host matches and the
+operating system confirms the process has exited. Linux also requires a matching
+PID namespace. Remote owners, ambiguous process checks and source sync leases
+retain the normal expiry period.
 
 Freeze/export build in a sibling pending directory and atomically promote the
 completed tree. Existing output moves briefly to a backup during promotion. On
@@ -169,8 +174,9 @@ tree; a partial writer cannot overwrite last-known-good output.
 
 After worker failure:
 
-1. Inspect the lease owner and wait for expiry unless the worker is proven dead.
-2. Retry the same operation; startup reconciliation restores any orphaned backup.
+1. Check the owner metadata. Leave active leases in place.
+2. Retry the operation. If the lease times out after a remote or unconfirmed
+   failure, wait for expiry and retry. Reconciliation restores any orphaned backup.
 3. Verify manifests parse, `/readyz` passes, and freshness/artifact ages advance.
 4. Confirm no `.pending.*` or `.backup.*` directories remain beside the output.
 5. If the first freeze fails with no prior output, retain its coherent failure
