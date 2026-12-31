@@ -1,0 +1,49 @@
+{
+  "unofficial": true,
+  "attribution": "Kubernetes documentation copyright The Kubernetes Authors (CC-BY-4.0; code Apache-2.0). Unofficial showcase; not affiliated with CNCF or Kubernetes.",
+  "import_time_s": 3.95,
+  "detected_locales": 17,
+  "imported_locales": [
+    "en",
+    "zh-cn",
+    "ja",
+    "ko",
+    "fa"
+  ],
+  "imported_pages": 4793,
+  "scale_corpus_pages": 6458,
+  "shortcodes_converted": 31731,
+  "shortcodes_fallback": 188,
+  "internal_links_scanned": 30733,
+  "internal_links_broken": 2075,
+  "scale_local_mac_mini": {
+    "search_rps": 283.08,
+    "search_p95_ms": 115.52,
+    "suggest_rps": 351.19,
+    "mixed_rps": 427.42,
+    "catalog_s": 10.54,
+    "export_5loc_s": 47.51
+  },
+  "retrieval_local_mac_mini": {
+    "keyword": {
+      "recall_at_3": 0.35,
+      "non_en_recall_at_3": 0.389,
+      "false_hit_rate": 0.75
+    },
+    "minilm_alone": {
+      "recall_at_3": 0.21,
+      "non_en_recall_at_3": 0.25,
+      "false_hit_rate": 0.08
+    },
+    "blended_minilm": {
+      "recall_at_3": 0.48,
+      "non_en_recall_at_3": 0.5,
+      "false_hit_rate": 0.08
+    },
+    "blended_e5": {
+      "recall_at_3": 0.46,
+      "non_en_recall_at_3": 0.5,
+      "false_hit_rate": 0.08
+    }
+  }
+}
