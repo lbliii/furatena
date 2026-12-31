@@ -78,7 +78,12 @@ def _page_leaf(url: str) -> str:
 
 
 def _page_match_precomputed(
-    leaf: str, is_http: bool, is_dotted: bool, title_l: str, target: str, target_words: tuple[str, ...]
+    leaf: str,
+    is_http: bool,
+    is_dotted: bool,
+    title_l: str,
+    target: str,
+    target_words: tuple[str, ...],
 ) -> int:
     if not target or not leaf or is_http:
         return 0
