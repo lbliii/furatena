@@ -6,17 +6,17 @@
 {% let brand_url = site_home_url ?? '/' %}
 
 {% if default_navigation | default(false) %}
-<nav class="docs-site" data-fura-primary-nav aria-label="{{ t('Primary navigation') }}">
+<nav class="docs-site" data-fura-primary-nav data-chrome="primary-nav" aria-label="{{ t('Primary navigation') }}">
   <a href="{{ brand_url }}"{{ route_link_attrs(brand_url) | html_attrs }}>{% if fura_brand() and fura_brand().logo %}<span class="brand-mark" aria-hidden="true"></span>{% end %}{{ site_name }}</a>
   {% if search_enabled ?? true %}
-  <button type="button" class="nav-search-trigger" aria-label="{{ t('Search documentation') }}">{{ gilt_icon("search") }}</button>
+  <button type="button" class="nav-search-trigger" data-chrome="search" aria-label="{{ t('Search documentation') }}">{{ gilt_icon("search") }}</button>
   {% end %}
   <div class="docs-modes">
-    <button type="button" role="switch" aria-label="{{ t('Dark mode') }}" aria-checked="false" data-fura-theme-switch>{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button>
+    <button type="button" role="switch" aria-label="{{ t('Dark mode') }}" aria-checked="false" data-fura-theme-switch data-chrome="theme">{{ gilt_icon("sun") }}{{ gilt_icon("moon") }}</button>
   </div>
 </nav>
 {% elif minimal_home | default(false) %}
-<nav class="fura-navbar chirp-theme-shell__nav fura-shell-nav" data-fura-primary-nav aria-label="{{ t('Primary navigation') }}">
+<nav class="fura-navbar chirp-theme-shell__nav fura-shell-nav" data-fura-primary-nav data-chrome="primary-nav" aria-label="{{ t('Primary navigation') }}">
   <a class="fura-navbar__brand" href="{{ brand_url }}"{{ route_link_attrs(brand_url) | html_attrs }}>{{ site_name }}</a>
 </nav>
 {% else %}
@@ -24,7 +24,7 @@
 {% let docs_nav = site_nav.documentation %}
 {% let develop_nav = site_nav.develop %}
 <header class="chirp-theme-shell__header header-appshell" data-sticky="true">
-<nav class="fura-navbar chirp-theme-shell__nav fura-navbar--sticky fura-shell-nav" data-fura-primary-nav aria-label="{{ t('Primary navigation') }}">
+<nav class="fura-navbar chirp-theme-shell__nav fura-navbar--sticky fura-shell-nav" data-fura-primary-nav data-chrome="primary-nav" aria-label="{{ t('Primary navigation') }}">
   <a class="fura-navbar__brand" href="{{ brand_url }}"{{ route_link_attrs(brand_url) | html_attrs }}>
     <span class="logo chirp-theme-shell__brand">
       <span class="brand-mark" aria-hidden="true">{{ site_mark }}</span>
@@ -78,7 +78,7 @@
   <div class="fura-navbar__links fura-navbar__links--end">
     <div class="chirp-theme-shell__actions">
       {% if search_enabled ?? true %}
-      <button type="button" class="nav-search-trigger chirp-theme-shell__nav-link" aria-label="{{ t('Search documentation') }}">
+      <button type="button" class="nav-search-trigger chirp-theme-shell__nav-link" data-chrome="search" aria-label="{{ t('Search documentation') }}">
         {{ docs_icon('magnifying-glass', 16) }}
         <span>{{ t('Search') }}</span>
         <kbd class="nav-search-shortcut">⌘K</kbd>
@@ -86,6 +86,7 @@
       {% end %}
       {% let theme_menu_id = "theme-menu-desktop" %}
       {% include "partials/theme_menu.html" %}
+      <div data-chrome="language" hidden aria-hidden="true"></div>
     </div>
   </div>
 </nav>
