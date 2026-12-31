@@ -93,7 +93,7 @@ catalog:
 
 site:
   name: Furatena
-  tagline: Documentation you can test
+  tagline: The docs platform your agent runs end to end
   description: >
     Publish searchable documentation from Markdown and test what readers and AI agents find.
   mark: "𐂛"

@@ -485,12 +485,13 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert "docs-home" in html
-        assert "<h1>Documentation <br><em>you can test.</em></h1>" in html
+        assert "<h1>The docs platform <br><em>your agent runs end to end.</em></h1>" in html
         assert 'href="#report"' in html
         assert 'id="report"' in html
         assert 'href="/platform/"' in html
         assert 'href="/docs/get-started/installation/"' in html
-        assert 'href="/docs/get-started/one-edit/"' in html
+        assert 'href="/docs/get-started/"' in html
+        assert 'href="/docs/operations/consume-agent-outputs/"' in html
         assert "Add a checkpoint" in html
         assert "Different releases." in html
         assert "valley-terminal" not in html

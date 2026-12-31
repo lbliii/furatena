@@ -1,6 +1,6 @@
 ---
-title: Write, test and publish your docs.
-description: Publish a guide from Markdown. Ask a reader’s question and check where site search and AI tools send them.
+title: Draft, publish, test, and fix your docs.
+description: Your agent works on your Markdown with your permission. Furatena previews each change and checks the result.
 layout: marketing_page
 type: page
 weight: 15

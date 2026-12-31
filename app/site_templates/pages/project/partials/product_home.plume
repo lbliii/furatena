@@ -19,19 +19,30 @@ input = true
   <header class="gilded-hero valley-intro">
     <div class="art valley" aria-hidden="true"><div class="veil"></div></div>
     <div class="wrap">
-      <div class="label">{{ gilt_icon("spark") }} Markdown publishing</div>
-      <h1>Documentation <br><em>you can test.</em></h1>
+      <div class="label">Markdown publishing</div>
+      <h1>The docs platform <br><em>your agent runs end to end.</em></h1>
       <p class="lead">{{ node.description }}</p>
       <div class="actions valley-links">
-        <a class="btn" href="{{ home.cta_primary.href }}" hx-boost="false">{{ home.cta_primary.label }} {{ gilt_icon("arrow") }}</a>
-        <a class="textlink" href="{{ home.cta_secondary.href }}"{{ route_link_attrs(home.cta_secondary.href) | html_attrs }}>{{ home.cta_secondary.label }} {{ gilt_icon("arrow") }}</a>
+        <a class="btn" href="{{ home.cta_primary.href }}" hx-boost="false">{{ home.cta_primary.label }}</a>
+        <a class="textlink" href="{{ home.cta_secondary.href }}"{{ route_link_attrs(home.cta_secondary.href) | html_attrs }}>{{ home.cta_secondary.label }}</a>
       </div>
     </div>
   </header>
+  <section class="wrap index valley-uses">
+    <h2>{{ home.ideas.title }}</h2>
+    <div class="tiles">
+      {% for feature in home.ideas.features %}
+      <a href="{{ feature.action.href }}"{{ route_link_attrs(feature.action.href) | html_attrs }}>
+        <h3>{{ feature.title }}</h3>
+        <p>{{ feature.body }}</p>
+      </a>
+      {% end %}
+    </div>
+  </section>
   {% block host_reader_questions %}{% end %}
   <section class="wrap own-guide" aria-labelledby="own-guide-title">
-    <h2 id="own-guide-title">Start with your own guide</h2>
-    <p>Add a checkpoint to a Markdown guide. Find it on the page, in search and in the catalog.</p>
+    <h2 id="own-guide-title">One Markdown file, for people and agents</h2>
+    <p>Add a section to a guide. Furatena builds the web page and adds the section to search and to the catalog your agent reads.</p>
     <div class="frame guide-pair" id="add-a-checkpoint">
       <div>
         <div class="label">write-a-guide.md</div>
@@ -48,21 +59,14 @@ After `mkdir reports`, ask them to run `ls` and look for `reports`.</code></pre>
     </div>
     <p class="caption">{{ home.visual.description }} <a href="{{ home.visual.cta_href }}" hx-boost="false">{{ home.visual.cta_label }} →</a></p>
   </section>
-  <section class="wrap index valley-uses">
-    <h2>{{ home.ideas.title }}</h2>
-    <div class="tiles">
-      {% for feature in home.ideas.features %}
-      <a href="{{ feature.action.href }}"{{ route_link_attrs(feature.action.href) | html_attrs }}>
-        {{ gilt_icon("check" if feature.title == "Test your docs" else "search" if feature.title == "Eight real searches" else "agents" if feature.title == "Agent readiness" else feature.title | lower) }}
-        <h3>{{ feature.title }} {{ gilt_icon("arrow") }}</h3>
-        <p>{{ feature.body }}</p>
-      </a>
-      {% end %}
-    </div>
+  <section class="wrap agent-system" aria-labelledby="agent-system-title">
+    <h2 id="agent-system-title">A docs system your agent works inside</h2>
+    <p>Fern and Mintlify are docs sites with AI added. In Furatena, your agent works on the docs themselves through MCP or the <code>fura</code> CLI. Furatena previews authoring changes by default and requires confirmation before writing.</p>
+    <p>Bring existing docs from MDX or import a Hugo site. <a href="/migration/"{{ route_link_attrs("/migration/") | html_attrs }}>See how migration works</a>.</p>
   </section>
   {% block host_retrieval_example %}{% end %}
   <section class="band"><div class="wrap usegrid">
-    <h2>How teams use <em>Furatena</em></h2>
+    <h2>Ways to use <em>Furatena</em></h2>
     <div class="list routes">
       <a href="/use-cases/release-checks/">{{ gilt_icon("check") }}<span>Release checks</span>{{ gilt_icon("arrow") }}</a>
       <a href="/use-cases/developer-onboarding/">{{ gilt_icon("onboarding") }}<span>Developer onboarding</span>{{ gilt_icon("arrow") }}</a>

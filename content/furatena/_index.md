@@ -1,6 +1,6 @@
 ---
-title: Documentation you can test.
-description: Publish your Markdown as a searchable site. Test whether readers and AI agents can find the right passage before you ship.
+title: The docs platform your agent runs end to end.
+description: Your agent can draft, publish, test, measure, and fix your docs, with proof each step worked.
 layout: home
 weight: 100
 type: page
@@ -10,7 +10,16 @@ keywords: [furatena, Markdown, documentation testing, documentation search, tech
 category: home
 ---
 
-[Try a question](https://furatena.dev/#reader-questions) or [publish your first guide](/docs/get-started/one-edit/).
+[Get started](/docs/get-started/) or [Connect your agent](/docs/operations/consume-agent-outputs/).
+
+## What your agent can do with your docs
+
+- [Draft](/docs/authoring/lifecycle-workflow/) — Your agent creates a private draft from text it writes. Readers won't see the draft.
+- [Publish](/platform/) — Your agent previews the public page and publishes it after confirmation. One build produces the website, Markdown copies and search.
+- [Test](/product/testing/) — Your agent checks links and content, and checks which pages your questions lead to.
+- [Measure](/docs/operations/docs-quality/) — Your agent finds gaps in your docs and compares checks before and after a change.
+- [Fix](/docs/authoring/lifecycle-workflow/) — Your agent finds stale content, shows you the edit and validates the page after the fix.
+- [Studio](/product/studio/) — Edit a page yourself in the browser and share the draft for review.
 
 ## Reader questions
 
@@ -98,9 +107,9 @@ We recorded the first result and the rank of the intended guide on each site. We
 
 [See the test cases](https://github.com/lbliii/furatena/blob/v0.8.3/tests/fixtures/reader-questions.json) · [Run the checks](https://github.com/lbliii/furatena/blob/v0.8.3/tests/README.md#reader-questions-across-libraries)
 
-## Start with your own guide
+## One Markdown file, for people and agents
 
-Add a checkpoint to a Markdown guide. Find it on the page, in search and in the catalog.
+Add a section to a guide. Furatena builds the web page and adds the section to search and to the catalog your agent reads.
 
 ## Add a checkpoint
 
@@ -117,22 +126,19 @@ The published page reads like this.
 
 > Show readers how to tell a command worked. After `mkdir reports`, ask them to run `ls` and look for `reports`.
 
-Search for “Add a checkpoint” to find the guide. A support tool can use the catalog to link straight to this heading. [See what an agent found →](/proof/#read-the-sample-report)
+Search for "Add a checkpoint" to find the guide. An agent can use the catalog to link straight to this heading. [See what an agent found →](/proof/#read-the-sample-report)
 
-## What happens after you save?
+## A docs system your agent works inside
 
-- [Test your docs](/product/testing/) — Choose a question and check that the first result takes readers to the right passage.
-- [Publishing](/platform/) — Compare a page on this site with its Markdown copy and catalog entry.
-- [Agent readiness](/agents/) — Try a question your readers ask. Check which passage an agent finds.
-- [Editions](/product/editions/) — Give readers a stable link to the instructions for their release.
-- [Studio](/product/studio/) — Correct a page in the browser and share the draft for review.
-- [Eight real searches](/proof/) — See which guides readers found first before and after we updated search across eight libraries.
+Fern and Mintlify are docs sites with AI added. In Furatena, your agent works on the docs themselves through MCP or the `fura` CLI. Furatena previews authoring changes by default and requires confirmation before writing.
 
-## Agent readiness
+Bring existing docs from MDX or import a Hugo site. [See how migration works](/migration/).
+
+## Inspect a search result
 
 Compare recorded local searches before and after a search fix. These checks measure retrieval. They don’t grade a model’s answer. [Inspect the evidence →](/proof/)
 
-The **Agent readiness / Furatena docs** report uses a local MCP server and the latest docs.
+The **Search report / Furatena docs** report uses a local MCP server and the latest docs.
 
 ### Where are the Furatena installation and environment setup steps?
 
@@ -169,7 +175,7 @@ Returned     No matches
 
 **No match, as expected.** [How the check works](/agents/)
 
-## How teams use Furatena
+## Ways to use Furatena
 
 - [Release checks](/use-cases/release-checks/)
 - [Developer onboarding](/use-cases/developer-onboarding/)
