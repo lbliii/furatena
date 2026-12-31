@@ -11,6 +11,7 @@ from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from itertools import batched
 from pathlib import Path
 from typing import BinaryIO
 
@@ -279,6 +280,26 @@ def _write_semantic(root: Path, index: EmbeddingSearchIndex) -> None:
         index.write_scoring(scoring)
     else:
         scoring.unlink(missing_ok=True)
+
+
+@contextmanager
+def _writing_semantic(root: Path, registry: CatalogRegistry, workers: int) -> Iterator[None]:
+    """Overlap local scoring with independent catalog and search serialization."""
+    index = build_embedding_index(
+        accessible_nodes(registry, registry.nodes, permission=AccessPermission.EXPORT),
+        documents=registry.ast_documents(),
+    )
+    if workers <= 1 or not isinstance(index, EmbeddingIndex):
+        _write_semantic(root, index)
+        yield
+        return
+
+    # The worker owns the detached chunks. Only the caller reads the registry.
+    # Join before packaging, promotion or cleanup, including on either failure.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_write_semantic, root, index)
+        yield
+        pending.result()
 
 
 def _write_bulk_json(
@@ -609,12 +630,17 @@ def _freeze_shard(
         )
 
     if workers > 1 and len(jobs) > 1:
+        # Amortize future/queue overhead for the two small files per page.
+        # Keep enough independent batches for uneven multilingual documents.
+        size = min(8, max(1, len(jobs) // (workers * 8)))
+
+        def write_batch(batch: tuple[tuple[str, DocNode], ...]) -> list[Path]:
+            return [path for job in batch if (path := write_page(job)) is not None]
+
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            keep_ast.update(
-                path
-                for path in pool.map(write_page, jobs, buffersize=workers * 4)
-                if path is not None
-            )
+            batches = batched(jobs, size, strict=False)
+            for paths in pool.map(write_batch, batches, buffersize=workers * 4):
+                keep_ast.update(paths)
     else:
         keep_ast.update(path for path in map(write_page, jobs) if path is not None)
 
@@ -1192,14 +1218,15 @@ def _freeze_catalog_locked(
         if change:
             change.write_projections(out_dir, registry, base_url=base)
         else:
-            _write_bulk_json(
-                out_dir / "catalog.json", merged_graph, shard=graphs.shard if graphs else None
-            )
-            if graphs:
-                _write_catalog_shard_route_alias(out_dir, registry.mounts[0].id)
-                graphs = None
-            del merged_graph
-            _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
+            with _writing_semantic(out_dir, registry, worker_count):
+                _write_bulk_json(
+                    out_dir / "catalog.json", merged_graph, shard=graphs.shard if graphs else None
+                )
+                if graphs:
+                    _write_catalog_shard_route_alias(out_dir, registry.mounts[0].id)
+                    graphs = None
+                del merged_graph
+                _write_bulk_json(out_dir / "search.json", search_json(registry, base_url=base))
         (out_dir / "tools.json").write_text(
             compact_json(
                 tools_manifest(
@@ -1278,16 +1305,6 @@ def _freeze_catalog_locked(
             + "\n",
             encoding="utf-8",
         )
-        if not change:
-            semantic = build_embedding_index(
-                accessible_nodes(
-                    registry,
-                    registry.nodes,
-                    permission=AccessPermission.EXPORT,
-                ),
-                documents=registry.ast_documents(),
-            )
-            _write_semantic(out_dir, semantic)
         artifact_paths = [*required_agent_sidecars[:-1], *mount_discovery_paths]
         artifact_paths.extend(version_artifact_paths)
         artifact_paths.extend(

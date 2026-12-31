@@ -187,6 +187,19 @@ class AccessPolicy:
 
     @classmethod
     def from_page_meta(cls, meta: Mapping[str, Any]) -> AccessPolicy:
+        # The common case has no policy declarations. Check the current
+        # metadata every time, including on edits. Custom mappings, subclasses
+        # and every declared constraint still use the validating parser.
+        if (
+            cls is AccessPolicy
+            and type(meta) is dict
+            and "access" not in meta
+            and "visibility" not in meta
+            and "admin_only" not in meta
+            and "draft" not in meta
+            and "archived_at" not in meta
+        ):
+            return _DEFAULT_PAGE_POLICY
         return cls.from_mapping(meta, default_visibility="public")
 
     @classmethod
@@ -200,6 +213,9 @@ class AccessPolicy:
             "teams": sorted(self.teams),
             "admin_only": self.admin_only,
         }
+
+
+_DEFAULT_PAGE_POLICY = AccessPolicy()
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,6 +286,9 @@ class AccessEvaluationService:
             mounts: dict[str, bool] = {}
             policies: dict[AccessPolicy, bool] = {}
             allowed: list[Any] = []
+            default_allowed = evaluate_access(
+                _DEFAULT_PAGE_POLICY, subject, permission=permission
+            ).allowed
             for node in items:
                 mount = str(getattr(node, "mount", ""))
                 if mount not in mounts:
@@ -279,6 +298,10 @@ class AccessEvaluationService:
                 if not mounts[mount]:
                     continue
                 policy = catalog.node_access_policy(node)
+                if policy is _DEFAULT_PAGE_POLICY:
+                    if default_allowed:
+                        allowed.append(node)
+                    continue
                 if policy not in policies:
                     policies[policy] = evaluate_access(
                         policy, subject, permission=permission

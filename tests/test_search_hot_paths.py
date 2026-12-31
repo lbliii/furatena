@@ -198,3 +198,20 @@ def test_search_fields_follow_page_revisions_and_live_metadata() -> None:
     assert not search_module.search_nodes(
         [fallback], "changing", documents={fallback.node_id: parse("different")}
     )
+
+
+def test_multilingual_plain_prose_keeps_safe_header_semantics(monkeypatch) -> None:
+    header = (
+        "title: Kubernetes\u3001\u30ed\u30b0\u3068\u30e1\u30c8\u30ea\u30af\u30b9\u3002\n"
+        "description: Une vue d\u2019ensemble \u2014 services et logs !\n"
+        "  Analytics \u201cmetrics\u201d\nweight: 04\n"
+    )
+    expected = parse_module.yaml.safe_load(header)
+    loader = parse_module._FAST_SAFE_LOADER or parse_module.yaml.SafeLoader
+
+    def fail_fallback(text: str) -> None:
+        raise AssertionError(text)
+
+    monkeypatch.setattr(parse_module, "_FAST_SAFE_LOADER", loader)
+    monkeypatch.setattr(parse_module.yaml, "safe_load", fail_fallback)
+    assert parse_module._load_header(header) == expected

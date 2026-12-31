@@ -21,6 +21,20 @@ experiments that still pin digests. It is not the license boundary and is not
 required for open-source adopters. Prefer PyPI installs in Railway templates
 going forward.
 
+## Scale qualification
+
+After the installed distribution and migrated reader checks, qualification
+stages the exact wheel and source archive for seven days. Both
+[large-site comparisons](PERFORMANCE.md#large-site-release-checks) must pass
+before the seal job can record a qualified bundle. The seal job downloads
+the same artifact by ID. It never rebuilds the distributions.
+
+On failure, inspect the Datadog and Kubernetes JSON reports. Check the
+pinned fixture size, the target of the first result, and the candidate and
+reference times, peak memory and throughput. Fix regressions before publishing.
+If the runner or network interrupted the job, rerun qualification for the same
+commit. After the staged inputs expire, rerun the whole workflow.
+
 ## Preflight and next-version rehearsal
 
 The fast lane runs `uv run --locked python scripts/release.py check` to check

@@ -9,7 +9,7 @@ PYTEST = $(UV_RUN) pytest -q --tb=short
 	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent \
 	ci-fast ci-contract ci-coverage ci-export ci-layout ci-browser ci-browser-smoke \
 	ci-browser-authoring ci-browser-responsive ci-browser-full ci-browser-htmx4-preview \
-	ci-agent ci-pdf-proof ci-public-safety ci-release
+	ci-agent ci-pdf-proof ci-public-safety ci-release ci-scale
 
 CORE_COVERAGE_SOURCE = furatena.catalog.graph,furatena.catalog.graph_schema,furatena.catalog.access,furatena.catalog.export,furatena.catalog.loader
 CORE_COVERAGE_TESTS = \
@@ -86,6 +86,7 @@ help:
 	@echo "  make ci-agent     agent/MCP lint and tests (~30s)"
 	@echo "  make ci-pdf-proof cross-head PDF generation, structure, and raster proof"
 	@echo "  make ci-release   isolated wheel + sdist install smoke (~3m)"
+	@echo "  make ci-scale SCALE_SITE=datadog|kubernetes  compare the wheel with a pinned reference"
 
 install:
 	$(FREE_THREADED) uv sync --group dev
@@ -304,6 +305,7 @@ ci-fast: format-check design-lint hygiene plume-check import-contracts
 		tests/test_publication_provider_schemas.py \
 		tests/test_studio_design.py \
 		tests/test_ci_lanes.py \
+		tests/test_scale_qualification.py \
 		tests/test_ci_orphan_runs.py \
 		tests/test_ci_cost_ratchets.py \
 		tests/test_ci_event_gates.py \
@@ -428,6 +430,7 @@ PAGES_PLAYGROUND_URL := https://furatena-reference-gateway-production.up.railway
 ci-export:
 	env -u FURA_BASE_URL -u FURA_BASE_PATH -u FURA_WORKERS $(PYTEST) \
 		tests/test_chirp_docs_static_export.py \
+		tests/test_static_export_optimizations.py \
 		tests/test_release_feed.py \
 		tests/test_subpath_portability.py \
 		tests/test_toc_heading_ids.py \
@@ -529,6 +532,11 @@ ci-library-visuals:
 	FURA_READER_BROWSERS=chromium FURA_READER_SHARD=1/1 FURA_READER_REPORT_DIR="$$reports" \
 		$(MAKE) ci-migrated-readers; \
 	$(UV_RUN) python -m tests.reader_visuals "$$reports"
+
+ci-scale:
+	$(UV_RUN) python scripts/benchmark_scale.py --site "$(SCALE_SITE)" --fetch-pinned \
+		--baseline build/scale-reference/src --dist dist \
+		--report "build/scale-results/$(SCALE_SITE).json"
 
 ci-release:
 	$(UV_RUN) python scripts/release.py check

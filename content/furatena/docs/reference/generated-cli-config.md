@@ -1125,13 +1125,13 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `CHIRP_DEBUG` | read | '' | `furatena/catalog/conditional_response.py:215` |
 | `CHIRP_ENV` | read | None | `furatena/catalog/docs_app.py:267` |
 | `CHIRP_SECRET_KEY` | read | None | `furatena/catalog/docs_app.py:273` |
-| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:559`, `furatena/catalog/static_export.py:1335`, `furatena/catalog/static_export.py:489`, `furatena/catalog/static_export.py:499`, `furatena/catalog/static_export.py:500`, `furatena/cli/commands/serve.py:100`, `furatena/cli/commands/serve.py:107`, `furatena/cli/commands/serve.py:121` |
+| `CHIRP_SKIP_CONTRACT_CHECKS` | read, write | '', None | `furatena/catalog/docs_app.py:559`, `furatena/catalog/static_export.py:1358`, `furatena/catalog/static_export.py:489`, `furatena/catalog/static_export.py:499`, `furatena/catalog/static_export.py:500`, `furatena/cli/commands/serve.py:100`, `furatena/cli/commands/serve.py:107`, `furatena/cli/commands/serve.py:121` |
 | `CHIRP_TRACEBACK` | read | '' | `furatena/catalog/dev_reload.py:261` |
 | `FURA_ACTIVE_CONTENT_GENERATION` | read | '', None | `furatena/catalog/content_deployment.py:260`, `furatena/cli/commands/serve.py:142` |
 | `FURA_APP_ROOT` | read | None | `furatena/cli/commands/_shared.py:60`, `furatena/cli/commands/upgrade.py:29` |
 | `FURA_AUTODOC` | read | '1' | `furatena/catalog/docs_app.py:2692` |
 | `FURA_BASE_PATH` | read, write | '', None | `furatena/catalog/route_registrars.py:2429`, `furatena/catalog/route_registrars.py:2448`, `furatena/catalog/static_export.py:191`, `furatena/catalog/static_export.py:485`, `furatena/catalog/static_export.py:494`, `furatena/catalog/static_provenance.py:199` |
-| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:1318`, `furatena/catalog/static_export.py:195`, `furatena/catalog/static_export.py:484`, `furatena/catalog/static_export.py:492`, `furatena/catalog/studio_preview.py:67`, `furatena/cli/commands/pdf.py:27`, `furatena/cli/commands/serve.py:48` |
+| `FURA_BASE_URL` | read, write | '', None | `furatena/catalog/seo.py:26`, `furatena/catalog/static_export.py:1341`, `furatena/catalog/static_export.py:195`, `furatena/catalog/static_export.py:484`, `furatena/catalog/static_export.py:492`, `furatena/catalog/studio_preview.py:67`, `furatena/cli/commands/pdf.py:27`, `furatena/cli/commands/serve.py:48` |
 | `FURA_BUILD_GIT_SHA` | read | '', None | `furatena/catalog/build_identity.py:88`, `furatena/catalog/content_deployment.py:338`, `furatena/catalog/content_deployment.py:604`, `furatena/catalog/content_deployment.py:721`, `furatena/catalog/content_refresh.py:515`, `furatena/catalog/operational_status.py:177`, `furatena/catalog/preview_security.py:141` |
 | `FURA_CHANNEL` | read, write | 'latest', None | `furatena/catalog/versions.py:39`, `furatena/cli/commands/serve.py:46` |
 | `FURA_CONTENT_GITHUB_TOKEN` | read | '' | `furatena/catalog/content_deployment.py:799`, `furatena/catalog/studio_preview.py:43` |
@@ -1140,7 +1140,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_CONTENT_STATE_ROOT` | read | '/data/furatena' | `furatena/catalog/build_identity.py:36`, `furatena/cli/commands/content.py:124` |
 | `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:98`, `furatena/catalog/docs_app.py:302` |
 | `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:267` |
-| `FURA_EXPORT_WORKERS` | read | '' | `furatena/catalog/static_export.py:1198` |
+| `FURA_EXPORT_WORKERS` | read | '' | `furatena/catalog/static_export.py:1221` |
 | `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:63` |
 | `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/build.py:338`, `furatena/cli/commands/build.py:67`, `furatena/cli/commands/serve.py:62` |
 | `FURA_GITHUB_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:156` |

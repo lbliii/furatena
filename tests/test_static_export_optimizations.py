@@ -791,3 +791,112 @@ def test_exported_assets_are_independent_even_when_cloning_is_unavailable(tmp_pa
     assert fallback.read_bytes() == b"original"
     atomic_directory.copy_asset(source, clone)
     assert clone.read_bytes() == b"changed"
+
+
+def test_body_edits_reuse_only_verified_unchanged_locales(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from furatena.catalog import static_export
+    from furatena.cli.main import main
+
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "docs.yaml").write_text("""\
+site:
+  name: Localized test
+theme:
+  use: vanilla
+  id: furatena
+mounts:
+  - id: docs
+    label: Docs
+    content_root: content
+    default: true
+i18n:
+  default_language: en
+  languages:
+    - {code: en, name: English}
+    - {code: fr, name: French}
+""")
+    en = site / "content/docs/start.md"
+    fr = site / "content/_locale/fr/docs/start.md"
+    for file, lang in ((en, "en"), (fr, "fr")):
+        file.parent.mkdir(parents=True)
+        (file.parents[1] / "_index.md").write_text(
+            f"---\ntitle: Home {lang}\nlang: {lang}\n---\n\nWelcome.\n"
+        )
+        file.write_text(
+            f"---\ntitle: Start {lang}\nlang: {lang}\ntranslation_key: docs/start\ndescription: Intro\n---\n\nFirst {lang} paragraph.\n"
+        )
+    args = ["--app-root", str(site), "build", "--base-path", "/manual"]
+    main([*args, "--full"])
+    files = [site / "public/fr" / name for name in ("catalog.json", "search.json")]
+    initial = [p.read_bytes() for p in files]
+    original_get = static_export._ExportClient.get
+
+    async def guard(self, url_path, *args, **kwargs):
+        assert url_path not in {"/fr/catalog.json", "/fr/search.json"}
+        return await original_get(self, url_path, *args, **kwargs)
+
+    en.write_text(en.read_text().replace("First", "Changed"))
+    with patch.object(static_export._ExportClient, "get", guard):
+        main([*args, "--incremental"])
+    assert [p.read_bytes() for p in files] == initial
+    fr.write_text(fr.read_text().replace("First", "Nouveau"))
+    main([*args, "--incremental"])
+    translated = [p.read_bytes() for p in files]
+    assert all(b"Nouveau" in body for body in translated)
+    # The reusable staging tree may be one publication behind. Preserve
+    # the intermediate French change after a new English change.
+    en.write_text(en.read_text().replace("Changed", "Again"))
+    main([*args, "--incremental"])
+    assert [p.read_bytes() for p in files] == translated
+    main([*args, "--full"])
+    assert [p.read_bytes() for p in files] == translated
+    files[0].write_bytes(b"damaged")
+    en.write_text(en.read_text().replace("Again", "Last"))
+    main([*args, "--incremental"])
+    assert [p.read_bytes() for p in files] == translated
+    fr.write_text(fr.read_text().replace("title: Start fr", "title: Different"))
+    main([*args, "--incremental"])
+    assert all(b"Different" in p.read_bytes() for p in files)
+
+
+def test_parallel_freeze_preserves_scores_and_aborts_failed_worker(tmp_path: Path) -> None:
+    from dataclasses import replace
+    from unittest.mock import patch
+
+    import pytest
+
+    from furatena.catalog import freeze
+    from furatena.cli.main import main
+
+    site = tmp_path / "docs-site"
+    main(["init", str(site), "--name", "Parallel catalog"])
+    options = freeze.FreezeCatalogOptions(
+        app_root=site,
+        repo_root=site,
+        docs_config=site / "docs.yaml",
+        output_dir=site / "frozen",
+        full_rebuild=True,
+        workers=1,
+    )
+
+    def projection() -> dict[str, bytes]:
+        return {
+            name: (options.output_dir / name).read_bytes()
+            for name in ("semantic.json", "semantic.tfidf", "search.json", "catalog.json")
+        }
+
+    freeze.freeze_catalog(options)
+    initial = projection()
+    parallel = replace(options, workers=2)
+    freeze.freeze_catalog(parallel)
+    assert projection() == initial
+    (site / "content/docs/change.md").write_text("---\ntitle: Change\n---\n\nDo not publish.")
+    with (
+        patch.object(freeze, "_write_semantic", side_effect=OSError("scoring failed")),
+        pytest.raises(OSError, match="scoring failed"),
+    ):
+        freeze.freeze_catalog(parallel)
+    assert projection() == initial

@@ -8,6 +8,7 @@ on:
       - pyproject.toml
       - .github/workflows/python-qualify.yml
       - scripts/qualified_python_dist.py
+      - scripts/benchmark_scale.py
   workflow_dispatch:
 
 permissions:
@@ -21,6 +22,8 @@ jobs:
   qualify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      candidate: ${{ steps.stage.outputs.artifact-id }}
     env:
       PYTHON_GIL: "0"
     steps:
@@ -66,6 +69,74 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Stage the tested distributions for scale checks
+        id: stage
+        uses: actions/upload-artifact@v4
+        with:
+          name: scale-input-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  scale:
+    needs: qualify
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [datadog, kubernetes]
+    env:
+      PYTHON_GIL: "0"
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          sync-args: --locked --group dev
+          cache-suffix: ${{ github.job }}
+      - name: Check out the fixed performance reference
+        uses: actions/checkout@v7.0.0
+        with:
+          ref: adaf3f0db620163c5be677697ac8d62036298dd4
+          path: build/scale-reference
+          sparse-checkout: src
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.qualify.outputs.candidate }}
+          path: dist/
+          merge-multiple: true
+      - name: Compare multilingual builds, edits and concurrent search
+        run: make ci-scale SCALE_SITE=${{ matrix.site }}
+      - name: Keep scale results even on regression
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scale-${{ matrix.site }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/scale-results/
+          if-no-files-found: error
+          retention-days: 30
+
+  seal:
+    needs: [qualify, scale]
+    runs-on: ubuntu-latest
+    env:
+      PYTHON_GIL: "0"
+    steps:
+      - uses: actions/checkout@v7.0.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-uv
+        with:
+          sync-args: --locked --group dev
+          cache-suffix: ${{ github.job }}
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.qualify.outputs.candidate }}
+          path: dist/
+          merge-multiple: true
       - name: Record exactly the distributions tested by this run
         run: |
           set -euo pipefail

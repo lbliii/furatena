@@ -955,6 +955,29 @@ def _search_projections(path: Path, site_url: str, localized: tuple[str, ...]) -
     return output
 
 
+def _locale_body_keys(
+    docs_app: DocsApp, localized: tuple[str, ...], digests: dict[str, str]
+) -> dict[str, str]:
+    """Identify each language's bodies across both generations of a verified edit."""
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for node in docs_app.catalog.nodes:
+        digest = digests.get(node.node_id)
+        if digest is None:
+            # Routes without standalone HTML can still contribute to a catalog.
+            digest = hashlib.sha256(node.body_md.encode()).hexdigest()
+        groups.setdefault(node.lang, []).append((node.node_id, digest))
+    keys = {
+        lang: hashlib.sha256(json.dumps(values).encode()).hexdigest()
+        for lang, values in groups.items()
+    }
+    return {
+        route: keys[lang]
+        for route in localized
+        if (lang := route.rsplit("/", 2)[-2]) in keys
+        and route.endswith(("/catalog.json", "/search.json"))
+    }
+
+
 def _i18n_sidecar_routes(docs_app: DocsApp) -> tuple[str, ...]:
     i18n = docs_app.config.i18n
     if not i18n.enabled:
@@ -1534,6 +1557,14 @@ async def _export_async(
                     else:
                         page_count += 1
 
+            # A verified body-only edit cannot change access, routing,
+            # relationships, headings or metadata. The spare tree can be
+            # two edits old, so compare every locale, not just the last edit.
+            body_keys = (
+                _locale_body_keys(docs_app, localized, digests)
+                if localized and options.local_receipt
+                else {}
+            )
             search_projections: dict[str, str] | None = None
             for url_path in sidecar_routes:
                 name = url_path.lstrip("/")
@@ -1552,6 +1583,17 @@ async def _export_async(
                     # The frozen bytes alone do not describe deployed links:
                     # a new renderer can change scoping without a source edit.
                     fp = _file_fingerprint(source) + "|" + renderer_fp
+                elif url_path in body_keys:
+                    fp = hashlib.sha256(
+                        repr(
+                            ("locale-body-v1", renderer_fp, url_path, body_keys[url_path])
+                        ).encode()
+                    ).hexdigest()
+                    route_fps[url_path] = fp
+                    # Store keys on full builds too, but only trust them when
+                    # the edit receipt and every staged output byte match.
+                    if verified is None:
+                        fp = None
                 elif url_path in localized and frozen_dir is not None:
                     # Localized projections use the complete public graph and
                     # their corresponding global sidecar. Never use this shortcut

@@ -16,6 +16,12 @@ for scheduling, not as enforced performance thresholds.
 | Agent | `make ci-agent` | MCP/resource lint, adapter parity, agent safety, and deterministic eval tests | None beyond `make install` | ~30 seconds |
 | Release | `make ci-release` | Clean wheel/sdist build, archive audit, and isolated install smoke | None beyond `make install` | ~3 minutes |
 
+The [large-site release checks](PERFORMANCE.md#large-site-release-checks)
+run with `make ci-scale SCALE_SITE=datadog` and `make ci-scale SCALE_SITE=kubernetes`
+during Python qualification. Each job downloads the same staged distribution
+by artifact ID and retains its benchmark report for 30 days, including on
+performance failures. Neither job has publishing permissions.
+
 Short aliases are available for `make fast`, `make contract`, `make coverage`, `make browser`,
 `make browser-smoke`, `make browser-authoring`, `make browser-responsive`, `make agent`, and `make ci-release`. The existing `make build` command remains a
 direct product build. Use `make ci-export` for the complete export CI lane.
