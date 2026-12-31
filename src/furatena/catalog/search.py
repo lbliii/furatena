@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -45,38 +44,59 @@ _STOP_WORDS = {
 }
 
 
+_SEP_RE = re.compile(r"[-_\s]+")
+_INSTALL_WORD_RE = re.compile(r"\binstallation\b")
+_CONFIG_WORD_RE = re.compile(r"\b(?:configure|configuration)\b")
+_GETTING_STARTED_RE = re.compile(r"\bgetting started\b")
+_QUICK_START_RE = re.compile(r"\bquick start\b")
+_HOW_QUERY_RE = re.compile(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+")
+_PIP_QUERY_RE = re.compile(r"^(?:python -m |uv )?pip install\b")
+_HTTP_METHOD_RE = re.compile(r"^(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE) /")
+_DOTTED_SYMBOL_RE = re.compile(r"\w+(?:\.\w+)+")
+_PIP_INSTALL_RE = re.compile(r"(?:^|\n)(?:python -m |uv )?pip install [a-z0-9]")
+_META_KEYS = ("keywords", "aliases", "summary", "source", "source_provider", "content_format")
+
+
 # Shared vocabulary with the static reader in fura-static-search.js.
 def _page_terms(text: str) -> str:
-    words = re.sub(r"[-_\s]+", " ", text).strip()
-    words = re.sub(r"\binstallation\b", "install", words)
-    words = re.sub(r"\b(?:configure|configuration)\b", "config", words)
-    words = re.sub(r"\bgetting started\b", "get started", words)
-    return re.sub(r"\bquick start\b", "quickstart", words)
+    words = _SEP_RE.sub(" ", text).strip()
+    words = _INSTALL_WORD_RE.sub("install", words)
+    words = _CONFIG_WORD_RE.sub("config", words)
+    words = _GETTING_STARTED_RE.sub("get started", words)
+    return _QUICK_START_RE.sub("quickstart", words)
 
 
 def _page_query(needle: str) -> str:
     """Keep the topic and any package qualifiers in a short navigation request."""
-    text = re.sub(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+", "", needle)
-    text = re.sub(r"^(?:python -m |uv )?pip install\b", "install", text.removesuffix("?"))
+    text = _HOW_QUERY_RE.sub("", needle)
+    text = _PIP_QUERY_RE.sub("install", text.removesuffix("?"))
     return _page_terms(text)
 
 
-@lru_cache(maxsize=4096)
 def _page_leaf(url: str) -> str:
     return _page_terms(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1].lower())
 
 
+def _page_match_precomputed(
+    leaf: str, is_http: bool, is_dotted: bool, title_l: str, target: str, target_words: tuple[str, ...]
+) -> int:
+    if not target or not leaf or is_http:
+        return 0
+    if leaf == target:
+        return 1 if is_dotted else 2
+    if leaf != "install" or leaf not in target_words:
+        return 0
+    words = _page_terms(title_l).split()
+    return 2 if all(word == leaf or word in words for word in target_words) else 0
+
+
 def _page_match(url: str, title: str, target: str) -> int:
     """Only the final route segment identifies the page, never the mount or host."""
-    if (
-        not target
-        or not url
-        or re.match(r"^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE) /", title)
-    ):
+    if not target or not url or _HTTP_METHOD_RE.match(title):
         return 0
     leaf = _page_leaf(url)
     if leaf == target:
-        return 1 if re.fullmatch(r"\w+(?:\.\w+)+", title) else 2
+        return 1 if _DOTTED_SYMBOL_RE.fullmatch(title) else 2
     if leaf != "install" or leaf not in target.split():
         return 0
     words = _page_terms(title.lower()).split()
@@ -127,9 +147,12 @@ def search_nodes(
     )
     # Keep fully qualified symbols intact. A module mentioned in a question
     # should outrank pages that merely share its package name.
-    symbols = set(re.findall(r"\w+(?:\.\w+)+", needle))
+    symbols = set(_DOTTED_SYMBOL_RE.findall(needle))
     # Single-word headings often name the task in noun form (install → installation).
     title_prefixes = tuple(term for term in terms if len(term) >= 5 and term.isalpha())
+    target_words = tuple(target.split()) if target else ()
+    target_padded = f" {target} " if " " in target else ""
+    check_pip = target in {"pip", "install"}
 
     selected_statuses = lifecycle_statuses(
         status=status,
@@ -150,6 +173,7 @@ def search_nodes(
         if node_status not in selected_statuses:
             continue
         title_l, desc_l, path_l, tag_l, body_l, toc_l = node._search_text_fields
+        leaf, is_http, is_dotted = node._search_route_fields
         # Metadata is mutable and callers can supply a different AST per request.
         meta_l = _metadata_text(node).lower()
         if not body_l:
@@ -159,24 +183,23 @@ def search_nodes(
             body_l = plain_text(node, document).lower()
 
         # Admit route-only matches before the lexical shortlist is truncated.
-        page = _page_match(node.url, node.title, target)
+        page = _page_match_precomputed(leaf, is_http, is_dotted, title_l, target, target_words)
         score = 32 * page
-        if not page and " " in target:
-            leaf = _page_leaf(node.url)
-            if leaf and f" {leaf} " in f" {target} ":
-                qualifier = f" {target} ".replace(f" {leaf} ", " ", 1).strip()
-                if any(_page_terms(item.text.lower()) == qualifier for item in node.toc):
-                    score += 24
-        if short_word and any(
-            needle in field and short_word.search(field)
-            for field in (title_l, desc_l, tag_l, toc_l, body_l)
+        if not page and target_padded and leaf and f" {leaf} " in target_padded:
+            qualifier = target_padded.replace(f" {leaf} ", " ", 1).strip()
+            if any(_page_terms(item.text.lower()) == qualifier for item in node.toc):
+                score += 24
+        if short_word and (
+            (needle in title_l and short_word.search(title_l))
+            or (needle in desc_l and short_word.search(desc_l))
+            or (needle in tag_l and short_word.search(tag_l))
+            or (needle in toc_l and short_word.search(toc_l))
+            or (needle in body_l and short_word.search(body_l))
         ):
             score += 48
-            if target == "pip" and _page_leaf(node.url) == "install":
+            if target == "pip" and leaf == "install":
                 score += 24
-        if target in {"pip", "install"} and re.search(
-            r"(?:^|\n)(?:python -m |uv )?pip install [a-z0-9]", body_l
-        ):
+        if check_pip and "pip install " in body_l and _PIP_INSTALL_RE.search(body_l):
             score += 16
         if title_l in symbols:
             score += 40
@@ -259,10 +282,15 @@ def search_nodes(
 
 
 def _metadata_text(node: DocNode) -> str:
+    meta = node.meta
+    if not meta:
+        return ""
     values: list[str] = []
-    for key in ("keywords", "aliases", "summary", "source", "source_provider", "content_format"):
-        values.extend(_flatten_meta(node.meta.get(key)))
-    return " ".join(values)
+    for key in _META_KEYS:
+        val = meta.get(key)
+        if val is not None:
+            values.extend(_flatten_meta(val))
+    return " ".join(values) if values else ""
 
 
 def _flatten_meta(value: object) -> list[str]:
