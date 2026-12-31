@@ -118,7 +118,7 @@ site:
           blurb: Compare eight library searches.
           icon: search
         - href: /agents/
-          label: Agent readiness
+          label: Agent Score (AFDocs)
           blurb: Check which sources an agent finds.
           icon: code
         - href: /product/editions/

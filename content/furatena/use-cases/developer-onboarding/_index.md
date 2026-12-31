@@ -56,4 +56,4 @@ uv run fura serve
 2. **Cite the exact step** Give the setup guide stable headings that search clients can cite.
 3. **Run it from scratch** Repeat the instructions in a clean checkout before you publish.
 
-[Agent readiness](/agents/) · [Get started](/start/)
+[Agent Score (AFDocs)](/agents/) · [Get started](/start/)

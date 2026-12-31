@@ -15,7 +15,7 @@ category: product
 - [Studio](/product/studio/) Review an edit alongside the instructions it changes. See how a revision moves from draft to review.
 - [Publishing](/platform/) Compare a guide in the browser with its Markdown and catalog entry.
 - [Editions](/product/editions/) Check the same command on a moving branch and two released versions.
-- [Agent readiness](/agents/) Inspect what a search returned and whether it included the expected source.
+- [Agent Score (AFDocs)](/agents/) Inspect what a search returned and whether it included the expected source.
 - [Search results from eight libraries](/proof/) Compare what came first before and after a change to search.
 
 ## Choose who runs your docs

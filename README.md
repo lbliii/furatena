@@ -1,4 +1,4 @@
-# [![Furatena](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://furatena.dev/)
+# [![Furatena — the docs platform your agent runs end to end](https://raw.githubusercontent.com/lbliii/furatena/main/app/brand/assets/readme.webp)](https://furatena.dev/)
 
 **Furatena is the docs platform your agent runs end to end: draft, publish, test, measure, and fix, with proof each step worked.** With your permission, your agent can do each of these steps through [MCP or the `fura` CLI](docs/AGENT_WORKFLOWS.md). Furatena previews changes before writing them and reports the results. One build produces a searchable website, Markdown copies of each page, `llms.txt`, and a catalog.
 
@@ -79,8 +79,7 @@ or [trace the published content back to its source](https://lbliii.github.io/lbl
 
 ## When to choose Furatena
 
-Fern and Mintlify are docs sites with AI added. Furatena is a docs system your
-agent works inside, from the first draft to later fixes. If you maintain
+Most docs tools add AI to a docs site. Furatena is a docs system your agent works inside. If you maintain
 separate jobs to publish a site, extract Markdown and index guides for search,
 Furatena builds all three together. Host the static files on GitHub Pages or run a
 live site with [Chirp](https://github.com/lbliii/chirp).
@@ -191,7 +190,7 @@ tests/         Catalog and runtime tests
 - [Author mutation threat model](docs/AUTHOR_MUTATION_THREAT_MODEL.md)
 - [Retrieval architecture](docs/RETRIEVAL_ARCHITECTURE.md)
 - [Agent workflows](docs/AGENT_WORKFLOWS.md) · [Verify a retrieval change](docs/AGENT_WORKFLOWS.md#verify-a-retrieval-change)
-- [Agent-readiness score operations](docs/AGENT_SCORE.md)
+- [Agent Score (AFDocs) operations](docs/AGENT_SCORE.md)
 - [CLI contract](docs/CLI_CONTRACT.md)
 - [HTTP QUERY prototype](docs/HTTP_QUERY.md)
 - [htmx 4 preview report](docs/HTMX4_PREVIEW.md)

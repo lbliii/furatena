@@ -130,7 +130,7 @@ Search for "Add a checkpoint" to find the guide. An agent can use the catalog to
 
 ## A docs system your agent works inside
 
-Fern and Mintlify are docs sites with AI added. In Furatena, your agent works on the docs themselves through MCP or the `fura` CLI. Furatena previews authoring changes by default and requires confirmation before writing.
+Most docs tools add AI to a docs site. Furatena is a docs system your agent works inside. In Furatena, your agent works on the docs themselves through MCP or the `fura` CLI. Furatena previews authoring changes by default and requires confirmation before writing.
 
 Bring existing docs from MDX or import a Hugo site. [See how migration works](/migration/).
 

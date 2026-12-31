@@ -78,4 +78,4 @@ temporary server for each review and static files for the public release.
 A paid, Furatena-operated service is planned for teams that want us to
 manage hosting and deployments.
 
-[Compare deployment options](/docs/operations/deployment-profiles/) · [Agent readiness](/agents/) · [Get started](/start/)
+[Compare deployment options](/docs/operations/deployment-profiles/) · [Agent Score (AFDocs)](/agents/) · [Get started](/start/)

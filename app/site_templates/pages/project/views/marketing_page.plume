@@ -72,7 +72,7 @@ input = true
   {% elif node.url == "/platform/" %}
   {{ story_header("publishing", "Product", "Publishing", "One Markdown source,", "every format.", node.description ?? "", "Compare outputs", "/docs/operations/build/") }}
   {% elif node.url == "/agents/" %}
-  {{ story_header("agents", "Product", "Agent readiness", "What did the", "agent actually find?", node.description ?? "", "Inspect the report", "/docs/operations/consume-agent-outputs/") }}
+  {{ story_header("agents", "Product", "Agent Score (AFDocs)", "What did the", "agent actually find?", node.description ?? "", "Inspect the report", "/docs/operations/consume-agent-outputs/") }}
   {% elif node.url == "/product/editions/" %}
   {{ story_header("editions", "Product", "Editions", "One product.", "Several right answers.", node.description ?? "", "Compare editions", "https://github.com/lbliii/furatena/blob/main/docs/EDITIONS.md") }}
   {% elif node.url == "/product/studio/" %}
