@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import multiprocessing
 import os
+import subprocess
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -399,20 +401,22 @@ def test_recovery_runbook_documents_lease_timeout_and_partial_write_repair() -> 
         assert contract in runbook
 
 
-def _abandon_deployment(root: str) -> None:
-    OperationLease(Path(root), "deployment").acquire()
-    os._exit(17)
-
-
 @pytest.mark.skipif(os.name != "posix", reason="POSIX process liveness")
 def test_dead_builder_does_not_block_redeployment(tmp_path: Path) -> None:
     root = tmp_path / "leases"
-    process = multiprocessing.get_context("spawn").Process(
-        target=_abandon_deployment, args=(str(root),)
-    )
-    process.start()
-    process.join(timeout=15)
-    assert process.exitcode == 17
+    # A fresh interpreter cannot import pytest's synthetic tests.* modules.
+    # Exit without unwinding the lease, as a killed builder would.
+    child = """
+import os
+import sys
+from pathlib import Path
+from furatena.catalog.operation_lease import OperationLease
+
+OperationLease(Path(sys.argv[1]), "deployment").acquire()
+os._exit(17)
+"""
+    process = subprocess.run([sys.executable, "-c", child, str(root)], timeout=15, check=False)
+    assert process.returncode == 17
     with OperationLease(root, "deployment", timeout_seconds=1) as recovered:
         assert recovered.owner()["pid"] == os.getpid()
 
