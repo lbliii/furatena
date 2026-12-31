@@ -149,7 +149,7 @@ preserve room for additional pages without changing the public prefix.
 | `route:GET /themes/{slug:path}` | [Theme showcase](/themes/) and its design recipes. |
 | `route:GET /platform.md` | Markdown for [Publishing](/platform/). |
 | `route:GET /platform/{slug:path}` | Publishing and [governed previews](/platform/governed-pr-previews/). |
-| `route:GET /agents.md` | Markdown for [Agent readiness](/agents/). |
+| `route:GET /agents.md` | Markdown for [Agent Score (AFDocs)](/agents/). |
 | `route:GET /agents/{slug:path}` | Retrieval examples and local MCP evidence. |
 | `route:GET /product/` | [Product overview](/product/) with links to the workflows. |
 | `route:GET /product.md` | Markdown index of product workflows. |

@@ -94,7 +94,7 @@ catalog:
 
 site:
   name: Furatena
-  tagline: Documentation you can test
+  tagline: The docs platform your agent runs end to end
   description: >
     Publish searchable documentation from Markdown and test what readers and AI agents find.
   mark: "𐂛"
@@ -119,7 +119,7 @@ site:
           blurb: Compare eight library searches.
           icon: search
         - href: /agents/
-          label: Agent readiness
+          label: Agent Score (AFDocs)
           blurb: Check which sources an agent finds.
           icon: code
         - href: /product/editions/

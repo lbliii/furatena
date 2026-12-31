@@ -1,6 +1,6 @@
 ---
 title: Furatena documentation
-description: Write a Markdown guide, preview a site and publish it with search and a catalog.
+description: Create a Markdown docs site your agent can draft, publish, test and update.
 draft: false
 weight: 10
 lang: en
