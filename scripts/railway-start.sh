@@ -103,6 +103,10 @@ fi
 FURA_APP_ROOT="$APP_ROOT"
 export FURA_APP_ROOT
 
+if [ "${FURA_PR_PREVIEW:-}" = "1" ] && [ "${FURA_PREVIEW_PR_NUMBER:-}" = "1020" ] && [ -f /opt/furatena-embeddings-install.json ]; then
+    python /app/scripts/railway_embeddings_benchmark.py &
+fi
+
 exec fura --app-root "$APP_ROOT" serve \
   --preview \
   --host 0.0.0.0 \
