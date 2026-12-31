@@ -88,7 +88,7 @@ class TestLandingSurface:
         (
             ("/product/testing/", "Test your docs", "What counts as a good result?"),
             ("/use-cases/release-checks/", "Catch a search regression", "Run the browser check"),
-            ("/platform/", "Publish a guide", "One edit travels with the page."),
+            ("/platform/", "One Markdown source,", "One edit travels with the page."),
             ("/agents/", "What did the", "Read the evidence behind a result."),
             ("/product/editions/", "One product.", "The command depends on the edition."),
             ("/product/studio/", "Review the change", "One instruction, before and after."),
@@ -110,7 +110,7 @@ class TestLandingSurface:
             ("/migration/", "Keep the guides.", "Account for the hard parts first."),
             ("/enterprise/", "Test the guide", "Two products share one network guide."),
             ("/start/", "Try Furatena", "Run the example catalog."),
-            ("/product/", "Write, test and publish your docs", "Review an edit"),
+            ("/product/", "Draft, publish, test, and fix your docs", "Review an edit"),
             ("/use-cases/", "Where do readers get stuck?", "Follow a new required field"),
             ("/proof/", "Can readers find the right guide?", "Inspect the published files"),
         ),

@@ -879,7 +879,13 @@ async def test_gilded_home_report_and_navigation() -> None:
             # Use the same destinations as the shipped reader regression tests.
             cases = json.loads((REPO / "tests/fixtures/reader-questions.json").read_text())
             cases.pop("furatena")
-            await page.get_by_role("link", name="Try a question", exact=True).click()
+            await (
+                page.locator(".valley-links")
+                .get_by_role("link", name="Get started", exact=True)
+                .click()
+            )
+            assert urlsplit(page.url).path == "/docs/get-started/"
+            await page.goto(ORIGIN + "/#reader-questions")
             proof = page.locator("#reader-questions")
             await expect(proof.get_by_role("radio")).to_have_count(len(cases))
             await expect(proof.locator("#case-kida")).to_be_checked()

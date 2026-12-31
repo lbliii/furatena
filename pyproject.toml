@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "furatena"
 version = "0.10.2"
-description = "Hypermedia documentation catalog for Chirp — live graph, dual IR, fura CLI"
+description = "The docs platform your agent runs end to end."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 license = "MIT"
