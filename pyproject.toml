@@ -53,6 +53,11 @@ woff2 = [
 formats = [
     "docutils>=0.21",
 ]
+embeddings = [
+    "onnxruntime>=1.20",
+    "tokenizers>=0.20,<1",
+    "numpy>=2.0",
+]
 dev = [
     "brotlicffi>=1.2.1.0",
     "docutils>=0.21",
