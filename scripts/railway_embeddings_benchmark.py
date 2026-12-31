@@ -137,7 +137,7 @@ def install() -> None:
     env_path = Path("/opt/venv")
     before = size(env_path)
     started = time.perf_counter()
-    subprocess.run(
+    proc = subprocess.run(
         [
             "uv",
             "sync",
@@ -150,19 +150,41 @@ def install() -> None:
             "--extra",
             "embeddings",
         ],
-        check=True,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     elapsed = time.perf_counter() - started
+    print(proc.stdout, end="", flush=True)
+    print(proc.stderr, end="", file=sys.stderr, flush=True)
     after = size(env_path)
-    emit(
-        INSTALL,
-        {
-            "environment_before_bytes": before,
-            "environment_after_bytes": after,
-            "added_environment_bytes": after - before,
-            "install_seconds": round(elapsed, 3),
-        },
-    )
+    data: dict[str, Any] = {
+        "environment_before_bytes": before,
+        "environment_after_bytes": after,
+        "added_environment_bytes": after - before,
+        "install_seconds": round(elapsed, 3),
+    }
+    if proc.returncode:
+        # Keep the preview available so the failed measurement can report its cause.
+        categories = [
+            marker
+            for marker in (
+                "No solution found",
+                "Building",
+                "lockfile",
+                "Permission denied",
+                "network",
+                "No space left",
+                "Failed to download",
+                "Failed to build",
+            )
+            if marker.lower() in proc.stderr.lower()
+        ]
+        data["error"] = "installation failed"
+        data["exit_code"] = proc.returncode
+        data["error_categories"] = categories
+    emit(INSTALL, data)
+    INSTALL.chmod(0o644)
 
 
 def main() -> None:
@@ -188,6 +210,11 @@ def main() -> None:
     if INSTALL.is_file():
         out["install"] = json.loads(INSTALL.read_text(encoding="utf-8"))
     emit(RESULT, out)
+    if isinstance(out.get("install"), dict) and out["install"].get("error"):
+        out["state"] = "failed"
+        out["error"] = "InstallationError"
+        emit(RESULT, out)
+        return
     time.sleep(15)
     try:
         with tempfile.TemporaryDirectory(prefix="furatena-embeddings-") as td:
