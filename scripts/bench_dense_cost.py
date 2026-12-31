@@ -19,7 +19,9 @@ def rss_mb() -> float:
     return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024 * 1024), 1)
 
 
-def measure_build(site_name: str, site_dir: Path, model_name: str, sample_limit: int | None = None) -> dict:
+def measure_build(
+    site_name: str, site_dir: Path, model_name: str, sample_limit: int | None = None
+) -> dict:
     cfg = load_docs_config(site_dir / "docs.yaml")
     t0 = time.perf_counter()
     cat = DocCatalog(site_dir / "content", autodoc=False, i18n_config=cfg.i18n)
@@ -118,4 +120,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

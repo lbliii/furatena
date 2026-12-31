@@ -77,7 +77,12 @@ def test_dense_snapshot_round_trip_and_cutoff(tmp_path: Path) -> None:
         for n in nodes
     ]
     meta = EmbeddingProviderMetadata(
-        id="test-dense", version="1", kind="local", model="toy-4d", deterministic=True, external=False
+        id="test-dense",
+        version="1",
+        kind="local",
+        model="toy-4d",
+        deterministic=True,
+        external=False,
     )
     vecs = np.array([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]], dtype=np.float32)
 
@@ -88,13 +93,17 @@ def test_dense_snapshot_round_trip_and_cutoff(tmp_path: Path) -> None:
             return np.array([0.0, 0.0, 1.0, 0.0], dtype=np.float32)
         return np.array([0.0, 0.99, 0.0, 0.0], dtype=np.float32)
 
-    idx = DenseVectorIndex(chunks, vecs, provider=meta, encode_query=encode, min_score=0.5, license_name="Apache-2.0")
+    idx = DenseVectorIndex(
+        chunks, vecs, provider=meta, encode_query=encode, min_score=0.5, license_name="Apache-2.0"
+    )
     snap = idx.save_snapshot(tmp_path)
     assert snap.schema_version == SNAPSHOT_SCHEMA_VERSION
     assert snap.dimensions == 4
     assert snap.quantization == "float16"
 
-    loaded = DenseVectorIndex.load_snapshot(tmp_path, chunks, provider=meta, encode_query=encode, min_score=0.5)
+    loaded = DenseVectorIndex.load_snapshot(
+        tmp_path, chunks, provider=meta, encode_query=encode, min_score=0.5
+    )
     assert loaded is not None
     assert loaded.search("how do I add a request hook?")[0].chunk.url == "/docs/middleware/"
     assert loaded.search("how to bake sourdough bread") == []
@@ -102,4 +111,3 @@ def test_dense_snapshot_round_trip_and_cutoff(tmp_path: Path) -> None:
     hits = blend_keyword_and_dense(nodes, loaded, "app.add_middleware")
     assert hits and hits[0].node.url == "/docs/middleware/"
     assert blend_keyword_and_dense(nodes, loaded, "how to bake sourdough bread") == []
-

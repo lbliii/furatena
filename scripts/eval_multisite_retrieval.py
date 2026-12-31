@@ -72,7 +72,14 @@ def score_run(queries: list[dict[str, Any]], retrieve_fn) -> dict[str, Any]:
                 if hit_rank <= 3:
                     r3_hits += 1
             else:
-                misses.append({"q": item["q"], "kind": item["kind"], "got": urls[:3], "expected": list(expected)})
+                misses.append(
+                    {
+                        "q": item["q"],
+                        "kind": item["kind"],
+                        "got": urls[:3],
+                        "expected": list(expected),
+                    }
+                )
         else:
             neg_total += 1
             if urls:
@@ -108,8 +115,12 @@ def main() -> None:
     for site_name, site_dir in SITE_PATHS.items():
         queries = bench["sites"][site_name]
         t_cat0 = time.perf_counter()
-        cfg = load_docs_config(site_dir / 'docs.yaml')
-        content_dir = (site_dir.parent / 'content' / 'furatena') if site_name == 'furatena' else (site_dir / 'content')
+        cfg = load_docs_config(site_dir / "docs.yaml")
+        content_dir = (
+            (site_dir.parent / "content" / "furatena")
+            if site_name == "furatena"
+            else (site_dir / "content")
+        )
         catalog = DocCatalog(content_dir, autodoc=False, i18n_config=cfg.i18n)
         t_cat = time.perf_counter() - t_cat0
         nodes = list(catalog.nodes)
@@ -163,15 +174,23 @@ def main() -> None:
                     seen_u.append(u)
             return seen_u
 
-        kw_res = score_run(queries, lambda q, n=eval_nodes: dedup_urls(search_nodes(n, q, limit=10), True))
+        kw_res = score_run(
+            queries, lambda q, n=eval_nodes: dedup_urls(search_nodes(n, q, limit=10), True)
+        )
         tfidf_res = score_run(queries, lambda q, i=tfidf_idx: dedup_urls(i.search(q, limit=40)))
         minilm_res = score_run(queries, lambda q, i=idx_minilm: dedup_urls(i.search(q, limit=40)))
         e5_res = score_run(queries, lambda q, i=idx_e5: dedup_urls(i.search(q, limit=40)))
         blend_minilm_res = score_run(
-            queries, lambda q, n=eval_nodes, i=idx_minilm: dedup_urls(blend_keyword_and_dense(n, i, q, limit=10), True)
+            queries,
+            lambda q, n=eval_nodes, i=idx_minilm: dedup_urls(
+                blend_keyword_and_dense(n, i, q, limit=10), True
+            ),
         )
         blend_e5_res = score_run(
-            queries, lambda q, n=eval_nodes, i=idx_e5: dedup_urls(blend_keyword_and_dense(n, i, q, limit=10), True)
+            queries,
+            lambda q, n=eval_nodes, i=idx_e5: dedup_urls(
+                blend_keyword_and_dense(n, i, q, limit=10), True
+            ),
         )
         ollama_res = score_run(queries, lambda q, i=idx_ol: dedup_urls(i.search(q, limit=40)))
 
@@ -180,16 +199,30 @@ def main() -> None:
         if site_name == "kubernetes":
             non_en_q = [q for q in queries if q.get("lang") not in (None, "en") and q["expected"]]
             k8s_non_en = {
-                "keyword": score_run(non_en_q, lambda q, n=eval_nodes: dedup_urls(search_nodes(n, q, limit=10), True)),
-                "minilm": score_run(non_en_q, lambda q, i=idx_minilm: dedup_urls(i.search(q, limit=40))),
-                "e5_small": score_run(non_en_q, lambda q, i=idx_e5: dedup_urls(i.search(q, limit=40))),
+                "keyword": score_run(
+                    non_en_q, lambda q, n=eval_nodes: dedup_urls(search_nodes(n, q, limit=10), True)
+                ),
+                "minilm": score_run(
+                    non_en_q, lambda q, i=idx_minilm: dedup_urls(i.search(q, limit=40))
+                ),
+                "e5_small": score_run(
+                    non_en_q, lambda q, i=idx_e5: dedup_urls(i.search(q, limit=40))
+                ),
                 "blended_minilm": score_run(
-                    non_en_q, lambda q, n=eval_nodes, i=idx_minilm: dedup_urls(blend_keyword_and_dense(n, i, q, limit=10), True)
+                    non_en_q,
+                    lambda q, n=eval_nodes, i=idx_minilm: dedup_urls(
+                        blend_keyword_and_dense(n, i, q, limit=10), True
+                    ),
                 ),
                 "blended_e5": score_run(
-                    non_en_q, lambda q, n=eval_nodes, i=idx_e5: dedup_urls(blend_keyword_and_dense(n, i, q, limit=10), True)
+                    non_en_q,
+                    lambda q, n=eval_nodes, i=idx_e5: dedup_urls(
+                        blend_keyword_and_dense(n, i, q, limit=10), True
+                    ),
                 ),
-                "ollama_nomic": score_run(non_en_q, lambda q, i=idx_ol: dedup_urls(i.search(q, limit=40))),
+                "ollama_nomic": score_run(
+                    non_en_q, lambda q, i=idx_ol: dedup_urls(i.search(q, limit=40))
+                ),
             }
 
         results["sites"][site_name] = {
@@ -201,7 +234,9 @@ def main() -> None:
             "minilm_build_s": round(t_m, 3),
             "e5_build_s": round(t_e, 3),
             "ollama_build_s": round(t_ol, 3),
-            "minilm_snapshot_kb": round((snap_minilm / "dense-embeddings.f16").stat().st_size / 1024, 1),
+            "minilm_snapshot_kb": round(
+                (snap_minilm / "dense-embeddings.f16").stat().st_size / 1024, 1
+            ),
             "methods": {
                 "keyword": kw_res,
                 "tfidf_semantic": tfidf_res,
@@ -224,15 +259,25 @@ def main() -> None:
 
     # Overall macro/micro summary across all 10 sites
     overall: dict[str, Any] = {}
-    for method in ["keyword", "tfidf_semantic", "minilm", "e5_small", "blended_minilm", "blended_e5", "ollama_nomic"]:
+    for method in [
+        "keyword",
+        "tfidf_semantic",
+        "minilm",
+        "e5_small",
+        "blended_minilm",
+        "blended_e5",
+        "ollama_nomic",
+    ]:
         pos = sum(results["sites"][s]["methods"][method]["pos_total"] for s in SITE_PATHS)
         neg = sum(results["sites"][s]["methods"][method]["neg_total"] for s in SITE_PATHS)
         r3 = sum(
-            results["sites"][s]["methods"][method]["recall_at_3"] * results["sites"][s]["methods"][method]["pos_total"]
+            results["sites"][s]["methods"][method]["recall_at_3"]
+            * results["sites"][s]["methods"][method]["pos_total"]
             for s in SITE_PATHS
         )
         mrr = sum(
-            results["sites"][s]["methods"][method]["mrr"] * results["sites"][s]["methods"][method]["pos_total"]
+            results["sites"][s]["methods"][method]["mrr"]
+            * results["sites"][s]["methods"][method]["pos_total"]
             for s in SITE_PATHS
         )
         fhr = sum(
@@ -263,13 +308,19 @@ def main() -> None:
                 hits = search_nodes(nodes, item["q"], limit=3)
                 blob = " ".join(f"{h.node.title} {h.node.body_md[:1500]}" for h in hits).lower()
             else:
-                hits = blend_keyword_and_dense(nodes, site_minilm_cache[item["site"]], item["q"], limit=3)
+                hits = blend_keyword_and_dense(
+                    nodes, site_minilm_cache[item["site"]], item["q"], limit=3
+                )
                 blob = " ".join(f"{h.node.title} {h.node.body_md[:1500]}" for h in hits).lower()
             ok = any(tok.lower() in blob for tok in item["must_contain_any"])
             if ok:
                 passed += 1
             details.append({"site": item["site"], "q": item["q"], "ok": ok})
-        results["task_qa"][mode] = {"passed": passed, "total": len(bench["task_qa"]), "details": details}
+        results["task_qa"][mode] = {
+            "passed": passed,
+            "total": len(bench["task_qa"]),
+            "details": details,
+        }
 
     results["peak_rss_mb"] = rss_mb()
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
@@ -287,4 +338,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -116,7 +116,9 @@ def _chunk_fingerprint(chunks: Sequence[DocChunk]) -> str:
     digest = hashlib.sha256()
     for chunk in chunks:
         digest.update(
-            "\0".join((chunk.chunk_id, chunk.node_id, chunk.url, chunk.title, chunk.heading, chunk.text)).encode("utf-8")
+            "\0".join(
+                (chunk.chunk_id, chunk.node_id, chunk.url, chunk.title, chunk.heading, chunk.text)
+            ).encode("utf-8")
         )
         digest.update(b"\n")
     return digest.hexdigest()
@@ -220,11 +222,7 @@ class DenseVectorIndex:
         directory.mkdir(parents=True, exist_ok=True)
         vec_path = directory / "dense-embeddings.f16"
         meta_path = directory / "dense-embeddings.meta.json"
-        raw = (
-            self._vectors.astype(np.float16).tobytes()
-            if self._vectors is not None
-            else b""
-        )
+        raw = self._vectors.astype(np.float16).tobytes() if self._vectors is not None else b""
         vec_path.write_bytes(raw)
         meta = DenseSnapshotMetadata(
             schema_version=SNAPSHOT_SCHEMA_VERSION,
@@ -258,8 +256,10 @@ class DenseVectorIndex:
         if not meta_path.is_file() or not vec_path.is_file():
             return None
         try:
-            meta = DenseSnapshotMetadata.from_dict(json.loads(meta_path.read_text(encoding="utf-8")))
-        except (OSError, ValueError, KeyError, TypeError):
+            meta = DenseSnapshotMetadata.from_dict(
+                json.loads(meta_path.read_text(encoding="utf-8"))
+            )
+        except OSError, ValueError, KeyError, TypeError:
             return None
         if (
             meta.schema_version != SNAPSHOT_SCHEMA_VERSION
@@ -332,7 +332,9 @@ class OnnxMultilingualProvider:
         intra_threads: int = 4,
     ) -> None:
         if model_name not in SUPPORTED_ONNX_MODELS:
-            raise ValueError(f"Unsupported ONNX model: {model_name!r}")
+            raise ValueError(
+                f"Unsupported ONNX embedding model {model_name!r}; choose a supported built-in model."
+            )
         self.spec = SUPPORTED_ONNX_MODELS[model_name]
         self.cache_dir = cache_dir
         self.min_score = self.spec.default_min_score if min_score is None else min_score
@@ -367,7 +369,9 @@ class OnnxMultilingualProvider:
         model_path, tok_path = _ensure_onnx_files(self.spec, self.cache_dir)
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = self.intra_threads
-        self._session = ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
+        self._session = ort.InferenceSession(
+            str(model_path), sess_options=opts, providers=["CPUExecutionProvider"]
+        )
         self._input_names = tuple(i.name for i in self._session.get_inputs())
         tok = Tokenizer.from_file(str(tok_path))
         tok.enable_truncation(max_length=self.spec.max_length)
@@ -404,7 +408,9 @@ class OnnxMultilingualProvider:
         documents: Mapping[str, Any] | None = None,
         snapshot_dir: Path | None = None,
     ) -> DenseVectorIndex:
-        base = EmbeddingIndex.from_nodes(nodes, documents=dict(documents) if documents is not None else None)
+        base = EmbeddingIndex.from_nodes(
+            nodes, documents=dict(documents) if documents is not None else None
+        )
         chunks = base.chunks
         if snapshot_dir is not None:
             loaded = DenseVectorIndex.load_snapshot(
@@ -489,7 +495,9 @@ class OpenAICompatibleEmbeddingProvider:
         documents: Mapping[str, Any] | None = None,
         snapshot_dir: Path | None = None,
     ) -> DenseVectorIndex:
-        base = EmbeddingIndex.from_nodes(nodes, documents=dict(documents) if documents is not None else None)
+        base = EmbeddingIndex.from_nodes(
+            nodes, documents=dict(documents) if documents is not None else None
+        )
         chunks = base.chunks
         if snapshot_dir is not None:
             loaded = DenseVectorIndex.load_snapshot(
@@ -542,7 +550,9 @@ def blend_keyword_and_dense(
         return []
     cutoff = dense_index.min_score if dense_min_score is None else dense_min_score
     kw_hits: list[SearchHit] = search_nodes(nodes, query, limit=max(limit * 3, 24))
-    raw_dense: list[SemanticHit] = dense_index.search(query, limit=max(limit * 6, 60), min_score=-1.0)
+    raw_dense: list[SemanticHit] = dense_index.search(
+        query, limit=max(limit * 6, 60), min_score=-1.0
+    )
     strong_dense = [h for h in raw_dense if h.score >= cutoff]
 
     has_symbol = bool(_DOTTED_SYMBOL_RE.search(query))
@@ -553,9 +563,8 @@ def blend_keyword_and_dense(
         hay = f"{kw_hits[0].node.title} {kw_hits[0].node.description} {kw_hits[0].node.body_md[:2000]}".lower()
         top_kw_cov = sum(1 for t in set(q_tokens) if t in hay) / len(set(q_tokens))
     strong_kw = (
-        (top_kw_score >= keyword_strong_score and (len(q_tokens) <= 2 or top_kw_cov >= 0.45))
-        or (has_symbol and top_kw_score >= 20.0)
-    )
+        top_kw_score >= keyword_strong_score and (len(q_tokens) <= 2 or top_kw_cov >= 0.45)
+    ) or (has_symbol and top_kw_score >= 20.0)
 
     if not strong_dense and not strong_kw:
         return []
@@ -580,7 +589,11 @@ def blend_keyword_and_dense(
         k_score = k_entry[1].score if k_entry else 0.0
         d_score = d_entry[1].score if d_entry else 0.0
 
-        if d_entry is None and k_score < keyword_strong_score and not (has_symbol and k_score >= 20.0):
+        if (
+            d_entry is None
+            and k_score < keyword_strong_score
+            and not (has_symbol and k_score >= 20.0)
+        ):
             continue
 
         rrf = 0.0
@@ -592,7 +605,9 @@ def blend_keyword_and_dense(
             rrf += 0.03 * math.log1p(k_score)
 
         source = "both" if (k_entry and d_entry) else ("keyword" if k_entry else "dense")
-        snippet = k_entry[1].snippet if k_entry else (d_entry[1].chunk.text[:240] if d_entry else "")
+        snippet = (
+            k_entry[1].snippet if k_entry else (d_entry[1].chunk.text[:240] if d_entry else "")
+        )
         blended.append(
             BlendedHit(
                 node=node,
@@ -606,4 +621,3 @@ def blend_keyword_and_dense(
 
     blended.sort(key=lambda h: (-h.score, -h.dense_score, -h.keyword_score))
     return blended[:limit]
-
