@@ -149,7 +149,6 @@ def install() -> None:
             "woff2",
             "--extra",
             "embeddings",
-            "--no-build",
         ],
         check=True,
     )
