@@ -1,0 +1,1805 @@
+{
+  "sites": {
+    "rosettes": [
+      {
+        "q": "how does the tokenizer split source code into pieces",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/architecture/"
+        ]
+      },
+      {
+        "q": "is it safe to highlight code concurrently in multiple threads",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/thread-safety/"
+        ]
+      },
+      {
+        "q": "how fast is syntax highlighting compared to pygments",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/comparison/",
+          "/docs/about/performance/"
+        ]
+      },
+      {
+        "q": "how do I render colored code snippets in a terminal",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/formatters/terminal/"
+        ]
+      },
+      {
+        "q": "how do I generate HTML markup for highlighted code",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/formatters/html/"
+        ]
+      },
+      {
+        "q": "how can I write my own output formatter for tokens",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/extending/custom-formatter/",
+          "/docs/extending/"
+        ]
+      },
+      {
+        "q": "how do I define custom syntax color themes",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/extending/custom-palettes/"
+        ]
+      },
+      {
+        "q": "how do I install this package using uv or pip",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/get-started/installation/"
+        ]
+      },
+      {
+        "q": "rosettes null formatter plain text",
+        "kind": "symbol",
+        "expected": [
+          "/docs/formatters/null/"
+        ]
+      },
+      {
+        "q": "raw tokens api",
+        "kind": "symbol",
+        "expected": [
+          "/docs/extending/raw-tokens/",
+          "/api/"
+        ]
+      },
+      {
+        "q": "rosettes html formatter",
+        "kind": "symbol",
+        "expected": [
+          "/docs/formatters/html/"
+        ]
+      },
+      {
+        "q": "rosettes bengal stack ecosystem",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/ecosystem/"
+        ]
+      },
+      {
+        "q": "how to bake sourdough bread with wild yeast",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "configure kubernetes ingress tls certificates",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "postgresql vacuum analyze autovacuum tuning",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "react useEffect cleanup websocket subscription",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "rosettes graphql federation schema stitching",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "rosettes stripe webhook signature verification",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "rosettes docker compose redis cluster",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "rosettes oauth2 pkce token refresh",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "patitas": [
+      {
+        "q": "how does markdown get converted into HTML nodes",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/architecture/",
+          "/docs/about/"
+        ]
+      },
+      {
+        "q": "can I parse markdown files in parallel across threads",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/thread-safety/"
+        ]
+      },
+      {
+        "q": "how do I add callout boxes like notes and warnings",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/directives/admonition/"
+        ]
+      },
+      {
+        "q": "how do I make collapsible accordion sections in markdown",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/directives/dropdown/"
+        ]
+      },
+      {
+        "q": "how do I display tabbed code examples",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/directives/tabs/"
+        ]
+      },
+      {
+        "q": "how do I save the parsed syntax tree as JSON",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/extending/serialization/"
+        ]
+      },
+      {
+        "q": "how do I compute differences between two markdown trees",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/extending/diffing/"
+        ]
+      },
+      {
+        "q": "how do I turn on tables and task lists",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/extending/plugins/"
+        ]
+      },
+      {
+        "q": "patitas custom directives",
+        "kind": "symbol",
+        "expected": [
+          "/docs/extending/custom-directives/",
+          "/docs/directives/"
+        ]
+      },
+      {
+        "q": "patitas export CommonMark",
+        "kind": "symbol",
+        "expected": [
+          "/docs/directives/export/"
+        ]
+      },
+      {
+        "q": "patitas compact cards steps tabs",
+        "kind": "symbol",
+        "expected": [
+          "/docs/directives/compact/"
+        ]
+      },
+      {
+        "q": "patitas benchmark performance",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/performance/",
+          "/docs/about/comparison/"
+        ]
+      },
+      {
+        "q": "best espresso grind size for dark roast beans",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "terraform aws eks node group autoscaling",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "ffmpeg convert mkv to mp4 h265 hardware encoding",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "swiftui navigationstack deep linking ios",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "patitas stripe subscription billing webhooks",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "patitas kafka consumer group rebalance",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "patitas kubernetes helm chart values",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "patitas pytorch cuda distributed data parallel",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "chirp": [
+      {
+        "q": "why does this web framework return HTML instead of JSON",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/philosophy/",
+          "/docs/about/core-concepts/hypermedia-model/",
+          "/docs/about/"
+        ]
+      },
+      {
+        "q": "how do I validate routes and templates when the server boots",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/core-concepts/contracts/",
+          "/docs/about/architecture/"
+        ]
+      },
+      {
+        "q": "how do startup and shutdown lifecycle hooks work",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/core-concepts/app-lifecycle/"
+        ]
+      },
+      {
+        "q": "how do I configure application settings from environment variables",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/core-concepts/configuration/"
+        ]
+      },
+      {
+        "q": "how does request middleware wrap handlers",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/build-apps/request-pipeline/overview/"
+        ]
+      },
+      {
+        "q": "how do I load SQL query results into python dataclasses",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/build-apps/forms-data/database/"
+        ]
+      },
+      {
+        "q": "what features are intentionally out of scope",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/non-goals/"
+        ]
+      },
+      {
+        "q": "is the framework safe under free-threaded python",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/thread-safety/"
+        ]
+      },
+      {
+        "q": "AppConfig environment variables",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/core-concepts/configuration/"
+        ]
+      },
+      {
+        "q": "Document Catalog Protocol",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/document-catalog-protocol/"
+        ]
+      },
+      {
+        "q": "chirp return values",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/core-concepts/return-values/"
+        ]
+      },
+      {
+        "q": "chirp pages and navigation",
+        "kind": "symbol",
+        "expected": [
+          "/docs/build-apps/pages-navigation/"
+        ]
+      },
+      {
+        "q": "how to train a golden retriever puppy to fetch",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "blender uv unwrapping low poly game character",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "git rebase interactive squash commits",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "rust borrow checker lifetime elision rules",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "chirp kubernetes operator crd reconciliation",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "chirp tensorflow gpu mixed precision training",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "chirp graphql apollo client cache normalization",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "chirp ethereum solidity smart contract gas",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "kida": [
+      {
+        "q": "how does the template compiler turn markup into python code",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/architecture/",
+          "/docs/advanced/compiler/"
+        ]
+      },
+      {
+        "q": "can multiple threads render templates at the same time",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/thread-safety/"
+        ]
+      },
+      {
+        "q": "how do I inspect what variables a template needs before rendering",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/advanced/analysis/"
+        ]
+      },
+      {
+        "q": "how do I run untrusted templates safely in a sandbox",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/advanced/sandbox/",
+          "/docs/advanced/security/"
+        ]
+      },
+      {
+        "q": "how do I set content security policy nonces for scripts",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/advanced/csp/"
+        ]
+      },
+      {
+        "q": "how do I measure slow parts of template rendering",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/advanced/profiling/",
+          "/docs/about/performance/"
+        ]
+      },
+      {
+        "q": "how do I automatically format template files",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/advanced/formatter/"
+        ]
+      },
+      {
+        "q": "how do python 3.14 template strings work with kida",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/advanced/t-strings/"
+        ]
+      },
+      {
+        "q": "kida fmt formatter",
+        "kind": "symbol",
+        "expected": [
+          "/docs/advanced/formatter/"
+        ]
+      },
+      {
+        "q": "PEP 750 t-strings",
+        "kind": "symbol",
+        "expected": [
+          "/docs/advanced/t-strings/"
+        ]
+      },
+      {
+        "q": "scoped slots kida",
+        "kind": "symbol",
+        "expected": [
+          "/docs/advanced/scoped-slots/"
+        ]
+      },
+      {
+        "q": "worker auto-tuning kida",
+        "kind": "symbol",
+        "expected": [
+          "/docs/advanced/workers/"
+        ]
+      },
+      {
+        "q": "how to change oil filter on a honda civic",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "ansible playbook idempotent systemd service",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "excel vlookup vs index match pivot table",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "docker buildx multiarch arm64 linux",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "kida stripe payment intent refund webhook",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "kida elasticsearch inverted index shard allocation",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "kida kafka topic partition offset commit",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "kida mongodb aggregation pipeline lookup",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "pounce": [
+      {
+        "q": "how does the supervisor manage ASGI worker threads",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/architecture/",
+          "/docs/deployment/workers/"
+        ]
+      },
+      {
+        "q": "how do I enable HTTPS and HTTP/2 certificates",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/configuration/tls/"
+        ]
+      },
+      {
+        "q": "how do I turn on gzip or zstd response compression",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/deployment/compression/"
+        ]
+      },
+      {
+        "q": "how do I run the ASGI server behind nginx or a reverse proxy",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/deployment/production/"
+        ]
+      },
+      {
+        "q": "how do I deploy an ASGI app to Railway",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/deployment/railway/"
+        ]
+      },
+      {
+        "q": "how many workers should I configure for production",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/deployment/workers/"
+        ]
+      },
+      {
+        "q": "how does performance compare against uvicorn and granian",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/performance/",
+          "/docs/about/comparison/"
+        ]
+      },
+      {
+        "q": "how do I customize the terminal startup banner",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/configuration/display/"
+        ]
+      },
+      {
+        "q": "ServerConfig fields defaults",
+        "kind": "symbol",
+        "expected": [
+          "/docs/configuration/server-config/"
+        ]
+      },
+      {
+        "q": "pounce CLI flags",
+        "kind": "symbol",
+        "expected": [
+          "/docs/configuration/cli/"
+        ]
+      },
+      {
+        "q": "nogil free-threading patterns pounce",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/nogil-patterns/",
+          "/docs/about/thread-safety/"
+        ]
+      },
+      {
+        "q": "framework embedding pounce",
+        "kind": "symbol",
+        "expected": [
+          "/docs/deployment/embedding/"
+        ]
+      },
+      {
+        "q": "how to prune tomato plants for higher yield",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "unity shader graph dissolve effect hlsl",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "postgres pgvector hnsw index cosine distance",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "ios coredata cloudkit sync conflict resolution",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "pounce stripe checkout session webhook",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "pounce snowflake warehouse dbt incremental model",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "pounce react native expo push notifications",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "pounce solidity foundry fuzz testing",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "milo-cli": [
+      {
+        "q": "how does this CLI framework apply the Elm Architecture to terminal UIs",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/architecture/"
+        ]
+      },
+      {
+        "q": "how do I load and merge configuration files for a CLI",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/concepts/configuration/"
+        ]
+      },
+      {
+        "q": "how do I manage asynchronous background tasks in a terminal app",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/build-apps/sagas/",
+          "/docs/build-apps/commands-effects/"
+        ]
+      },
+      {
+        "q": "how do I build a multi-step interactive setup wizard",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/applied-tutorials/build-a-wizard/",
+          "/docs/build-apps/flows/"
+        ]
+      },
+      {
+        "q": "how does Milo compare with Typer and FastMCP",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/comparisons/"
+        ]
+      },
+      {
+        "q": "how do I handle application state updates in the terminal",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/build-apps/state/"
+        ]
+      },
+      {
+        "q": "how do I run side effects like file IO or HTTP calls",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/build-apps/commands-effects/"
+        ]
+      },
+      {
+        "q": "how do I build a simple counter TUI with kida",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/applied-tutorials/build-a-counter/"
+        ]
+      },
+      {
+        "q": "milo sagas async coordination",
+        "kind": "symbol",
+        "expected": [
+          "/docs/build-apps/sagas/"
+        ]
+      },
+      {
+        "q": "milo app lifecycle",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/concepts/app-lifecycle/"
+        ]
+      },
+      {
+        "q": "milo return values",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/concepts/return-values/"
+        ]
+      },
+      {
+        "q": "milo multi-screen flows",
+        "kind": "symbol",
+        "expected": [
+          "/docs/build-apps/flows/"
+        ]
+      },
+      {
+        "q": "how to season a cast iron skillet with flaxseed oil",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "aws lambda cold start snapstart java",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "webpack module federation microfrontends",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "guitar barre chord finger placement tips",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "milo kubernetes ingress cert-manager issuer",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "milo stripe billing portal customer id",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "milo graphql relay cursor pagination",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "milo pytorch lora fine tuning quantization",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "plume": [
+      {
+        "q": "how do pages separate content data from layout markup",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/pages/",
+          "/docs/format/"
+        ]
+      },
+      {
+        "q": "how can I tell which pages changed after editing a template",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/review/",
+          "/docs/graph/"
+        ]
+      },
+      {
+        "q": "how do I host Plume pages inside a Chirp server",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/hosting/"
+        ]
+      },
+      {
+        "q": "how do local interactive islands and python loaders work",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/preview/",
+          "/docs/interactions/"
+        ]
+      },
+      {
+        "q": "how do I inspect CLI diagnostics and builds",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/cli/",
+          "/docs/delivery/"
+        ]
+      },
+      {
+        "q": "how do I reverse a panel transition animation",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/motion/"
+        ]
+      },
+      {
+        "q": "how do I publish and deliver a built site",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/publishing/",
+          "/docs/delivery/"
+        ]
+      },
+      {
+        "q": "can a python rewrite preserve Next.js application behavior",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/replay/",
+          "/docs/research/",
+          "/docs/pressroom/"
+        ]
+      },
+      {
+        "q": "Plume Motion Studio",
+        "kind": "symbol",
+        "expected": [
+          "/docs/motion/"
+        ]
+      },
+      {
+        "q": "plume page format",
+        "kind": "symbol",
+        "expected": [
+          "/docs/format/",
+          "/docs/pages/"
+        ]
+      },
+      {
+        "q": "plume live updates",
+        "kind": "symbol",
+        "expected": [
+          "/docs/live/"
+        ]
+      },
+      {
+        "q": "plume get started render page",
+        "kind": "symbol",
+        "expected": [
+          "/docs/get-started/"
+        ]
+      },
+      {
+        "q": "how to tie a bowline knot for sailing",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "mysql innodb deadlock transaction isolation",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "kubernetes horizontal pod autoscaler custom metrics",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "adobe premiere pro lut color grading",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "plume stripe invoice webhook retry",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "plume kafka schema registry avro",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "plume terraform s3 backend state lock",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "plume solidity erc20 token minting",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "zoomies": [
+      {
+        "q": "how does a sans-IO QUIC protocol loop exchange packets",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/concepts/sans-io/",
+          "/docs/about/architecture/"
+        ]
+      },
+      {
+        "q": "how does Zoomies process HTTP/3 headers and stream data",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/concepts/http3/"
+        ]
+      },
+      {
+        "q": "how do I install bengal-zoomies with pip or uv",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/get-started/installation/"
+        ]
+      },
+      {
+        "q": "how do I parse a QUIC packet header in Python",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/get-started/quickstart/"
+        ]
+      },
+      {
+        "q": "how do I configure a QUIC client or server",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/reference/configuration/"
+        ]
+      },
+      {
+        "q": "how do I run an in-memory HTTP/3 client and server example",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/tutorials/client-server/"
+        ]
+      },
+      {
+        "q": "how do I build a simple QUIC echo server",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/tutorials/echo-server/"
+        ]
+      },
+      {
+        "q": "how does connection lifecycle state transition work",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/concepts/connection-lifecycle/"
+        ]
+      },
+      {
+        "q": "QuicConnection methods",
+        "kind": "symbol",
+        "expected": [
+          "/docs/reference/connection/"
+        ]
+      },
+      {
+        "q": "zoomies QUIC HTTP/3 events",
+        "kind": "symbol",
+        "expected": [
+          "/docs/reference/events/"
+        ]
+      },
+      {
+        "q": "bengal-zoomies free-threading",
+        "kind": "symbol",
+        "expected": [
+          "/docs/concepts/free-threading/"
+        ]
+      },
+      {
+        "q": "zoomies architecture datagram event",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/architecture/"
+        ]
+      },
+      {
+        "q": "how to make homemade ramen broth from pork bones",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "aws rds aurora read replica failover",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "figma auto layout constraints responsive frames",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "django orm select_related prefetch_related",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "zoomies stripe checkout payment intent",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "zoomies kubernetes daemonset node selector",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "zoomies graphql subscription websocket transport",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "zoomies pytorch flash attention kernel",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "furatena": [
+      {
+        "q": "why does Furatena model documentation as structured data",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/about/philosophy/",
+          "/docs/concepts/platform-proof/"
+        ]
+      },
+      {
+        "q": "how do I control sidebar ordering and search scope",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/authoring/navigation/"
+        ]
+      },
+      {
+        "q": "how do I link multiple documentation repositories together",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/concepts/federation/"
+        ]
+      },
+      {
+        "q": "how do I add callouts, cards and tabs in markdown",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/authoring/directives/"
+        ]
+      },
+      {
+        "q": "how do I set page frontmatter metadata in markdown",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/authoring/markdown/"
+        ]
+      },
+      {
+        "q": "how do authors review and publish edits safely",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/authoring/lifecycle-workflow/"
+        ]
+      },
+      {
+        "q": "how does the catalog graph connect pages and references",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/concepts/catalog-graph/"
+        ]
+      },
+      {
+        "q": "how does htmx update page regions without full reload",
+        "kind": "paraphrase",
+        "expected": [
+          "/docs/concepts/hypermedia-model/",
+          "/docs/concepts/views-and-shell/"
+        ]
+      },
+      {
+        "q": "Furatena Dual IR",
+        "kind": "symbol",
+        "expected": [
+          "/docs/concepts/dual-ir/"
+        ]
+      },
+      {
+        "q": "furatena content profiles",
+        "kind": "symbol",
+        "expected": [
+          "/docs/authoring/content-profiles/"
+        ]
+      },
+      {
+        "q": "furatena collections reading view",
+        "kind": "symbol",
+        "expected": [
+          "/docs/authoring/collections/"
+        ]
+      },
+      {
+        "q": "furatena chirp relationship",
+        "kind": "symbol",
+        "expected": [
+          "/docs/about/chirp-relationship/"
+        ]
+      },
+      {
+        "q": "how to remove red wine stain from wool carpet",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "unreal engine 5 nanite lumen global illumination",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "linux iptables nat masquerade port forwarding",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "pandas groupby rolling window exponential moving average",
+        "kind": "off_topic",
+        "expected": []
+      },
+      {
+        "q": "furatena stripe billing customer portal",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "furatena kafka streams ktable join",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "furatena solidity hardhat deploy script",
+        "kind": "lexical_trap",
+        "expected": []
+      },
+      {
+        "q": "furatena tensorflow lite android delegate",
+        "kind": "lexical_trap",
+        "expected": []
+      }
+    ],
+    "kubernetes": [
+      {
+        "q": "how do I roll out and update stateless replicas declaratively",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/workloads/controllers/deployment/"
+        ]
+      },
+      {
+        "q": "what are the control plane and worker components of a cluster",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/overview/components/"
+        ]
+      },
+      {
+        "q": "how do I expose a set of pods on a stable network endpoint",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/services-networking/service/"
+        ]
+      },
+      {
+        "q": "how do I store non-confidential key-value settings for containers",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/configuration/configmap/"
+        ]
+      },
+      {
+        "q": "how do I store passwords and tokens separately from container images",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/configuration/secret/"
+        ]
+      },
+      {
+        "q": "how do I route external HTTP and HTTPS traffic into cluster services",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/services-networking/ingress/"
+        ]
+      },
+      {
+        "q": "how do I provision durable storage that outlives a pod restart",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/storage/persistent-volumes/"
+        ]
+      },
+      {
+        "q": "how do startup containers run to completion before app containers start",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/workloads/pods/init-containers/"
+        ]
+      },
+      {
+        "q": "what phases does a pod go through from pending to succeeded",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/workloads/pods/pod-lifecycle/"
+        ]
+      },
+      {
+        "q": "what is a worker machine in a kubernetes cluster",
+        "kind": "paraphrase",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/architecture/nodes/"
+        ]
+      },
+      {
+        "q": "PersistentVolumeClaim storage",
+        "kind": "symbol",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/storage/persistent-volumes/"
+        ]
+      },
+      {
+        "q": "Pod Conditions status",
+        "kind": "symbol",
+        "lang": "en",
+        "expected": [
+          "/docs/concepts/workloads/pods/pod-condition/"
+        ]
+      },
+      {
+        "q": "如何以声明式方式更新和回滚无状态应用副本",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/workloads/controllers/deployment/"
+        ]
+      },
+      {
+        "q": "集群的控制平面和工作节点包含哪些组件",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/overview/components/"
+        ]
+      },
+      {
+        "q": "如何为一组 Pod 提供稳定的网络访问入口",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/services-networking/service/"
+        ]
+      },
+      {
+        "q": "如何将非机密配置以键值对形式注入容器",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/configuration/configmap/"
+        ]
+      },
+      {
+        "q": "如何安全地保存密码和令牌等敏感数据",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/configuration/secret/"
+        ]
+      },
+      {
+        "q": "如何把外部 HTTP 和 HTTPS 流量路由到集群服务",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/services-networking/ingress/"
+        ]
+      },
+      {
+        "q": "如何为容器提供在 Pod 重启后依然保留的持久化存储",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/storage/persistent-volumes/"
+        ]
+      },
+      {
+        "q": "在应用容器启动之前运行的初始化容器是什么",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/workloads/pods/init-containers/"
+        ]
+      },
+      {
+        "q": "Pod 从创建到终止经历哪些生命周期阶段",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/workloads/pods/pod-lifecycle/"
+        ]
+      },
+      {
+        "q": "什么是运行容器工作负载的工作机器节点",
+        "kind": "paraphrase",
+        "lang": "zh-cn",
+        "expected": [
+          "/zh-cn/docs/concepts/architecture/nodes/"
+        ]
+      },
+      {
+        "q": "ステートレスなアプリのレプリカを宣言的に更新・ロールアウトする方法",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/workloads/controllers/deployment/"
+        ]
+      },
+      {
+        "q": "クラスターのコントロールプレーンとワーカーの構成要素",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/overview/components/"
+        ]
+      },
+      {
+        "q": "Podの集合を安定したネットワークエンドポイントで公開する方法",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/services-networking/service/"
+        ]
+      },
+      {
+        "q": "機密ではない設定データをキーと値で保存する仕組み",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/configuration/configmap/"
+        ]
+      },
+      {
+        "q": "パスワードやトークンなどの機密情報を安全に管理する",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/configuration/secret/"
+        ]
+      },
+      {
+        "q": "外部からのHTTPやHTTPSトラフィックをサービスにルーティングする",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/services-networking/ingress/"
+        ]
+      },
+      {
+        "q": "Podが再起動してもデータを保持する永続ストレージの仕組み",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/storage/persistent-volumes/"
+        ]
+      },
+      {
+        "q": "アプリコンテナの前に完了まで実行される初期化コンテナ",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/workloads/pods/init-containers/"
+        ]
+      },
+      {
+        "q": "Podが作成されて終了するまでのライフサイクルフェーズ",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/workloads/pods/pod-lifecycle/"
+        ]
+      },
+      {
+        "q": "コンテナを実行するワーカーマシンの役割",
+        "kind": "paraphrase",
+        "lang": "ja",
+        "expected": [
+          "/ja/docs/concepts/architecture/nodes/"
+        ]
+      },
+      {
+        "q": "스테이트리스 워크로드 복제본을 선언적으로 배포하고 업데이트하는 방법",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/workloads/controllers/deployment/"
+        ]
+      },
+      {
+        "q": "클러스터의 컨트롤 플레인과 워커 구성 요소는 무엇인가",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/overview/components/"
+        ]
+      },
+      {
+        "q": "파드 집합을 안정적인 네트워크 주소로 노출하는 방법",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/services-networking/service/"
+        ]
+      },
+      {
+        "q": "기밀이 아닌 설정을 키-값 쌍으로 컨테이너에 전달하는 방법",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/configuration/configmap/"
+        ]
+      },
+      {
+        "q": "비밀번호와 토큰 같은 민감한 정보를 안전하게 저장하는 방법",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/configuration/secret/"
+        ]
+      },
+      {
+        "q": "외부 HTTP 및 HTTPS 트래픽을 클러스터 서비스로 라우팅하는 방법",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/services-networking/ingress/"
+        ]
+      },
+      {
+        "q": "파드가 재시작되어도 유지되는 영구 스토리지 프로비저닝",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/storage/persistent-volumes/"
+        ]
+      },
+      {
+        "q": "앱 컨테이너보다 먼저 실행되어 완료되는 초기화 컨테이너",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/workloads/pods/init-containers/"
+        ]
+      },
+      {
+        "q": "파드가 생성되어 종료될 때까지의 수명 주기 단계",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/workloads/pods/pod-lifecycle/"
+        ]
+      },
+      {
+        "q": "메인 컨테이너와 함께 실행되는 보조 사이드카 컨테이너",
+        "kind": "paraphrase",
+        "lang": "ko",
+        "expected": [
+          "/ko/docs/concepts/workloads/pods/sidecar-containers/"
+        ]
+      },
+      {
+        "q": "چگونه استقرار و به‌روزرسانی برنامه‌ها را به صورت اعلانی مدیریت کنیم",
+        "kind": "paraphrase",
+        "lang": "fa",
+        "expected": [
+          "/fa/docs/concepts/workloads/controllers/deployment/"
+        ]
+      },
+      {
+        "q": "چگونه یک کلاستر با ابزار kubeadm راه‌اندازی کنیم",
+        "kind": "paraphrase",
+        "lang": "fa",
+        "expected": [
+          "/fa/docs/setup/production-environment/tools/kubeadm/"
+        ]
+      },
+      {
+        "q": "مراحل نصب kubeadm روی سرورها چیست",
+        "kind": "paraphrase",
+        "lang": "fa",
+        "expected": [
+          "/fa/docs/setup/production-environment/tools/kubeadm/install-kubeadm/"
+        ]
+      },
+      {
+        "q": "رفع خطا و عیب‌یابی مشکلات kubeadm",
+        "kind": "paraphrase",
+        "lang": "fa",
+        "expected": [
+          "/fa/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/"
+        ]
+      },
+      {
+        "q": "راه‌اندازی کلاستر etcd با دسترس‌پذیری بالا",
+        "kind": "paraphrase",
+        "lang": "fa",
+        "expected": [
+          "/fa/docs/setup/production-environment/tools/kubeadm/setup-ha-etcd-with-kubeadm/"
+        ]
+      },
+      {
+        "q": "پیکربندی kubelet در نودهای کلاستر",
+        "kind": "paraphrase",
+        "lang": "fa",
+        "expected": [
+          "/fa/docs/setup/production-environment/tools/kubeadm/kubelet-integration/"
+        ]
+      },
+      {
+        "q": "how to bake chocolate croissants with laminated butter dough",
+        "kind": "off_topic",
+        "lang": "en",
+        "expected": []
+      },
+      {
+        "q": "best acoustic guitar strings for fingerstyle folk music",
+        "kind": "off_topic",
+        "lang": "en",
+        "expected": []
+      },
+      {
+        "q": "如何用平底锅煎出外酥里嫩的牛排",
+        "kind": "off_topic",
+        "lang": "zh-cn",
+        "expected": []
+      },
+      {
+        "q": "美味しい味噌汁の出汁の取り方",
+        "kind": "off_topic",
+        "lang": "ja",
+        "expected": []
+      },
+      {
+        "q": "집에서 맛있는 김치찌개 끓이는 황금 레시피",
+        "kind": "off_topic",
+        "lang": "ko",
+        "expected": []
+      },
+      {
+        "q": "طرز تهیه قورمه سبزی جا افتاده مجلسی",
+        "kind": "off_topic",
+        "lang": "fa",
+        "expected": []
+      },
+      {
+        "q": "kubernetes stripe billing subscription invoice",
+        "kind": "lexical_trap",
+        "lang": "en",
+        "expected": []
+      },
+      {
+        "q": "kubectl nintendo switch mario kart drift boost",
+        "kind": "lexical_trap",
+        "lang": "en",
+        "expected": []
+      },
+      {
+        "q": "kubeadm espresso machine portafilter pressure",
+        "kind": "lexical_trap",
+        "lang": "en",
+        "expected": []
+      },
+      {
+        "q": "podman sourdough starter hydration percentage",
+        "kind": "lexical_trap",
+        "lang": "en",
+        "expected": []
+      },
+      {
+        "q": "configmap guitar pedal overdrive distortion",
+        "kind": "lexical_trap",
+        "lang": "en",
+        "expected": []
+      },
+      {
+        "q": "ingress gardening tomato fertilizer schedule",
+        "kind": "lexical_trap",
+        "lang": "en",
+        "expected": []
+      }
+    ]
+  },
+  "task_qa": [
+    {
+      "site": "rosettes",
+      "q": "how do I render syntax-highlighted code in a terminal?",
+      "must_contain_any": [
+        "terminal",
+        "ansi",
+        "formatter"
+      ]
+    },
+    {
+      "site": "rosettes",
+      "q": "how do I install rosettes using uv?",
+      "must_contain_any": [
+        "uv",
+        "pip",
+        "install"
+      ]
+    },
+    {
+      "site": "patitas",
+      "q": "how do I add a warning or note callout in markdown?",
+      "must_contain_any": [
+        "admonition",
+        "note",
+        "warning"
+      ]
+    },
+    {
+      "site": "patitas",
+      "q": "how do I serialize a parsed markdown AST to JSON?",
+      "must_contain_any": [
+        "json",
+        "serializ",
+        "ast"
+      ]
+    },
+    {
+      "site": "chirp",
+      "q": "how do I configure a chirp app via environment variables?",
+      "must_contain_any": [
+        "appconfig",
+        "env",
+        "config"
+      ]
+    },
+    {
+      "site": "chirp",
+      "q": "how does chirp validate routes and templates at startup?",
+      "must_contain_any": [
+        "contract",
+        "check",
+        "startup"
+      ]
+    },
+    {
+      "site": "kida",
+      "q": "how do I format kida templates from the command line?",
+      "must_contain_any": [
+        "kida fmt",
+        "format"
+      ]
+    },
+    {
+      "site": "kida",
+      "q": "how do I safely render untrusted templates?",
+      "must_contain_any": [
+        "sandbox",
+        "security",
+        "untrusted"
+      ]
+    },
+    {
+      "site": "pounce",
+      "q": "how do I enable TLS for HTTPS and HTTP/2?",
+      "must_contain_any": [
+        "tls",
+        "cert",
+        "https"
+      ]
+    },
+    {
+      "site": "pounce",
+      "q": "how do I enable gzip or zstd compression in pounce?",
+      "must_contain_any": [
+        "gzip",
+        "zstd",
+        "compress"
+      ]
+    },
+    {
+      "site": "milo-cli",
+      "q": "how do I coordinate async background tasks in milo?",
+      "must_contain_any": [
+        "saga",
+        "async",
+        "effect"
+      ]
+    },
+    {
+      "site": "milo-cli",
+      "q": "how do I load and merge CLI config in milo?",
+      "must_contain_any": [
+        "config",
+        "merge",
+        "load"
+      ]
+    },
+    {
+      "site": "plume",
+      "q": "how do I see which pages changed after editing a template?",
+      "must_contain_any": [
+        "review",
+        "graph",
+        "change"
+      ]
+    },
+    {
+      "site": "plume",
+      "q": "how do I host plume pages with chirp?",
+      "must_contain_any": [
+        "chirp",
+        "host"
+      ]
+    },
+    {
+      "site": "zoomies",
+      "q": "how do I install bengal-zoomies?",
+      "must_contain_any": [
+        "bengal-zoomies",
+        "pip",
+        "uv"
+      ]
+    },
+    {
+      "site": "zoomies",
+      "q": "what methods does QuicConnection expose?",
+      "must_contain_any": [
+        "quicconnection",
+        "datagram",
+        "connection"
+      ]
+    },
+    {
+      "site": "furatena",
+      "q": "how do I link multiple doc sources together?",
+      "must_contain_any": [
+        "federation",
+        "mount",
+        "source"
+      ]
+    },
+    {
+      "site": "furatena",
+      "q": "how do I control sidebar order and search scope?",
+      "must_contain_any": [
+        "navigation",
+        "sidebar",
+        "weight"
+      ]
+    },
+    {
+      "site": "kubernetes",
+      "q": "how do I store non-confidential key-value settings for pods?",
+      "must_contain_any": [
+        "configmap",
+        "key-value",
+        "config"
+      ]
+    },
+    {
+      "site": "kubernetes",
+      "q": "ステートレスなアプリのレプリカを宣言的に更新する方法",
+      "must_contain_any": [
+        "deployment",
+        "replicaset",
+        "デプロイ",
+        "レプリカ"
+      ]
+    }
+  ]
+}

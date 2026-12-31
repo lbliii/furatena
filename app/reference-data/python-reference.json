@@ -6978,6 +6978,258 @@
       "url": "/api/furatena/catalog/delivery/"
     },
     {
+      "description": "Optional local CPU ONNX and OpenAI-compatible dense embeddings with snapshot storage.",
+      "name": "furatena.catalog.dense_embeddings",
+      "source_path": "src/furatena/catalog/dense_embeddings.py",
+      "symbols": [
+        {
+          "annotations": {
+            "default_min_score": "float",
+            "dimensions": "int",
+            "license": "str",
+            "max_length": "int",
+            "name": "str",
+            "onnx_filename": "str",
+            "passage_prefix": "str",
+            "query_prefix": "str",
+            "repo_id": "str",
+            "tokenizer_filename": "str"
+          },
+          "description": "Metadata for a redistributable open multilingual ONNX embedding model.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.dense_embeddings.ModelSpec",
+          "signature": "ModelSpec(name, repo_id, onnx_filename, tokenizer_filename, dimensions, license, query_prefix, passage_prefix, default_min_score, max_length=256)",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsmodelspec"
+        },
+        {
+          "annotations": {
+            "chunk_count": "int",
+            "dimensions": "int",
+            "fingerprint": "str",
+            "license": "str",
+            "model_id": "str",
+            "provider_id": "str",
+            "quantization": "str",
+            "schema_version": "int",
+            "vectors_sha256": "str"
+          },
+          "description": "Versioned metadata stored alongside dense vectors in a release snapshot.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseSnapshotMetadata",
+          "signature": "DenseSnapshotMetadata(schema_version, provider_id, model_id, dimensions, quantization, chunk_count, fingerprint, vectors_sha256, license='')",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensesnapshotmetadata"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseSnapshotMetadata.to_dict",
+          "signature": "def to_dict(self) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensesnapshotmetadatato_dict"
+        },
+        {
+          "annotations": {
+            "data": "Mapping[str, Any]",
+            "return": "DenseSnapshotMetadata"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseSnapshotMetadata.from_dict",
+          "signature": "def from_dict(cls, data: Mapping[str, Any]) -> DenseSnapshotMetadata",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensesnapshotmetadatafrom_dict"
+        },
+        {
+          "description": "In-memory and snapshot-backed dense vector index implementing EmbeddingSearchIndex.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex",
+          "signature": "DenseVectorIndex(chunks: Sequence[DocChunk], vectors: Any, *, provider: EmbeddingProviderMetadata, encode_query: Callable[[str], Any], min_score: float = 0.38, license_name: str = '')",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindex"
+        },
+        {
+          "annotations": {
+            "return": "str"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex.fingerprint",
+          "signature": "def fingerprint(self) -> str",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindexfingerprint"
+        },
+        {
+          "annotations": {
+            "chunk_id": "str",
+            "return": "DocChunk | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex.get_chunk",
+          "signature": "def get_chunk(self, chunk_id: str) -> DocChunk | None",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindexget_chunk"
+        },
+        {
+          "annotations": {
+            "edition": "str | None",
+            "limit": "int",
+            "min_score": "float | None",
+            "mount": "str | None",
+            "query": "str",
+            "return": "list[SemanticHit]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex.search",
+          "signature": "def search(self, query: str, *, limit: int = 12, mount: str | None = None, edition: str | None = None, min_score: float | None = None) -> list[SemanticHit]",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindexsearch"
+        },
+        {
+          "annotations": {
+            "chunk_id": "str",
+            "limit": "int",
+            "return": "list[SemanticHit]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex.similar",
+          "signature": "def similar(self, chunk_id: str, *, limit: int = 6) -> list[SemanticHit]",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindexsimilar"
+        },
+        {
+          "annotations": {
+            "directory": "Path",
+            "return": "DenseSnapshotMetadata"
+          },
+          "description": "Persist versioned float16 vectors + metadata alongside a release snapshot.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex.save_snapshot",
+          "signature": "def save_snapshot(self, directory: Path) -> DenseSnapshotMetadata",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindexsave_snapshot"
+        },
+        {
+          "annotations": {
+            "chunks": "Sequence[DocChunk]",
+            "directory": "Path",
+            "encode_query": "Callable[[str], Any]",
+            "min_score": "float",
+            "provider": "EmbeddingProviderMetadata",
+            "return": "DenseVectorIndex | None"
+          },
+          "description": "Load a versioned snapshot if schema, model, dimensions and fingerprint match.",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex.load_snapshot",
+          "signature": "def load_snapshot(cls, directory: Path, chunks: Sequence[DocChunk], *, provider: EmbeddingProviderMetadata, encode_query: Callable[[str], Any], min_score: float = 0.38) -> DenseVectorIndex | None",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindexload_snapshot"
+        },
+        {
+          "annotations": {
+            "return": "dict[str, Any]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.DenseVectorIndex.to_json",
+          "signature": "def to_json(self) -> dict[str, Any]",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsdensevectorindexto_json"
+        },
+        {
+          "description": "Built-in CPU ONNX multilingual embedding provider (optional extra: furatena[embeddings]).",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.dense_embeddings.OnnxMultilingualProvider",
+          "signature": "OnnxMultilingualProvider(model_name: str = DEFAULT_ONNX_MODEL, *, cache_dir: Path | None = None, min_score: float | None = None, batch_size: int = 32, intra_threads: int = 4)",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsonnxmultilingualprovider"
+        },
+        {
+          "annotations": {
+            "is_query": "bool",
+            "return": "Any",
+            "texts": "Sequence[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.OnnxMultilingualProvider.encode_texts",
+          "signature": "def encode_texts(self, texts: Sequence[str], *, is_query: bool = False) -> Any",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsonnxmultilingualproviderencode_texts"
+        },
+        {
+          "annotations": {
+            "documents": "Mapping[str, Any] | None",
+            "nodes": "list[DocNode]",
+            "return": "DenseVectorIndex",
+            "snapshot_dir": "Path | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.OnnxMultilingualProvider.build_index",
+          "signature": "def build_index(self, nodes: list[DocNode], *, documents: Mapping[str, Any] | None = None, snapshot_dir: Path | None = None) -> DenseVectorIndex",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsonnxmultilingualproviderbuild_index"
+        },
+        {
+          "description": "Bring-your-own OpenAI-compatible embedding provider (Ollama, OpenAI, etc.).",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.dense_embeddings.OpenAICompatibleEmbeddingProvider",
+          "signature": "OpenAICompatibleEmbeddingProvider(*, base_url: str = 'http://127.0.0.1:11434/v1', model: str = 'nomic-embed-text', api_key: str | None = None, min_score: float = 0.56, batch_size: int = 32, timeout: float = 60.0)",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsopenaicompatibleembeddingprovider"
+        },
+        {
+          "annotations": {
+            "return": "Any",
+            "texts": "Sequence[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.OpenAICompatibleEmbeddingProvider.encode_texts",
+          "signature": "def encode_texts(self, texts: Sequence[str]) -> Any",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsopenaicompatibleembeddingproviderencode_texts"
+        },
+        {
+          "annotations": {
+            "documents": "Mapping[str, Any] | None",
+            "nodes": "list[DocNode]",
+            "return": "DenseVectorIndex",
+            "snapshot_dir": "Path | None"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.dense_embeddings.OpenAICompatibleEmbeddingProvider.build_index",
+          "signature": "def build_index(self, nodes: list[DocNode], *, documents: Mapping[str, Any] | None = None, snapshot_dir: Path | None = None) -> DenseVectorIndex",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsopenaicompatibleembeddingproviderbuild_index"
+        },
+        {
+          "annotations": {
+            "dense_score": "float",
+            "keyword_score": "float",
+            "node": "DocNode",
+            "score": "float",
+            "snippet": "str",
+            "source": "str"
+          },
+          "description": "Blended retrieval result combining keyword exactness with dense semantic recall.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.dense_embeddings.BlendedHit",
+          "signature": "BlendedHit(node, score, keyword_score, dense_score, source, snippet='')",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsblendedhit"
+        },
+        {
+          "annotations": {
+            "dense_index": "DenseVectorIndex",
+            "dense_min_score": "float | None",
+            "keyword_strong_score": "float",
+            "limit": "int",
+            "nodes": "list[DocNode]",
+            "query": "str",
+            "return": "list[BlendedHit]",
+            "rrf_k": "int"
+          },
+          "description": "Blend keyword search and dense vectors with RRF, exact-symbol priority, and confidence cutoff.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.dense_embeddings.blend_keyword_and_dense",
+          "signature": "def blend_keyword_and_dense(nodes: list[DocNode], dense_index: DenseVectorIndex, query: str, *, limit: int = 12, rrf_k: int = 60, dense_min_score: float | None = None, keyword_strong_score: float = 52.0) -> list[BlendedHit]",
+          "url": "/api/furatena/catalog/dense_embeddings/#furatenacatalogdense_embeddingsblend_keyword_and_dense"
+        }
+      ],
+      "url": "/api/furatena/catalog/dense_embeddings/"
+    },
+    {
       "description": "Shared deployment manifest schema for freeze, static, channel, and PDF outputs.\n\nSchema version 3 defines one stable envelope:\n\n``manifest_type``\n    Always ``furatena.deployment``.\n``target`` / ``mode``\n    The artifact producer (``freeze``, ``static``, ``channels``, or ``pdf``)\n    and its publication mode.\n``page_count`` / ``artifacts``\n    Public page total and normalized artifact metadata.\n``fingerprints`` / ``sync``\n    Producer fingerprints and incremental/source synchronization state.\n\nTarget-specific compatibility fields may accompany this envelope. Readers use\nthis module so future durable manifest backends do not leak into producers.",
       "name": "furatena.catalog.deployment_manifest",
       "source_path": "src/furatena/catalog/deployment_manifest.py",
