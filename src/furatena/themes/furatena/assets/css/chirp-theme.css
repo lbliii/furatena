@@ -1156,6 +1156,28 @@
     text-decoration: none;
   }
 
+  /* On phones the end actions keep their touch targets. Let a long brand
+     shrink and truncate instead of pushing them past the viewport, which
+     happens with wider fallback fonts. */
+  @media (width < 64rem) {
+    .chirp-theme-shell__nav > .fura-navbar__brand {
+      flex-shrink: 1;
+      overflow: hidden;
+    }
+
+    .chirp-theme-shell__nav > .fura-navbar__brand .logo {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .chirp-theme-shell__nav > .fura-navbar__brand .brand-word {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
   .chirp-theme-shell__nav > .fura-navbar__links {
     display: flex;
     flex-wrap: nowrap;

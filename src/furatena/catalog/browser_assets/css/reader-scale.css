@@ -538,6 +538,15 @@
   }
 }
 
+/* Spacing tokens resolve to calc() expressions. Register the control gap as a
+ * length so scripts and tests reading the computed token get pixels, not the
+ * unresolved expression. */
+@property --reader-control-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 6px;
+}
+
 @media screen {
   /* One rhythm across the reader, including the narrow touch drawer. */
   :is(#page-root, #search-modal, .fura-code-viewer) {
