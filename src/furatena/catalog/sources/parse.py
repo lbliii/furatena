@@ -27,6 +27,13 @@ _SIMPLE_FIELD = re.compile(
 )
 
 
+# PyYAML constructors can raise ordinary Python errors for invalid scalar
+# values, such as an impossible calendar date.
+def _header_error(exc: Exception) -> str:
+    lines = str(exc).splitlines()
+    return lines[0] if lines else "frontmatter contains an invalid value"
+
+
 def _load_header(text: str) -> Any:
     if _FAST_SAFE_LOADER is not None and all(
         _SIMPLE_FIELD.fullmatch(line) for line in text.split("\n") if line
@@ -44,14 +51,16 @@ def parse_source_text(
 ) -> tuple[dict[str, Any], str]:
     """Split optional YAML front matter from a source file body."""
     stripped = source.lstrip()
-    if source.startswith("---"):
-        parsed = _parse_explicit_frontmatter(source)
+    if source.startswith("---") or (
+        stripped.startswith("---") and stripped.splitlines()[0].strip() == "---"
+    ):
+        # Patitas only recognizes front matter at the very start. Use the same
+        # parser when blank lines precede it so validated metadata is preserved.
+        candidate = source if source.startswith("---") else stripped
+        parsed = _parse_explicit_frontmatter(candidate)
         if isinstance(parsed, str):
             raise ContentParseError(parsed, path=path, operation="parse_frontmatter")
         return parsed
-    frontmatter_error = frontmatter_parse_error(source)
-    if frontmatter_error is not None:
-        raise ContentParseError(frontmatter_error, path=path, operation="parse_frontmatter")
     if stripped.startswith("---"):
         meta, body = split_frontmatter(source)
         return meta or {}, body
@@ -59,33 +68,6 @@ def parse_source_text(
         return {}, source
     meta, body = split_frontmatter(source)
     return meta or {}, body
-
-
-def frontmatter_parse_error(source: str) -> str | None:
-    """Return a stable validation error for explicit YAML frontmatter."""
-
-    stripped = source.lstrip()
-    if not stripped.startswith("---"):
-        return None
-    lines = stripped.splitlines()
-    if not lines or lines[0].strip() != "---":
-        return None
-    end = next(
-        (index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---"),
-        None,
-    )
-    if end is None:
-        return "closing frontmatter marker was not found"
-    frontmatter = "\n".join(lines[1:end])
-    if not frontmatter.strip():
-        return None
-    try:
-        loaded = _load_header(frontmatter)
-    except yaml.YAMLError as exc:
-        return str(exc).splitlines()[0]
-    if loaded is not None and not isinstance(loaded, dict):
-        return "frontmatter must be a mapping"
-    return None
 
 
 def _parse_explicit_frontmatter(source: str) -> tuple[dict[str, Any], str] | str:
@@ -119,8 +101,8 @@ def _parse_explicit_frontmatter(source: str) -> tuple[dict[str, Any], str] | str
         return {}, body
     try:
         loaded = _load_header(frontmatter)
-    except yaml.YAMLError as exc:
-        return str(exc).splitlines()[0]
+    except (yaml.YAMLError, ValueError, KeyError, IndexError, AttributeError) as exc:
+        return _header_error(exc)
     if loaded is None:
         return {}, body
     if not isinstance(loaded, dict):
@@ -129,6 +111,11 @@ def _parse_explicit_frontmatter(source: str) -> tuple[dict[str, Any], str] | str
         value = loaded.get(key)
         if value is None:
             continue
-        with suppress(TypeError, ValueError):
-            loaded[key] = float(value)
+        try:
+            converted = float(value)
+        except TypeError, ValueError:
+            continue
+        except OverflowError:
+            return f"frontmatter field {key} is out of range"
+        loaded[key] = converted
     return loaded, body

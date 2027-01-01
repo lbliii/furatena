@@ -139,9 +139,14 @@
     document.body.addEventListener("htmx:before:swap", closeSidebarBeforeSwap);
   }
 
+  // History restores markup, including data attributes, without its listeners.
+  // Track live elements so repeated settle events are safe and old shells can go.
+  var boundNavigation = new WeakSet();
+
   function setupVersionSelector() {
     document.querySelectorAll("[data-docs-version-select]").forEach(function (select) {
-      if (select.dataset.furaVersionBound) return;
+      if (boundNavigation.has(select)) return;
+      boundNavigation.add(select);
       select.dataset.furaVersionBound = "1";
       select.addEventListener("change", function () {
         var option = select.options[select.selectedIndex];
@@ -173,10 +178,6 @@
     }
   }
 
-
-  // History restores markup, including data attributes, without its listeners.
-  // Track live elements so repeated settle events are safe and old shells can go.
-  var boundNavigation = new WeakSet();
 
   function setupShellMobileNav() {
     var drawer = document.getElementById("fura-shell-mobile-nav");
@@ -399,9 +400,17 @@
   // Boosted navigation swaps only #fura-page-stage, so the skip link and site
   // header before it persist. Bring those persistent nodes up to date from the
   // response in place: attributes and text change, elements stay the same nodes.
+  // Client enhancement markers stay on the live node; the response never ships
+  // them, and dropping them makes later settle handlers bind the same control twice.
+  function isClientAttribute(name) {
+    return name === "data-ready" || name.endsWith("-bound");
+  }
+
   function syncAttributes(live, next) {
     for (const attr of Array.from(live.attributes)) {
-      if (!next.hasAttribute(attr.name)) live.removeAttribute(attr.name);
+      if (!next.hasAttribute(attr.name) && !isClientAttribute(attr.name)) {
+        live.removeAttribute(attr.name);
+      }
     }
     for (const attr of Array.from(next.attributes)) {
       if (live.getAttribute(attr.name) !== attr.value) live.setAttribute(attr.name, attr.value);

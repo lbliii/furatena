@@ -206,6 +206,15 @@ def _reference_additions(before: str, after: str) -> bool:
     return "\n".join(upgraded).strip() == "".join(parts).strip()
 
 
+def _without_added_api_modules(text: str) -> str:
+    """Drop a trailing generated Modules list from an API Markdown download."""
+    return re.sub(
+        r"\n## Modules\n\n(?:- \[[^\]\n]+\]\([^)\n]+\)\n?)+\Z",
+        "",
+        text,
+    )
+
+
 def _without_generated_fields(text: str) -> str:
     # Generated Python references now append field/parameter tables and a
     # return annotation. Keep prose, signatures and arbitrary tables intact.
@@ -337,6 +346,11 @@ def _compare_download(
             after = re.sub(r"^((?:async )?def \w+\().+?, /(?:, |(?=\)))", r"\1", after, flags=re.M)
             after = re.sub(r"^((?:async )?def \w+\(.*?)\*, ", r"\1", after, flags=re.M)
         if before.strip() == after.strip() or _reference_additions(before, after):
+            return
+        if (
+            "## Modules" not in before
+            and _without_added_api_modules(after).strip() == before.strip()
+        ):
             return
     raise AssertionError(f"{path}: changed downloadable content")
 

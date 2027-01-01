@@ -6,6 +6,9 @@ otherwise, so callers never need to know which form a node carries.
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
+
 from patitas import extract_excerpt, extract_meta_description, render_llm
 from patitas.nodes import Document
 
@@ -13,6 +16,33 @@ from furatena.catalog.ast_store import document_from_json
 from furatena.catalog.models import DocNode
 from furatena.catalog.render import DocsRenderer
 from furatena.catalog.text import search_text
+
+# Pages without a resident or stored AST reparse their Markdown on every text
+# extraction. Search, llms-full and chunk export each do this once per page in
+# one build, so keep the parsed document for the most recent bodies.
+_PARSED_BODIES: OrderedDict[str, Document] = OrderedDict()
+_PARSED_BODIES_LIMIT = 4096
+_PARSED_BODIES_LOCK = threading.Lock()
+
+
+def _parse_body(body: str) -> Document:
+    with _PARSED_BODIES_LOCK:
+        cached = _PARSED_BODIES.get(body)
+        if cached is not None:
+            _PARSED_BODIES.move_to_end(body)
+            return cached
+
+    # Parse outside the lock so other threads can still read cached documents.
+    doc, _ = DocsRenderer().parse(body)
+    with _PARSED_BODIES_LOCK:
+        cached = _PARSED_BODIES.get(body)
+        if cached is not None:
+            _PARSED_BODIES.move_to_end(body)
+            return cached
+        if len(_PARSED_BODIES) >= _PARSED_BODIES_LIMIT:
+            _PARSED_BODIES.popitem(last=False)
+        _PARSED_BODIES[body] = doc
+    return doc
 
 
 def document_for_node(
@@ -104,5 +134,5 @@ def _document_and_source(
     doc = document or document_for_node(node, documents)
     body = source or node.body_md
     if doc is None and body:
-        doc, _ = DocsRenderer().parse(body)
+        doc = _parse_body(body)
     return doc, body

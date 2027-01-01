@@ -1501,10 +1501,22 @@ def test_search_section_pickers_fit_the_reader(page: Page, width: int) -> None:
         }""")
 
     check_field(picker)
+    longest = picker.locator("option").evaluate_all(
+        "options => options.reduce((best, option) => option.text.length > best.length ? option.text : best, '')"
+    )
+    picker.select_option(label=longest)
+    check_field(picker)
     search = page.locator("#search-modal-input")
     assert search.evaluate("""el => {
-        const input = el.getBoundingClientRect(), picker = el.parentElement.querySelector("select").getBoundingClientRect();
-        return input.width >= 90 && input.right <= picker.left && input.top < picker.bottom && input.bottom > picker.top;
+        const input = el.getBoundingClientRect();
+        const control = el.parentElement.querySelector(".search-scope-control");
+        const picker = control.getBoundingClientRect();
+        const caption = control.querySelector(":scope > span");
+        const fits = caption.scrollWidth <= caption.clientWidth + 1;
+        if (innerWidth < 370) {
+            return input.width >= 90 && input.bottom <= picker.top && picker.right <= innerWidth && fits;
+        }
+        return input.width >= 90 && input.right <= picker.left && input.top < picker.bottom && input.bottom > picker.top && fits;
     }""")
     picker.select_option("guides")
     search.fill("guide missing-result-zq")

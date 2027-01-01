@@ -767,3 +767,51 @@ def test_audit_accepts_text_only_social_tags_when_preview_images_are_off(tmp_pat
 </head>""")
     audit = audit_static_artifacts(tmp_path, site_url=ORIGIN, base_path="")
     assert not [f for f in audit.findings if "social-tag" in f.code]
+
+
+def _preview_pages(out: Path) -> dict[str, str]:
+    catalog = json.loads((out / "catalog.json").read_text())
+    pages = {}
+    for item in catalog["pages"]:
+        route = item["url"].removeprefix("/manual")
+        pages[route] = "website" if route == "/" else "article"
+    return pages
+
+
+def _preview_error(out: Path, pages: dict[str, str], workers: str, monkeypatch) -> str | None:
+    from furatena.catalog.preview_audit import verify_previews
+
+    monkeypatch.setenv("FURA_EXPORT_WORKERS", workers)
+    try:
+        verify_previews(out, ORIGIN + "/manual", pages)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+@pytest.mark.parametrize("damage", ["early-image", "early-image-and-later-head", "later-image"])
+def test_parallel_preview_check_reports_the_serial_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
+    out = tmp_path / "out"
+    base = ORIGIN + "/manual"
+    export_static_site(_site(tmp_path), StaticExportOptions(output_dir=out, site_url=base))
+    pages = _preview_pages(out)
+    ordered = sorted(pages)
+    first = out / "index.html"
+    last_route = ordered[-1].strip("/")
+    last = out / last_route / "index.html"
+    image = _Head(first.read_text()).fields["og:image"]
+    image_path = out / "og" / image.rsplit("/", 1)[-1]
+    if damage in ("early-image", "early-image-and-later-head"):
+        image_path.write_bytes(b"not an image")
+    if damage == "early-image-and-later-head":
+        last.write_text("<head></head>")
+    if damage == "later-image":
+        later = _Head(last.read_text()).fields["og:image"]
+        (out / "og" / later.rsplit("/", 1)[-1]).write_bytes(b"not an image")
+
+    serial = _preview_error(out, pages, "1", monkeypatch)
+    parallel = _preview_error(out, pages, "4", monkeypatch)
+    assert serial is not None
+    assert parallel == serial
