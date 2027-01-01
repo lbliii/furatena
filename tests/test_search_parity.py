@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from furatena.catalog.content_profiles import starters
 from furatena.catalog.models import ContentHeading, ContentIR, DocNode, SectionChunk, TocEntry
-from furatena.catalog.search import search_nodes
+from furatena.catalog.search import LifecycleFilter, search_nodes
 
 
 def _node(**kwargs) -> DocNode:
@@ -175,12 +175,20 @@ def test_search_results_match_the_recorded_ranking_snippets_and_filters() -> Non
         ("chirp:latest:docs/get-started/installation", 141.0, "Install the package", "", ""),
         ("chirp:latest:docs/guide", 8.0, "Welcome to the guide. Install later.", "", ""),
     ]
-    assert _hits("install", status_for=_status_for, include_preview=True) == [
+    assert _hits(
+        "install",
+        status_for=_status_for,
+        lifecycle=LifecycleFilter(include_preview=True),
+    ) == [
         ("chirp:latest:docs/get-started/installation", 141.0, "Install the package", "", ""),
         ("chirp:next:docs/preview", 24.0, "install preview", "", ""),
         ("chirp:latest:docs/guide", 8.0, "Welcome to the guide. Install later.", "", ""),
     ]
-    assert _hits("install", status_for=_status_for, include_eol=True) == [
+    assert _hits(
+        "install",
+        status_for=_status_for,
+        lifecycle=LifecycleFilter(include_eol=True),
+    ) == [
         ("chirp:latest:docs/get-started/installation", 141.0, "Install the package", "", ""),
         ("chirp:latest:docs/guide", 8.0, "Welcome to the guide. Install later.", "", ""),
         ("chirp:0.1:docs/eol", 7.5, "install eol", "", ""),
