@@ -233,6 +233,15 @@ async def _mark_chrome(page: Page) -> None:
     )
 
 
+async def _expect_header_kept(page: Page) -> None:
+    # History restore rebuilds the body, so only the header node is kept.
+    assert await page.evaluate(
+        """() => window.__furaHeader === document.querySelector(
+            "header.chirp-theme-shell__header"
+        ) && window.__furaHeader.isConnected && !window.__furaUnloaded"""
+    )
+
+
 async def _expect_persisted(page: Page) -> None:
     state = await page.evaluate(
         """() => ({
@@ -283,6 +292,20 @@ async def test_header_node_persists_and_active_nav_follows_boosted_navigation(
             await expect(page.locator(f"{SITE_HEADER} [aria-current]")).to_have_text(
                 fresh_next["current"]
             )
+            assert await page.evaluate(ACTIVE_NAV) == fresh_next
+            await _expect_header_kept(page)
+            await page.evaluate("window.__furaRoot = document.querySelector('#page-root')")
+
+            # Home renders the header without the reader bar, so the wrapper changes.
+            await page.locator(f"{SITE_HEADER} a.fura-navbar__brand").click()
+            await expect(page).to_have_url(ORIGIN + "/")
+            await expect(page.locator("[data-reader-bar]")).to_have_count(0)
+            await _expect_persisted(page)
+
+            await page.go_back()
+            await expect(page).to_have_url(ORIGIN + NEXT)
+            await expect(page.locator("[data-reader-bar]")).to_have_count(1)
+            await _expect_header_kept(page)
             assert await page.evaluate(ACTIVE_NAV) == fresh_next
         finally:
             await browser.close()
