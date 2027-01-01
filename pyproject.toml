@@ -195,6 +195,7 @@ markers = [
     "browser_authoring: browser author preview, edit, save, and create workflows",
     "browser_responsive: browser layout and interaction checks at responsive viewports",
     "browser_htmx4: pinned htmx 4 preview compatibility coverage",
+    "browser_chrome: chrome stability, rail density, and swap-target checks",
     "browser_full: complete browser regression tier run on main",
 ]
 
