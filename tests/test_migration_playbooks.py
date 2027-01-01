@@ -75,7 +75,7 @@ def test_safe_remediation_preserves_source_and_is_idempotent(tmp_path: Path) -> 
     assert repeated.status == "unchanged"
     assert source.read_text(encoding="utf-8") == original
     assert source.with_suffix(".md").is_file()
-    assert ":::note" in source.with_suffix(".md").read_text(encoding="utf-8")
+    assert ":::{note}" in source.with_suffix(".md").read_text(encoding="utf-8")
     assert applied.source_sha256 == repeated.source_sha256
     assert applied.target_sha256 == repeated.target_sha256
     assert applied.to_dict()["reversible"] is True
