@@ -369,7 +369,7 @@ def test_openapi_external_spec_never_publishes_local_path(tmp_path: Path) -> Non
     assert operation.source_path == spec.name
     assert operation.meta["api_operation"]["source_spec"] == spec.name
     assert operation.meta["api_try_it"]["boundaries"]["source_spec"] == spec.name
-    assert "machine-private" not in json.dumps(operation.meta)
+    assert "machine-private" not in json.dumps(dict(operation.meta))
 
 
 def test_legacy_api_fragments_target_public_owners_without_hidden_prose(tmp_path: Path) -> None:
