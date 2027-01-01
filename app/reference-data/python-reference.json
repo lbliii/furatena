@@ -16062,7 +16062,7 @@
             "html_path": "str | None",
             "lang": "str",
             "layout": "str",
-            "meta": "dict[str, Any]",
+            "meta": "Mapping[str, Any]",
             "mount": "str",
             "section": "str",
             "section_root": "bool",

@@ -1,11 +1,14 @@
 {% if version_fallback_notice | default(false) %}
-<div class="version-banner version-banner--info"
+<aside class="fura-callout fura-edition-notice"
      role="status"
+     data-fura-tone="info"
      data-version-fallback="{{ version_fallback_notice.resolution }}"
      data-version-source-slug="{{ version_fallback_notice.source_slug }}">
-  <div class="version-banner__content">
-    <span class="version-banner__icon" aria-hidden="true">ⓘ</span>
-    <p class="version-banner__message">{{ version_fallback_notice.message }}</p>
+  <header class="fura-callout__header">
+    <p class="fura-callout__title">Other edition</p>
+  </header>
+  <div class="fura-callout__body">
+    <p class="fura-edition-notice__message">{{ version_fallback_notice.message }}</p>
   </div>
-</div>
+</aside>
 {% end %}

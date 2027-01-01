@@ -134,6 +134,27 @@ def test_author_operations_use_injected_store_instead_of_raw_files(tmp_path: Pat
     assert target.read_text(encoding="utf-8") == disk_source
 
 
+def test_author_read_source_finds_mdx_page_by_slug(tmp_path: Path) -> None:
+    app_root = tmp_path / "docs-site"
+    main(["init", str(app_root), "--name", "MDX Authoring"])
+    mounts = load_mounts(app_root / "docs.yaml", repo_root=app_root)
+    target = app_root / "content" / "docs" / "mdx-note.mdx"
+    source_text = "---\ntitle: MDX Note\n---\n\n<Note>\nWatch out\n</Note>\n"
+    target.write_text(source_text, encoding="utf-8")
+    subject = AccessSubject.from_values(actor="mdx-author", roles=["admin"])
+
+    read, source = author_read_source("docs/mdx-note", mounts=mounts, subject=subject)
+    assert read.ok
+    assert source == source_text
+    assert read.target_path == target.resolve()
+
+    markdown, markdown_source = author_read_source(
+        "docs/get-started", mounts=mounts, subject=subject
+    )
+    assert markdown.ok and markdown_source is not None
+    assert markdown.target_path == (app_root / "content" / "docs" / "get-started.md").resolve()
+
+
 @pytest.mark.parametrize("backend", ("memory", "filesystem"))
 def test_author_store_allows_only_one_simultaneous_compare_and_swap(
     backend: str,

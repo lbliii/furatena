@@ -750,7 +750,7 @@ def _resolve_existing_target(
     else:
         slug = _normalize_slug(target)
         for mount in selected_mounts:
-            for candidate in _candidate_paths(mount.content_root, slug):
+            for candidate in _candidate_paths(mount, slug):
                 if store.exists(candidate):
                     candidates.append(
                         ResolvedAuthorTarget(
@@ -809,11 +809,18 @@ def _select_mount(
     )
 
 
-def _candidate_paths(content_root: Path, slug: str) -> list[Path]:
+def _candidate_paths(mount: Any, slug: str) -> list[Path]:
     normalized = _normalize_slug(slug)
+    content_root = mount.content_root
+    extensions = tuple(
+        sorted(mount.source.tracked_extensions(), key=lambda ext: (ext != ".md", ext))
+    )
+    index_files = tuple(
+        sorted(mount.source.index_files, key=lambda name: (name != "_index.md", name))
+    )
     return [
-        (content_root / f"{normalized}.md").resolve(),
-        (content_root / normalized / "_index.md").resolve(),
+        *((content_root / f"{normalized}{ext}").resolve() for ext in extensions),
+        *((content_root / normalized / index_name).resolve() for index_name in index_files),
     ]
 
 
