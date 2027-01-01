@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,6 +26,7 @@ from furatena.catalog.export import (
     api_operations_json,
     catalog_graph,
     llms_txt,
+    page_markdown,
     search_json,
     surface_json,
     tools_manifest,
@@ -357,6 +359,44 @@ class TestAutodoc:
         assert len(nodes) > 10
         assert any(node.slug == "api" for node in nodes)
         assert any(node.meta.get("source") == "autodoc" for node in nodes)
+
+    def test_package_markdown_lists_exportable_submodules(self) -> None:
+        nodes = generate_autodoc_nodes(AUTODOC_CONFIG, repo_root=REPO)
+        package = next(node for node in nodes if node.slug == "api/furatena/catalog")
+        leaf = next(node for node in nodes if node.slug == "api/furatena/catalog/search")
+        hidden = next(node for node in nodes if node.slug == "api/furatena/catalog/export")
+
+        class Shard:
+            def __init__(self, shard_nodes: tuple[object, ...]) -> None:
+                self.nodes = shard_nodes
+
+        class Catalog:
+            def __init__(self) -> None:
+                self.mounts_read: list[str] = []
+
+            def _active_shard(self, mount: str) -> Shard | None:
+                self.mounts_read.append(mount)
+                if mount != package.mount:
+                    return None
+                return Shard(tuple(nodes))
+
+            def can_access_node(self, node: object, permission: object = None) -> bool:
+                del permission
+                return node is not hidden
+
+            @property
+            def nodes(self) -> tuple[object, ...]:
+                raise AssertionError("Markdown download loaded every mount")
+
+        catalog = Catalog()
+        markdown = page_markdown(package, catalog)
+        assert catalog.mounts_read == [package.mount]
+        assert "[furatena.catalog.search](/api/furatena/catalog/search/)" in markdown
+        assert "[furatena.catalog.export](/api/furatena/catalog/export/)" not in markdown
+        assert "## Modules" not in page_markdown(leaf, catalog)
+        assert "## Modules" not in page_markdown(package, SimpleNamespace())
+        listed = replace(package, body_md=package.body_md + "\n## Modules\n")
+        assert page_markdown(listed, catalog).count("## Modules") == 1
 
     def test_autodoc_distinguishes_literal_tags_from_highlighted_signatures(self) -> None:
         nodes = generate_autodoc_nodes(AUTODOC_CONFIG, repo_root=REPO)

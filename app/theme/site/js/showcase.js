@@ -5,10 +5,18 @@
   if (!docs?.enhance || docs.showcase) return;
   docs.showcase = true;
 
-  // The header is replaced during boosted navigation. Bind each instance once.
+  // The header persists during boosted navigation. Bind each live instance once.
+  // data-ready is also the CSS hook for the collapsed menu, so restore it when
+  // a settle re-enters this binder on a node that already has listeners.
+  const boundGilded = new WeakSet();
   function bindGilded() {
     const nav = document.querySelector('#gilded-links');
-    if (!nav || nav.dataset.ready) return;
+    if (!nav) return;
+    if (boundGilded.has(nav)) {
+      nav.dataset.ready = 'true';
+      return;
+    }
+    boundGilded.add(nav);
     nav.dataset.ready = 'true';
     const toggle = document.querySelector('[aria-controls="gilded-links"]');
     const menus = Array.from(nav.querySelectorAll('details'));

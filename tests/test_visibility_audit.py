@@ -216,3 +216,30 @@ def test_visibility_scans_compressed_reader_projections(tmp_path: Path, monkeypa
 
     monkeypatch.setattr(gzip, "open", unexpected_read)
     assert scan_visibility_leaks(tmp_path, []).scanned_artifacts == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "plain text",
+        "progress 100% done",
+        "half %2 done",
+        "bad %GG escape",
+        "/docs/%2Fhidden/",
+        "/docs/%2fhidden/",
+        "/%E2%9C%93/check",
+        "/%C3%28/mixed",
+        "/%FF/invalid-utf8",
+        "literal+plus",
+        "%252F",
+        "\ud800",
+        "\ud800%41",
+        "",
+    ],
+)
+def test_route_decoding_matches_urllib_unquote(text: str) -> None:
+    from urllib.parse import unquote
+
+    from furatena.catalog.visibility_audit import _decode_routes
+
+    assert _decode_routes(text) == unquote(text)
