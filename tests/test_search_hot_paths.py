@@ -219,3 +219,28 @@ def test_multilingual_plain_prose_keeps_safe_header_semantics(monkeypatch) -> No
     monkeypatch.setattr(parse_module, "_FAST_SAFE_LOADER", loader)
     monkeypatch.setattr(parse_module.yaml, "safe_load", fail_fallback)
     assert parse_module._load_header(header) == expected
+
+
+def test_search_fallback_excerpt_is_computed_once_per_page(monkeypatch) -> None:
+    from furatena.catalog import export
+
+    node = replace(
+        _node(1),
+        body_text="",
+        toc=(TocEntry("one", "One", 2), TocEntry("two", "Two", 2), TocEntry("three", "Three", 2)),
+    )
+    calls: list[str] = []
+    original = export.excerpt_text
+
+    def spy(*args, **kwargs):
+        calls.append(args[0].slug)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(export, "excerpt_text", spy)
+    entry = export._search_entry(None, node, None, "", {})
+
+    sections = entry["sections"]
+    assert [section["anchor"] for section in sections] == ["one", "two", "three"]
+    assert len({section["body"] for section in sections}) == 1
+    assert sections[0]["body"]
+    assert calls == [node.slug]
