@@ -824,6 +824,19 @@ def test_historical_python_signature_must_match_source_and_highlighted_code(
         )
 
 
+def test_api_markdown_may_add_direct_submodule_links(upgrade) -> None:
+    before = "# sample\n\nPublic API.\n"
+    after = before + "\n## Modules\n\n- [sample.cache](/api/sample/cache/)\n"
+    upgrade._compare_download(Path("api/sample/index.md"), before, after, version="0.10.2")
+    with pytest.raises(AssertionError, match="changed downloadable content"):
+        upgrade._compare_download(
+            Path("api/sample/index.md"),
+            before,
+            after.replace("Public API.", "Changed."),
+            version="0.10.2",
+        )
+
+
 @pytest.mark.parametrize(
     ("version", "args"),
     [
