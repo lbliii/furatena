@@ -11257,13 +11257,15 @@
             "limit": "int",
             "query": "str",
             "return": "dict[str, Any]",
+            "section": "str | None",
             "status": "str | None",
-            "subject": "AccessSubject | None"
+            "subject": "AccessSubject | None",
+            "url_prefix": "str | None"
           },
           "description": "Ranked search results in the same schema as ``search_json`` entries.",
           "kind": "function",
           "qualified_name": "furatena.catalog.export.search_json_for_query",
-          "signature": "def search_json_for_query(catalog: CatalogReadable, query: str, *, base_url: str = '', limit: int = 12, include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> dict[str, Any]",
+          "signature": "def search_json_for_query(catalog: CatalogReadable, query: str, *, base_url: str = '', limit: int = 12, include_private: bool = False, subject: AccessSubject | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False, section: str | None = None, url_prefix: str | None = None) -> dict[str, Any]",
           "url": "/api/furatena/catalog/export/#furatenacatalogexportsearch_json_for_query"
         },
         {
@@ -27497,13 +27499,15 @@
             "limit": "int",
             "query": "str",
             "return": "list[SearchHit]",
+            "section": "str | None",
             "status": "str | None",
-            "subject": "AccessSubject | None"
+            "subject": "AccessSubject | None",
+            "url_prefix": "str | None"
           },
           "description": "",
           "kind": "method",
           "qualified_name": "furatena.catalog.registry.CatalogRegistry.search_hits",
-          "signature": "def search_hits(self, query: str, *, limit: int = 12, subject: AccessSubject | None = None, include_private: bool | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> list[SearchHit]",
+          "signature": "def search_hits(self, query: str, *, limit: int = 12, subject: AccessSubject | None = None, include_private: bool | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False, section: str | None = None, url_prefix: str | None = None) -> list[SearchHit]",
           "url": "/api/furatena/catalog/registry/#furatenacatalogregistrycatalogregistrysearch_hits"
         },
         {
@@ -29690,6 +29694,23 @@
         },
         {
           "annotations": {
+            "edition": "str | None",
+            "lang": "str | None",
+            "mount": "str | None",
+            "node": "DocNode",
+            "return": "bool",
+            "section": "str | None",
+            "tag": "str | None",
+            "url_prefix": "str | None"
+          },
+          "description": "Return whether a node belongs in a filtered search result set.",
+          "kind": "function",
+          "qualified_name": "furatena.catalog.search.node_matches_search_filters",
+          "signature": "def node_matches_search_filters(node: DocNode, *, mount: str | None = None, section: str | None = None, tag: str | None = None, edition: str | None = None, lang: str | None = None, url_prefix: str | None = None) -> bool",
+          "url": "/api/furatena/catalog/search/#furatenacatalogsearchnode_matches_search_filters"
+        },
+        {
+          "annotations": {
             "documents": "dict[str, Document] | None",
             "include_eol": "bool",
             "include_preview": "bool",
@@ -29698,13 +29719,15 @@
             "profiles": "dict[str, ContentProfile] | None",
             "query": "str",
             "return": "list[SearchHit]",
+            "section": "str | None",
             "status": "str | None",
-            "status_for": "Callable[[DocNode], str] | None"
+            "status_for": "Callable[[DocNode], str] | None",
+            "url_prefix": "str | None"
           },
           "description": "Rank doc nodes and attach a plain-text snippet.",
           "kind": "function",
           "qualified_name": "furatena.catalog.search.search_nodes",
-          "signature": "def search_nodes(nodes: list[DocNode], query: str, *, limit: int = 12, profiles: dict[str, ContentProfile] | None = None, documents: dict[str, Document] | None = None, status_for: Callable[[DocNode], str] | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False) -> list[SearchHit]",
+          "signature": "def search_nodes(nodes: list[DocNode], query: str, *, limit: int = 12, profiles: dict[str, ContentProfile] | None = None, documents: dict[str, Document] | None = None, status_for: Callable[[DocNode], str] | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False, section: str | None = None, url_prefix: str | None = None) -> list[SearchHit]",
           "url": "/api/furatena/catalog/search/#furatenacatalogsearchsearch_nodes"
         }
       ],

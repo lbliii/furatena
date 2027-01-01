@@ -689,7 +689,7 @@
           {
             "name": "section",
             "in": "query",
-            "description": "Restrict results to a documentation section. Only applies with a named scope.",
+            "description": "Restrict results to a documentation section.",
             "schema": {
               "type": "string"
             },
@@ -743,7 +743,7 @@
           {
             "name": "url_prefix",
             "in": "query",
-            "description": "Only include document URLs starting with this path. Only applies with a named scope.",
+            "description": "Only include document URLs starting with this path.",
             "schema": {
               "type": "string"
             },
