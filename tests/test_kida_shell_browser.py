@@ -966,6 +966,10 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.locator('#gilded-links a[href="/enterprise/"]').click()
             await page.get_by_role("tab", name="Compute").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")
+            await page.get_by_role("button", name="Open site menu").click()
+            await expect(page.locator("#gilded-links > a").first).to_be_visible()
+            await page.get_by_role("button", name="Open site menu").click()
+            await expect(page.locator("#gilded-links > a").first).to_be_hidden()
             for query, path in (
                 ("Test your docs with real questions", "/product/testing/"),
                 ("Catch a search regression before release", "/use-cases/release-checks/"),
@@ -1024,9 +1028,11 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             assert await query.evaluate("""el => {
                 const box = el.getBoundingClientRect();
                 const section = document.querySelector('#search-page-section');
-                const scope = section.getBoundingClientRect();
-                return box.width >= 120 && box.right <= scope.left && box.top < scope.bottom
-                    && box.bottom > scope.top && scope.right <= innerWidth;
+                const scope = section.closest('.search-workspace__scope');
+                const caption = scope.querySelector(':scope > span');
+                const scopeBox = scope.getBoundingClientRect();
+                return box.width >= 120 && box.bottom <= scopeBox.top && scopeBox.right <= innerWidth
+                    && caption.scrollWidth <= caption.clientWidth + 1;
             }""")
             await query.click()
             await query.fill("install")
@@ -1036,6 +1042,9 @@ async def test_search_filters_follow_the_query_across_layouts() -> None:
             await expect(page).to_have_url(re.compile("global=1"))
             await section.select_option("operations")
             await expect(page).to_have_url(re.compile("section=operations"))
+            assert await page.locator(".search-workspace__scope > span").evaluate(
+                "caption => caption.scrollWidth <= caption.clientWidth + 1 && caption.innerText.trim() === 'Operations'"
+            )
             assert "global" not in parse_qs(urlsplit(page.url).query)
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             count = page.locator(".search-workspace__intro #search-page-count")

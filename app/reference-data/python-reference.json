@@ -12257,6 +12257,18 @@
       "symbols": [
         {
           "annotations": {
+            "autodoc_changed": "bool",
+            "full_rebuild": "bool",
+            "renderer_changed": "bool"
+          },
+          "description": "Reasons a freeze may rebuild mounts even when source bytes match.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.freeze_incremental.FreezeTrigger",
+          "signature": "FreezeTrigger(renderer_changed, full_rebuild=False, autodoc_changed=False)",
+          "url": "/api/furatena/catalog/freeze_incremental/#furatenacatalogfreeze_incrementalfreezetrigger"
+        },
+        {
+          "annotations": {
             "content_root": "Path",
             "profiles": "dict[str, Any] | None",
             "return": "str"
@@ -12292,18 +12304,16 @@
         },
         {
           "annotations": {
-            "autodoc_changed": "bool",
-            "full_rebuild": "bool",
             "out_dir": "Path",
             "registry": "CatalogRegistry",
-            "renderer_changed": "bool",
             "renderer_fingerprint": "str",
-            "return": "dict[str, dict[str, Any]]"
+            "return": "dict[str, dict[str, Any]]",
+            "trigger": "FreezeTrigger"
           },
           "description": "Return per-mount source sync state for the next freeze.",
           "kind": "function",
           "qualified_name": "furatena.catalog.freeze_incremental.mount_source_statuses",
-          "signature": "def mount_source_statuses(registry: CatalogRegistry, out_dir: Path, *, renderer_fingerprint: str, renderer_changed: bool, full_rebuild: bool = False, autodoc_changed: bool = False) -> dict[str, dict[str, Any]]",
+          "signature": "def mount_source_statuses(registry: CatalogRegistry, out_dir: Path, *, renderer_fingerprint: str, trigger: FreezeTrigger) -> dict[str, dict[str, Any]]",
           "url": "/api/furatena/catalog/freeze_incremental/#furatenacatalogfreeze_incrementalmount_source_statuses"
         },
         {
@@ -29670,6 +29680,28 @@
       "symbols": [
         {
           "annotations": {
+            "include_eol": "bool",
+            "include_preview": "bool",
+            "status": "str | None"
+          },
+          "description": "Edition lifecycle constraints for one search request.",
+          "kind": "class",
+          "qualified_name": "furatena.catalog.search.LifecycleFilter",
+          "signature": "LifecycleFilter(status=None, include_preview=False, include_eol=False)",
+          "url": "/api/furatena/catalog/search/#furatenacatalogsearchlifecyclefilter"
+        },
+        {
+          "annotations": {
+            "return": "frozenset[str]"
+          },
+          "description": "",
+          "kind": "method",
+          "qualified_name": "furatena.catalog.search.LifecycleFilter.statuses",
+          "signature": "def statuses(self) -> frozenset[str]",
+          "url": "/api/furatena/catalog/search/#furatenacatalogsearchlifecyclefilterstatuses"
+        },
+        {
+          "annotations": {
             "anchor": "str",
             "heading": "str",
             "node": "DocNode",
@@ -29712,22 +29744,20 @@
         {
           "annotations": {
             "documents": "dict[str, Document] | None",
-            "include_eol": "bool",
-            "include_preview": "bool",
+            "lifecycle": "LifecycleFilter | None",
             "limit": "int",
             "nodes": "list[DocNode]",
             "profiles": "dict[str, ContentProfile] | None",
             "query": "str",
             "return": "list[SearchHit]",
             "section": "str | None",
-            "status": "str | None",
             "status_for": "Callable[[DocNode], str] | None",
             "url_prefix": "str | None"
           },
           "description": "Rank doc nodes and attach a plain-text snippet.",
           "kind": "function",
           "qualified_name": "furatena.catalog.search.search_nodes",
-          "signature": "def search_nodes(nodes: list[DocNode], query: str, *, limit: int = 12, profiles: dict[str, ContentProfile] | None = None, documents: dict[str, Document] | None = None, status_for: Callable[[DocNode], str] | None = None, status: str | None = None, include_preview: bool = False, include_eol: bool = False, section: str | None = None, url_prefix: str | None = None) -> list[SearchHit]",
+          "signature": "def search_nodes(nodes: list[DocNode], query: str, *, limit: int = 12, profiles: dict[str, ContentProfile] | None = None, documents: dict[str, Document] | None = None, status_for: Callable[[DocNode], str] | None = None, lifecycle: LifecycleFilter | None = None, section: str | None = None, url_prefix: str | None = None) -> list[SearchHit]",
           "url": "/api/furatena/catalog/search/#furatenacatalogsearchsearch_nodes"
         }
       ],
@@ -32736,17 +32766,6 @@
           "qualified_name": "furatena.catalog.sources.parse.parse_source_text",
           "signature": "def parse_source_text(source: str, *, content_format: str, path: str | None = None) -> tuple[dict[str, Any], str]",
           "url": "/api/furatena/catalog/sources/parse/#furatenacatalogsourcesparseparse_source_text"
-        },
-        {
-          "annotations": {
-            "return": "str | None",
-            "source": "str"
-          },
-          "description": "Return a stable validation error for explicit YAML frontmatter.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.sources.parse.frontmatter_parse_error",
-          "signature": "def frontmatter_parse_error(source: str) -> str | None",
-          "url": "/api/furatena/catalog/sources/parse/#furatenacatalogsourcesparsefrontmatter_parse_error"
         }
       ],
       "url": "/api/furatena/catalog/sources/parse/"
