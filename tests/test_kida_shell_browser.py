@@ -966,6 +966,10 @@ async def test_gilded_home_report_and_navigation() -> None:
             await page.locator('#gilded-links a[href="/enterprise/"]').click()
             await page.get_by_role("tab", name="Compute").click()
             await expect(page.locator(".fura-tab-panel:visible")).to_contain_text("Networking 3.1")
+            await page.get_by_role("button", name="Open site menu").click()
+            await expect(page.locator("#gilded-links > a").first).to_be_visible()
+            await page.get_by_role("button", name="Open site menu").click()
+            await expect(page.locator("#gilded-links > a").first).to_be_hidden()
             for query, path in (
                 ("Test your docs with real questions", "/product/testing/"),
                 ("Catch a search regression before release", "/use-cases/release-checks/"),
