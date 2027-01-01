@@ -444,6 +444,75 @@
     return nodes;
   }
 
+  // The site header element itself. Wrappers around it (the reader bar, the
+  // gilded frame) may differ between page types; the header node must not.
+  var HEADER_SELECTOR =
+    "header.top, header.chirp-theme-shell__header, nav[data-fura-primary-nav], nav.docs-site";
+
+  function headerOf(node) {
+    if (node.nodeType !== Node.ELEMENT_NODE) return null;
+    if (node.matches(HEADER_SELECTOR)) return node;
+    return node.querySelector(HEADER_SELECTOR);
+  }
+
+  function chromeIndex(nodes) {
+    for (var i = 0; i < nodes.length; i += 1) {
+      if (headerOf(nodes[i])) return i;
+    }
+    return -1;
+  }
+
+  // Nodes around the header (surface styles, agent discovery, skip link) follow
+  // the response; they are not the header, so replacing them cannot flicker it.
+  function replaceRun(root, oldNodes, newNodes, before) {
+    oldNodes.forEach(function (node) { node.remove(); });
+    newNodes.forEach(function (node) { root.insertBefore(document.importNode(node, true), before); });
+  }
+
+  function placeChrome(root, liveChrome, nextChrome, liveHeader, nextHeader) {
+    if (liveChrome === liveHeader && nextChrome === nextHeader) {
+      syncAttributes(liveHeader, nextHeader);
+      syncChildren(liveHeader, nextHeader);
+      return liveHeader;
+    }
+    if (
+      liveChrome !== liveHeader &&
+      nextChrome !== nextHeader &&
+      liveChrome.nodeName === nextChrome.nodeName &&
+      liveHeader.parentNode === liveChrome &&
+      nextHeader.parentNode === nextChrome
+    ) {
+      // Same wrapper holding the header directly: keep both nodes.
+      syncAttributes(liveChrome, nextChrome);
+      syncAttributes(liveHeader, nextHeader);
+      syncChildren(liveHeader, nextHeader);
+      var liveKids = Array.from(liveChrome.childNodes);
+      var nextKids = Array.from(nextChrome.childNodes);
+      var li = liveKids.indexOf(liveHeader);
+      var ni = nextKids.indexOf(nextHeader);
+      replaceRun(liveChrome, liveKids.slice(0, li), nextKids.slice(0, ni), liveHeader);
+      replaceRun(liveChrome, liveKids.slice(li + 1), nextKids.slice(ni + 1), null);
+      return liveChrome;
+    }
+    // Wrappers differ (reader bar, gilded frame, or bare header). Rebuild the
+    // wrapper from the response and move the live header into it.
+    var shell = nextChrome === nextHeader ? null : document.importNode(nextChrome, true);
+    if (!shell) {
+      root.insertBefore(liveHeader, liveChrome);
+      syncAttributes(liveHeader, nextHeader);
+      syncChildren(liveHeader, nextHeader);
+      if (liveChrome !== liveHeader) liveChrome.remove();
+      return liveHeader;
+    }
+    var slot = headerOf(shell);
+    root.insertBefore(shell, liveChrome);
+    syncAttributes(liveHeader, nextHeader);
+    syncChildren(liveHeader, nextHeader);
+    slot.replaceWith(liveHeader);
+    liveChrome.remove();
+    return shell;
+  }
+
   function syncPersistentShell(event) {
     const ctx = event.detail && event.detail.ctx;
     const stage = document.getElementById("fura-page-stage");
@@ -456,20 +525,58 @@
     syncAttributes(root, nextRoot);
     const live = persistentChrome(root, stage);
     const next = persistentChrome(nextRoot, nextStage);
-    const sameShape =
-      live.length === next.length &&
-      live.every(function (node, i) {
-        return node.nodeType === next[i].nodeType && node.nodeName === next[i].nodeName;
-      });
-    if (!sameShape) {
-      live.forEach(function (node) { node.remove(); });
-      next.forEach(function (node) { root.insertBefore(document.importNode(node, true), stage); });
+    const li = chromeIndex(live);
+    const ni = chromeIndex(next);
+    if (li < 0 || ni < 0) {
+      replaceRun(root, live, next, stage);
       return;
     }
-    live.forEach(function (node, i) { syncNode(node, next[i]); });
+    const liveChrome = live[li];
+    const nextChrome = next[ni];
+    const chrome = placeChrome(
+      root, liveChrome, nextChrome, headerOf(liveChrome), headerOf(nextChrome)
+    );
+    replaceRun(root, live.slice(0, li), next.slice(0, ni), chrome);
+    replaceRun(root, live.slice(li + 1), next.slice(ni + 1), stage);
   }
 
   document.addEventListener("htmx:before:swap", syncPersistentShell);
+
+  // Back and forward restore the whole body from history, which would rebuild
+  // the header. Keep the live header node and put it back, updated in place,
+  // once the restored body is in the document.
+  var historyHeader = null;
+
+  function currentHeader() {
+    const stage = document.getElementById("fura-page-stage");
+    const root = document.getElementById("page-root");
+    if (!stage || !root || stage.parentElement !== root) return null;
+    const nodes = persistentChrome(root, stage);
+    const index = chromeIndex(nodes);
+    return index < 0 ? null : headerOf(nodes[index]);
+  }
+
+  function rememberHistoryHeader(event) {
+    const ctx = event.detail && event.detail.ctx;
+    historyHeader = null;
+    if (!ctx || ctx.target !== document.body || ctx.swap !== "outerSync") return;
+    historyHeader = currentHeader();
+  }
+
+  function restoreHistoryHeader(event) {
+    const ctx = event.detail && event.detail.ctx;
+    const saved = historyHeader;
+    historyHeader = null;
+    if (!saved || !ctx || ctx.target !== document.body || ctx.swap !== "outerSync") return;
+    const fresh = currentHeader();
+    if (!fresh || fresh === saved || fresh.nodeName !== saved.nodeName) return;
+    syncAttributes(saved, fresh);
+    syncChildren(saved, fresh);
+    fresh.replaceWith(saved);
+  }
+
+  document.addEventListener("htmx:before:swap", rememberHistoryHeader);
+  document.addEventListener("htmx:after:swap", restoreHistoryHeader);
 
   document.body.addEventListener("htmx:after:settle", syncDocsChrome);
   document.addEventListener("htmx:before:history:restore", syncDocsChrome);
