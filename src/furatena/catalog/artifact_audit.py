@@ -139,7 +139,7 @@ class _HTMLReferenceParser(HTMLParser):
         return (
             tag == "a"
             and boost
-            and selector == "#page-root"
+            and selector == "#fura-page-stage"
             and attrs.get("target", "_self") == "_self"
             and not attrs.get("href", "").startswith("#")
         )
@@ -645,13 +645,13 @@ def _audit_reference(
         reference.requires_page_root
         and target_file is not None
         and target_file.suffix == ".html"
-        and "page-root" not in _page_anchors(target_file, anchors).ids
+        and "fura-page-stage" not in _page_anchors(target_file, anchors).ids
     ):
         findings.append(
             _finding(
                 reference,
                 "missing-page-root",
-                'Boosted link selects #page-root but the target has none. Set hx-boost="false" on the link.',
+                'Boosted link selects #fura-page-stage but the target has none. Set hx-boost="false" on the link.',
             )
         )
     elif (

@@ -66,6 +66,11 @@
     }
   }
 
+  /* The boosted-navigation stage must not add a box between #page-root and the page. */
+  #fura-page-stage {
+    display: contents;
+  }
+
   .fura-main > #page-root {
     flex: 1;
     min-height: 0;
@@ -78,8 +83,8 @@
     font-size: var(--fura-font-base);
   }
 
-  .fura-main > #page-root > .chirp-theme-docs-layout,
-  .fura-main > #page-root > .chirp-theme-home {
+  .fura-main > #page-root > :where(#fura-page-stage) > .chirp-theme-docs-layout,
+  .fura-main > #page-root > :where(#fura-page-stage) > .chirp-theme-home {
     flex: 1;
     min-height: 0;
   }

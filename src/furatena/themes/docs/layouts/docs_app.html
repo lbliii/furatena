@@ -8,11 +8,14 @@
 {% block page_content %}
 <a href="#page-content" class="skip-link">Skip to main content</a>
 {% include "partials/docs_shell_nav.html" %}
+{# Boosted navigation swaps only this stage, so the site header above persists. #}
+<div id="fura-page-stage">
 <div id="page-content" class="{{ app_page_cls | default('') }}" data-chirp-theme-surface="{{ app_surface | default('page') }}">
   {% block app_content %}{% end %}
 </div>
 {% include "partials/site_footer.html" %}
 {% end %}
 {% end %}
+</div>
 </div>
 {% end %}

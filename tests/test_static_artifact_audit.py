@@ -264,7 +264,7 @@ def test_semantic_fragments_on_dotted_pages_and_template_examples(tmp_path: Path
 def test_boosted_links_require_a_fragment_only_when_opted_in(tmp_path: Path) -> None:
     _write_valid_artifact(tmp_path)
     (tmp_path / "index.html").write_text(
-        '<main hx-boost="true" hx-select="#page-root">'
+        '<main hx-boost="true" hx-select="#fura-page-stage">'
         '<a href="/furatena/docs/guide/">Standalone</a>'
         '<a hx-boost="false" href="/furatena/docs/guide/?full">Full</a>'
         '<div hx-boost="false"><a href="/furatena/docs/guide/?nested">Nested</a></div>'
@@ -275,7 +275,7 @@ def test_boosted_links_require_a_fragment_only_when_opted_in(tmp_path: Path) -> 
     args = [str(tmp_path), "--base-path", BASE_PATH, "--site-url", SITE_URL, "--check-boost"]
     assert main(args) == 1
     # A named anchor supports a URL fragment but cannot satisfy a CSS ID selector.
-    (tmp_path / "docs/guide/index.html").write_text('<a name="page-root">Guide</a>')
+    (tmp_path / "docs/guide/index.html").write_text('<a name="fura-page-stage">Guide</a>')
     report = audit_static_artifacts(
         tmp_path, base_path=BASE_PATH, site_url=SITE_URL, check_boost=True
     )
@@ -283,7 +283,7 @@ def test_boosted_links_require_a_fragment_only_when_opted_in(tmp_path: Path) -> 
         ("missing-page-root", "/furatena/docs/guide/")
     ]
     assert 'hx-boost="false"' in report.findings[0].message
-    (tmp_path / "docs/guide/index.html").write_text('<div id="page-root">Guide</div>')
+    (tmp_path / "docs/guide/index.html").write_text('<div id="fura-page-stage">Guide</div>')
     assert main(args) == 0
 
 

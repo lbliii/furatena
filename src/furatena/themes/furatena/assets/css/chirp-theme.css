@@ -246,6 +246,11 @@
     min-width: 0;
   }
 
+  /* The boosted-navigation stage must not add a box between #page-root and the page. */
+  #fura-page-stage {
+    display: contents;
+  }
+
   .fura-navbar {
     display: flex;
     align-items: center;

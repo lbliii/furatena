@@ -16,6 +16,8 @@
     var ctx = event && event.detail && event.detail.ctx;
     var fromDetail = ctx && ctx.target;
     var fromEvent = event && event.target;
+    if (fromDetail && fromDetail.id === "fura-page-stage") return main;
+    if (fromEvent && fromEvent.id === "fura-page-stage") return main;
     if (fromDetail && fromDetail.id === "main") return fromDetail;
     if (fromEvent && fromEvent.id === "main") return fromEvent;
     return null;
@@ -29,7 +31,7 @@
     var href = el.getAttribute("href") || "";
     var boost = el.getAttribute("hx-boost") || el.getAttribute("data-hx-boost");
     var target = el.getAttribute("hx-target") || el.getAttribute("data-hx-target");
-    return href.charAt(0) === "#" || boost === "false" || (!!target && target !== "#main");
+    return href.charAt(0) === "#" || boost === "false" || (!!target && target !== "#main" && target !== "#fura-page-stage");
   }
   function requested(detail) {
     var el = triggerOf(detail);
@@ -82,6 +84,9 @@
       var state = pending;
       pending = null;
       if (state && state.mode === "preserve") later(function () { window.scrollTo(0, state.y || 0); });
+      // Settle can run before the swap event, which leaves the swap handler
+      // without its pending scroll. Apply "top" here as well.
+      if (state && state.mode === "top" && !window.location.hash) window.scrollTo(0, 0);
       if (state && (state.mode === "anchor" || (state.mode === "top" && window.location.hash))) scrollHash(state.hash || window.location.hash);
       host.focus({ preventScroll: true });
     });
@@ -218,7 +223,7 @@
       const detail = event.detail;
       const ctx = detail.ctx;
       const target = ctx?.target;
-      if (target !== document.body && target?.id !== "main") return;
+      if (target !== document.body && target?.id !== "main" && target?.id !== "fura-page-stage") return;
       const response = ctx?.response;
       const method = ctx?.request?.method || "GET";
       if (method.toUpperCase() !== "GET") return;

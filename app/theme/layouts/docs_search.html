@@ -13,6 +13,8 @@
 <div class="{{ fura_reader() }}-bar" data-reader-bar>{% include "partials/docs_shell_nav.html" %}</div>
 {% end %}
 {% include "partials/docs_mobile_nav.html" %}
+{# Boosted navigation swaps only this stage, so the site header above persists. #}
+<div id="fura-page-stage">
 <div class="chirp-theme-docs-layout chirp-theme-docs-layout--with-toc{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('search') }}">
   {% include "partials/search_catalog_sidebar.html" %}
 
@@ -32,5 +34,6 @@
 {% include "partials/site_footer.html" %}
 {% end %}
 {% end %}
+</div>
 </div>
 {% end %}
