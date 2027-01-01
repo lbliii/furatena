@@ -1191,3 +1191,51 @@ def test_author_mode_renders_mdx_note_and_opens_source(tmp_path: Path) -> None:
         assert markdown_source.status == 200
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("lead", ["\n", "\n\n", "   ", " \n\t\n"])
+@pytest.mark.parametrize(
+    "restriction",
+    ["visibility: private", "draft: true", "visibility: archived"],
+)
+def test_frontmatter_after_leading_whitespace_keeps_visibility(
+    tmp_path: Path, lead: str, restriction: str
+) -> None:
+    page = tmp_path / "docs" / "restricted.md"
+    page.parent.mkdir()
+    page.write_text(
+        f"{lead}---\ntitle: Restricted\n{restriction}\n---\n\nRestricted body.\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "docs" / "public.md").write_text(
+        "---\ntitle: Public\n---\n\nPublic body.\n", encoding="utf-8"
+    )
+
+    scanner = FilesystemScanner(MountSourceConfig())
+    public_slugs = {source.slug for source in scanner.scan(tmp_path)}
+    assert "docs/public" in public_slugs
+    assert "docs/restricted" not in public_slugs
+
+    meta, body = parse_source_text(
+        page.read_text(encoding="utf-8"), content_format="patitas-markdown"
+    )
+    assert meta["title"] == "Restricted"
+    assert body == "Restricted body."
+
+
+@pytest.mark.parametrize("lead", ["", "\n\n"])
+def test_invalid_frontmatter_values_raise_content_errors(lead: str) -> None:
+    from furatena.catalog.exceptions import ContentParseError
+
+    with pytest.raises(ContentParseError, match="month 2"):
+        parse_source_text(
+            f"{lead}---\ntitle: Dated\ndate: 2026-02-30\n---\nBody\n",
+            content_format="patitas-markdown",
+            path="docs/dated.md",
+        )
+    with pytest.raises(ContentParseError, match="weight is out of range"):
+        parse_source_text(
+            f"{lead}---\ntitle: Heavy\nweight: {'9' * 400}\n---\nBody\n",
+            content_format="patitas-markdown",
+            path="docs/heavy.md",
+        )
