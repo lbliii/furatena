@@ -132,6 +132,7 @@ def test_github_actions_uses_named_make_lanes_and_scoped_caches() -> None:
         if lane == "browser":
             assert {
                 "make ci-browser-smoke",
+                "make ci-browser-chrome",
                 "make ci-browser-htmx4-preview",
                 "make ci-browser-full",
             } <= set(commands)

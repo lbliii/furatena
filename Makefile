@@ -9,6 +9,7 @@ PYTEST = $(UV_RUN) pytest -q --tb=short
 	fast contract coverage browser browser-smoke browser-authoring browser-responsive agent \
 	ci-fast ci-contract ci-coverage ci-export ci-layout ci-browser ci-browser-smoke \
 	ci-browser-authoring ci-browser-responsive ci-browser-full ci-browser-htmx4-preview \
+	ci-browser-chrome check-chrome-slots \
 	ci-agent ci-pdf-proof ci-public-safety ci-release ci-scale
 
 CORE_COVERAGE_SOURCE = furatena.catalog.graph,furatena.catalog.graph_schema,furatena.catalog.access,furatena.catalog.export,furatena.catalog.loader
@@ -36,7 +37,8 @@ BROWSER_TESTS = \
 	tests/test_installed_reader_browser.py \
 	tests/test_kida_shell_browser.py \
 	tests/test_mcp_catalog_search_app_browser.py \
-	tests/test_reader_parity.py
+	tests/test_reader_parity.py \
+	tests/test_chrome_stability.py
 BROWSER_RESULTS ?= browser-results
 PDF_PROOF_RESULTS ?= pdf-proof
 
@@ -83,6 +85,8 @@ help:
 	@echo "  make ci-browser-authoring   author preview, save, and create browser paths"
 	@echo "  make ci-browser-responsive  responsive viewport browser paths"
 	@echo "  make ci-browser-full        complete browser regression tier"
+	@echo "  make ci-browser-chrome      chrome stability, rail density, and slot checks"
+	@echo "  make check-chrome-slots     verify shell nav templates declare chrome slots"
 	@echo "  make ci-agent     agent/MCP lint and tests (~30s)"
 	@echo "  make ci-pdf-proof cross-head PDF generation, structure, and raster proof"
 	@echo "  make ci-release   isolated wheel + sdist install smoke (~3m)"
@@ -215,7 +219,10 @@ plume-check:
 	sh app/site_templates/render.sh --check
 	$(PYTHON) app/site_templates/verify.py
 
-ci-fast: format-check design-lint hygiene plume-check import-contracts
+check-chrome-slots:
+	$(UV_RUN) python scripts/check_chrome_slots.py
+
+ci-fast: format-check design-lint hygiene plume-check import-contracts check-chrome-slots
 	$(UV_RUN) python scripts/release.py check
 	$(UV_RUN) ruff check src tests app
 	$(MAKE) ty-ratchet
@@ -482,6 +489,11 @@ ci-browser-htmx4-preview:
 	$(PYTEST) \
 		--junitxml=$(BROWSER_RESULTS)/htmx4-preview.xml \
 		-m "browser and browser_htmx4" $(BROWSER_TESTS)
+
+ci-browser-chrome:
+	mkdir -p $(BROWSER_RESULTS)
+	$(PYTEST) --junitxml=$(BROWSER_RESULTS)/chrome.xml \
+		-m "browser and browser_chrome" $(BROWSER_TESTS)
 
 ci-agent:
 	$(UV_RUN) fura check --agent-only --json
