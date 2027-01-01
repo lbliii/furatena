@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 from pathlib import Path
 
@@ -455,5 +456,37 @@ def test_reader_answers_cite_a_single_passage_or_abstain(
             assert 'class="search-answer-gap"' in gap
             assert 'class="search-answer__passage"' not in gap
         assert 'class="search-answer' not in await lookup("start+the+server")
+
+    asyncio.run(run())
+
+
+def test_search_json_applies_section_and_path_filters_without_scope(
+    docs_client: TestClient,
+) -> None:
+    """Keyword search honors section and url_prefix even when no named scope is set."""
+
+    async def run() -> None:
+        unfiltered = await docs_client.get("/search.json?q=reference")
+        assert unfiltered.status == 200
+        payload = json.loads(unfiltered.text)
+        assert payload["results"]
+        sections = {item["section"] for item in payload["results"] if item["section"]}
+        urls = [item["url"] for item in payload["results"]]
+        assert len(sections) > 1
+        assert any("/shared/" not in url for url in urls)
+
+        section = next(iter(sorted(sections)))
+        filtered = await docs_client.get(f"/search.json?q=reference&section={section}")
+        assert filtered.status == 200
+        section_payload = json.loads(filtered.text)
+        assert section_payload["results"]
+        assert {item["section"] for item in section_payload["results"]} == {section}
+
+        prefixed = await docs_client.get("/search.json?q=reference&url_prefix=/shared")
+        assert prefixed.status == 200
+        prefix_payload = json.loads(prefixed.text)
+        assert prefix_payload["results"]
+        assert all("/shared/" in item["url"] for item in prefix_payload["results"])
+        assert [item["url"] for item in prefix_payload["results"]] != urls
 
     asyncio.run(run())

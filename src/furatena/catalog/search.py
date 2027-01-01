@@ -129,6 +129,30 @@ class SearchHit:
         return f"{self.node.url}#{self.anchor}" if self.anchor else self.node.url
 
 
+def node_matches_search_filters(
+    node: DocNode,
+    *,
+    mount: str | None = None,
+    section: str | None = None,
+    tag: str | None = None,
+    edition: str | None = None,
+    lang: str | None = None,
+    url_prefix: str | None = None,
+) -> bool:
+    """Return whether a node belongs in a filtered search result set."""
+    if mount is not None and node.mount != mount:
+        return False
+    if section is not None and node.section != section:
+        return False
+    if tag is not None and tag not in node.tags:
+        return False
+    if edition is not None and node.edition != edition:
+        return False
+    if url_prefix is not None and not node.url.startswith(url_prefix):
+        return False
+    return not (lang is not None and getattr(node, "lang", "en") != lang)
+
+
 def search_nodes(
     nodes: list[DocNode],
     query: str,
@@ -138,11 +162,19 @@ def search_nodes(
     documents: dict[str, Document] | None = None,
     status_for: Callable[[DocNode], str] | None = None,
     lifecycle: LifecycleFilter | None = None,
+    section: str | None = None,
+    url_prefix: str | None = None,
 ) -> list[SearchHit]:
     """Rank doc nodes and attach a plain-text snippet."""
     needle = query.strip().lower()
     if not needle or limit <= 0:
         return []
+    if section is not None or url_prefix is not None:
+        nodes = [
+            node
+            for node in nodes
+            if node_matches_search_filters(node, section=section, url_prefix=url_prefix)
+        ]
 
     terms = [t for t in _WORD_RE.findall(needle) if len(t) > 1 and t not in _STOP_WORDS]
     if not terms:

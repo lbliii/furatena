@@ -975,6 +975,8 @@ def search_json_for_query(
     status: str | None = None,
     include_preview: bool = False,
     include_eol: bool = False,
+    section: str | None = None,
+    url_prefix: str | None = None,
 ) -> dict[str, Any]:
     """Ranked search results in the same schema as ``search_json`` entries."""
     federated_search = getattr(catalog, "federated_search_hits", None)
@@ -988,6 +990,8 @@ def search_json_for_query(
             status=status,
             include_preview=include_preview,
             include_eol=include_eol,
+            section=section,
+            url_prefix=url_prefix,
         )
     else:
         hits = search_nodes(
@@ -1010,6 +1014,8 @@ def search_json_for_query(
                 include_preview=include_preview,
                 include_eol=include_eol,
             ),
+            section=section,
+            url_prefix=url_prefix,
         )
     return _query_entries(catalog, query, hits, base_url=base_url)
 

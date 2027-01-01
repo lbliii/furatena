@@ -13,7 +13,7 @@ from furatena.catalog.edition_lifecycle import lifecycle_rank_multiplier, lifecy
 from furatena.catalog.embedding_providers import EmbeddingSearchIndex
 from furatena.catalog.embeddings import SemanticHit
 from furatena.catalog.export import _provenance_record
-from furatena.catalog.search import LifecycleFilter, search_nodes
+from furatena.catalog.search import LifecycleFilter, node_matches_search_filters, search_nodes
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -94,17 +94,15 @@ def _node_matches_filters(
     lang: str | None = None,
     url_prefix: str | None = None,
 ) -> bool:
-    if mount is not None and node.mount != mount:
-        return False
-    if section is not None and node.section != section:
-        return False
-    if tag is not None and tag not in node.tags:
-        return False
-    if edition is not None and node.edition != edition:
-        return False
-    if url_prefix is not None and not node.url.startswith(url_prefix):
-        return False
-    return not (lang is not None and getattr(node, "lang", "en") != lang)
+    return node_matches_search_filters(
+        node,
+        mount=mount,
+        section=section,
+        tag=tag,
+        edition=edition,
+        lang=lang,
+        url_prefix=url_prefix,
+    )
 
 
 _HOW_TO = re.compile(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+", re.I)

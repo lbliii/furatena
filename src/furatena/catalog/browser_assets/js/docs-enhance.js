@@ -3861,7 +3861,7 @@
 
   // Keep one source of heading targets when the desktop page map is hidden.
   function syncOutline() {
-    var metadata = document.querySelector('[data-reader-metadata], [data-reader-bar] ~ .chirp-theme-docs-layout .fura-hero__metadata');
+    var metadata = document.querySelector('[data-reader-metadata], [data-reader-bar] ~ :where(#fura-page-stage) > .chirp-theme-docs-layout .fura-hero__metadata');
     if (!metadata) return;
     var items = document.querySelectorAll('[data-reader-toc] a[href^="#"], #toc-panel .toc-link[href^="#"]');
     var previous = metadata.querySelector('[data-reader-outline]');

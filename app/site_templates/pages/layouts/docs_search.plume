@@ -30,6 +30,8 @@ input = true
 <div class="{{ fura_reader() }}-bar" data-reader-bar>{% block host_docs_shell_nav %}{% end %}</div>
 {% end %}
 {% block host_docs_mobile_nav %}{% end %}
+{# Boosted navigation swaps only this stage, so the site header above persists. #}
+<div id="fura-page-stage">
 <div class="chirp-theme-docs-layout chirp-theme-docs-layout--with-toc{{ ' ' ~ catalog_layout_extra if catalog_layout_extra else '' }}" data-chirp-theme-surface="{{ catalog_surface | default('search') }}">
   {% block host_search_catalog_sidebar %}{% end %}
 
@@ -49,5 +51,6 @@ input = true
 {% block host_site_footer %}{% end %}
 {% end %}
 {% end %}
+</div>
 </div>
 {% end %}

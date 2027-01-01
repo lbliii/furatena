@@ -2431,6 +2431,8 @@ class CatalogRegistry:
         status: str | None = None,
         include_preview: bool = False,
         include_eol: bool = False,
+        section: str | None = None,
+        url_prefix: str | None = None,
     ) -> list[SearchHit]:
         from furatena.catalog.access import AccessPermission, accessible_nodes
 
@@ -2454,6 +2456,8 @@ class CatalogRegistry:
                 include_preview=include_preview,
                 include_eol=include_eol,
             ),
+            section=section,
+            url_prefix=url_prefix,
         )
         hits.extend(
             SearchHit(
@@ -2466,6 +2470,8 @@ class CatalogRegistry:
                 limit=limit * 2,
                 subject=subject,
                 include_private=private,
+                section=section,
+                url_prefix=url_prefix,
                 status=status,
                 include_preview=include_preview,
                 include_eol=include_eol,

@@ -352,7 +352,7 @@ class TestThemeHtmlContract:
 
         html = asyncio.run(_fetch())
         assert "chirp-theme-shell--rail-only" in html
-        assert 'hx-select="#page-root"' in html
+        assert 'hx-select="#fura-page-stage"' in html
         assert 'class="chirpui-app-shell' not in html
         assert "chirpui-app-shell__topbar" not in html
 

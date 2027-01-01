@@ -2,6 +2,7 @@
 
 {% block page_root %}
 <div id="page-root" class="vanilla-page" data-fura-surface="{{ chirp_docs_surface | default('app') }}">
+<div id="fura-page-stage">
 {{ page_optional_assets ?? '' }}
   {% block page_root_inner %}
   {% if not (landing | default(false)) and (nav_items ?? ()) %}
@@ -36,5 +37,6 @@
   </div>
   {% end %}
   {% end %}
+</div>
 </div>
 {% end %}

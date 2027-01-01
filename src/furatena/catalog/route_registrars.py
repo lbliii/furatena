@@ -1740,6 +1740,8 @@ def register_search_routes(docs: Any, app: App) -> None:
         status = (request.query.get("status") or "").strip() or None
         include_preview = _query_bool(request, "include_preview", default=False)
         include_eol = _query_bool(request, "include_eol", default=False)
+        section = (request.query.get("section") or "").strip() or None
+        url_prefix = (request.query.get("url_prefix") or "").strip() or None
         scoped = _request_scope(self, request, query)
         if isinstance(scoped, Response):
             return scoped
@@ -1768,6 +1770,8 @@ def register_search_routes(docs: Any, app: App) -> None:
                     status=status,
                     include_preview=include_preview,
                     include_eol=include_eol,
+                    section=section,
+                    url_prefix=url_prefix,
                 )
             else:
                 payload = search_json(
@@ -1784,7 +1788,7 @@ def register_search_routes(docs: Any, app: App) -> None:
             "search.json",
             subject,
             render_search,
-            vary=(base, query, status, include_preview, include_eol),
+            vary=(base, query, status, include_preview, include_eol, section, url_prefix),
         )
 
 
