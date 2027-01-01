@@ -157,7 +157,9 @@ def search_text(node: Node, source: str, titles: list[str] | None = None) -> str
             title = _search_label(node.title)
             if title and titles is not None:
                 titles.append(title)
-        body = "".join(search_text(child, source, titles) for child in node.children)
+        body = " ".join(
+            part for child in node.children if (part := search_text(child, source, titles))
+        )
         return f"{title} {body}".strip() if title else body
     return extract_text(node, source=source)
 

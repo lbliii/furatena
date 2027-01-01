@@ -20,7 +20,7 @@ from furatena.catalog.i18n import DocsI18nConfig, build_translation_index
 from furatena.catalog.models import DocNode
 from furatena.catalog.record_types import EdgeRecord, NamespaceRecord
 from furatena.catalog.rewrites import normalize_internal_url
-from furatena.catalog.search import SearchHit, search_nodes
+from furatena.catalog.search import LifecycleFilter, SearchHit, search_nodes
 
 __all__ = [
     "CatalogReadable",
@@ -440,9 +440,11 @@ class CatalogSnapshot:
             limit=limit * 2,
             profiles=self.profiles,
             status_for=lambda node: self.edition_status_for(node.mount, node.edition),
-            status=status,
-            include_preview=include_preview,
-            include_eol=include_eol,
+            lifecycle=LifecycleFilter(
+                status=status,
+                include_preview=include_preview,
+                include_eol=include_eol,
+            ),
         )
         hits.sort(
             key=lambda hit: (
