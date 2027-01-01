@@ -14,7 +14,7 @@ from furatena.catalog.ast_store import PackedSidecar
 __all__ = ["DocNode", "TocEntry"]
 
 
-class FrozenMeta(dict[str, Any]):
+class _FrozenMeta(dict[str, Any]):
     """Immutable metadata mapping that still copies, pickles, and serializes."""
 
     def _immutable(self) -> NoReturn:
@@ -41,14 +41,14 @@ class FrozenMeta(dict[str, Any]):
     def update(self, *args: Any, **kwargs: Any) -> None:
         self._immutable()
 
-    def __ior__(self, value: object) -> FrozenMeta:
+    def __ior__(self, value: object) -> _FrozenMeta:
         self._immutable()
 
-    def __copy__(self) -> FrozenMeta:
-        return FrozenMeta(self)
+    def __copy__(self) -> _FrozenMeta:
+        return _FrozenMeta(self)
 
-    def __deepcopy__(self, memo: dict[int, object]) -> FrozenMeta:
-        return FrozenMeta(
+    def __deepcopy__(self, memo: dict[int, object]) -> _FrozenMeta:
+        return _FrozenMeta(
             {deepcopy(key, memo): deepcopy(value, memo) for key, value in self.items()}
         )
 
@@ -173,8 +173,8 @@ class DocNode(_AstStorage):
     sections: tuple[SectionChunk, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.meta, FrozenMeta):
-            object.__setattr__(self, "meta", FrozenMeta(self.meta))
+        if not isinstance(self.meta, _FrozenMeta):
+            object.__setattr__(self, "meta", _FrozenMeta(self.meta))
 
     @cached_property
     def _search_text_fields(self) -> tuple[str, str, str, str, str, str]:
