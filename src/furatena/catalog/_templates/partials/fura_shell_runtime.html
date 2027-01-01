@@ -223,7 +223,7 @@
       const detail = event.detail;
       const ctx = detail.ctx;
       const target = ctx?.target;
-      if (target !== document.body && target?.id !== "main") return;
+      if (target !== document.body && target?.id !== "main" && target?.id !== "fura-page-stage") return;
       const response = ctx?.response;
       const method = ctx?.request?.method || "GET";
       if (method.toUpperCase() !== "GET") return;
