@@ -1191,3 +1191,51 @@ def test_author_mode_renders_mdx_note_and_opens_source(tmp_path: Path) -> None:
         assert markdown_source.status == 200
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('<Note title="a > b">Body</Note>\n', ":::{note}\n:title: a > b\nBody\n:::\n"),
+        (
+            "<Note>\n<Warning>Inner</Warning>\n</Note>\n",
+            ":::{note}\n:::{warning}\nInner\n:::\n:::\n",
+        ),
+        ("<Note>\n<Note>Inner</Note>\n</Note>\n", ":::{note}\n:::{note}\nInner\n:::\n:::\n"),
+        (
+            "<Cards>\n<Card>a</Card>\n<Card>b</Card>\n</Cards>\n",
+            ":::{cards}\n:::{card}\na\n:::\n:::{card}\nb\n:::\n:::\n",
+        ),
+        ("<Card/>\n", ":::{card}\n:::\n"),
+        ("<My_Card />\n", ":::{my_card}\n:::\n"),
+        ("```mdx\n<Note>Example</Note>\n```\n", "```mdx\n<Note>Example</Note>\n```\n"),
+        ("~~~\n<Note>x</Note>\n~~~\n", "~~~\n<Note>x</Note>\n~~~\n"),
+        ("Use `<Note>x</Note>` inline\n", "Use `<Note>x</Note>` inline\n"),
+        ("\n    <Note>code</Note>\n", "\n    <Note>code</Note>\n"),
+        ("- item\n\n    <Note>in list</Note>\n", "- item\n\n    :::{note}\nin list\n:::\n"),
+        ("Para\n    <Note>x</Note>\n", "Para\n    :::{note}\nx\n:::\n"),
+        ("<Note>Body</Note>\n", ":::{note}\nBody\n:::\n"),
+    ],
+)
+def test_mdx_lowering_respects_nesting_attributes_and_code(source: str, expected: str) -> None:
+    from furatena.catalog.sources.adapters.mdx import mdx_to_markdown
+
+    assert mdx_to_markdown(source) == expected
+
+
+def test_mdx_code_examples_are_not_recorded_as_directives(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "page.mdx").write_text(
+        "---\ntitle: MDX Page\n---\n\n# MDX Page\n\n"
+        "```mdx\n<Note>Example</Note>\n```\n\n<Tip>Real tip</Tip>\n",
+        encoding="utf-8",
+    )
+    config = MountSourceConfig.from_mount_dict({"extensions": [".mdx"]})
+    catalog = DocCatalog(tmp_path, autodoc=False, source_config=config)
+    node = catalog.get_by_slug("docs/page")
+    assert node is not None and node.content_ir is not None
+    names = [directive.name for directive in node.content_ir.directives]
+    assert "Note" not in names and "note" not in names
+    assert names.count("tip") == 1
+    assert "Tip" not in names
