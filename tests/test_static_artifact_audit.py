@@ -359,3 +359,25 @@ def test_reference_urls_follow_mount_and_annotations_are_not_links(tmp_path: Pat
     assert any(
         f.code == "escaped-base-path" and f.target == "/docs/guide/" for f in report.findings
     )
+
+
+def test_parallel_artifact_audit_matches_serial_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from furatena.catalog.static_export import StaticExportOptions, export_static_site
+    from tests.test_static_social_cards import ORIGIN, _site
+
+    out = tmp_path / "out"
+    export_static_site(_site(tmp_path), StaticExportOptions(output_dir=out, site_url=ORIGIN))
+    cards = sorted((out / "og").glob("*.jpg"))
+    assert cards
+    cards[0].write_bytes(b"not an image")
+    cards[-1].write_bytes(b"not an image either")
+
+    monkeypatch.setenv("FURA_EXPORT_WORKERS", "1")
+    serial = audit_static_artifacts(out, site_url=ORIGIN, base_path="")
+    monkeypatch.setenv("FURA_EXPORT_WORKERS", "4")
+    parallel = audit_static_artifacts(out, site_url=ORIGIN, base_path="")
+
+    assert any(f.code == "social-image" for f in serial.findings)
+    assert parallel.findings == serial.findings
