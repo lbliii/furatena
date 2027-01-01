@@ -462,6 +462,31 @@ def test_package_markdown_links_direct_submodules(tmp_path: Path) -> None:
     assert "[sample.nested.leaf](/api/sample/nested/leaf/)" not in exported
 
 
+def test_package_markdown_reads_only_its_own_mount(tmp_path: Path) -> None:
+    """A package Markdown download lists submodules without loading other mounts."""
+    site = _fixture(tmp_path)
+    nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site)
+    package = next(node for node in nodes if node.slug == "api/sample")
+    mount_nodes = tuple(nodes)
+    seen: list[str] = []
+
+    class Shard:
+        nodes = mount_nodes
+
+    class Catalog:
+        def _active_shard(self, mount: str) -> Shard:
+            seen.append(mount)
+            return Shard()
+
+        @property
+        def nodes(self) -> tuple[object, ...]:
+            raise AssertionError("Markdown download loaded every mount")
+
+    markdown = page_markdown(package, Catalog())
+    assert seen == [package.mount]
+    assert "[sample.cache](/api/sample/cache/)" in markdown
+
+
 def test_catalog_reference_markdown_links_catalog_submodules() -> None:
     """The catalog package Markdown download includes its submodule links."""
     repo = Path(__file__).resolve().parents[1]

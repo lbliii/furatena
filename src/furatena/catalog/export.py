@@ -580,23 +580,40 @@ def api_operations_json(
     }
 
 
+def _mount_nodes(catalog: Any, mount: str) -> tuple[Any, ...]:
+    """Return one mount's nodes without materializing other remote shards."""
+    active_shard = getattr(catalog, "_active_shard", None)
+    if callable(active_shard):
+        shard = active_shard(mount)
+        return tuple(getattr(shard, "nodes", ()) or ()) if shard is not None else ()
+    nodes = getattr(catalog, "nodes", None)
+    return tuple(nodes) if nodes is not None else ()
+
+
+def _exportable_node(catalog: Any, node: Any) -> bool:
+    can_access = getattr(catalog, "can_access_node", None)
+    if not callable(can_access):
+        return True
+    return bool(can_access(node, permission=AccessPermission.EXPORT))
+
+
 def _autodoc_submodule_markdown(node: Any, catalog: Any) -> str:
     """List direct autodoc child pages in Markdown downloads only."""
     meta = getattr(node, "meta", None) or {}
-    nodes = getattr(catalog, "nodes", None)
-    if meta.get("source") != "autodoc" or nodes is None:
+    if meta.get("source") != "autodoc":
         return ""
     if "## Modules" in (getattr(node, "body_md", "") or ""):
         return ""
     children = sorted(
         (
             child
-            for child in nodes
+            for child in _mount_nodes(catalog, node.mount)
             if child.mount == node.mount
             and child.edition == node.edition
             and child.lang == node.lang
             and child.slug.rpartition("/")[0] == node.slug
             and (getattr(child, "meta", None) or {}).get("source") == "autodoc"
+            and _exportable_node(catalog, child)
         ),
         key=lambda child: child.slug,
     )
