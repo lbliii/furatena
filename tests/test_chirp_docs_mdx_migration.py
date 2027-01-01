@@ -19,7 +19,7 @@ class TestMdxMigration:
         body = "<Note>\nWatch out\n</Note>\n"
         converted, unmigrated = migrate_mdx_body(body)
         assert unmigrated == ()
-        assert ":::note" in converted
+        assert ":::{note}" in converted
         assert "Watch out" in converted
 
     def test_migrate_file_writes_md_and_removes_mdx(self, tmp_path: Path) -> None:
@@ -36,7 +36,7 @@ class TestMdxMigration:
         target = tmp_path / "docs" / "page.md"
         assert target.is_file()
         text = target.read_text(encoding="utf-8")
-        assert ":::tip" in text
+        assert ":::{tip}" in text
         assert "Helpful" in text
 
     def test_dry_run_does_not_write(self, tmp_path: Path) -> None:

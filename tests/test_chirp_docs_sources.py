@@ -992,7 +992,7 @@ class TestMdxAdapter:
 
         source = '# Title\n\n<Callout tone="info">Hello</Callout>\n'
         lowered = mdx_to_markdown(source)
-        assert ":::callout" in lowered
+        assert ":::{callout}" in lowered
         assert "Hello" in lowered
 
     def test_catalog_indexes_mdx_file(self, tmp_path: Path) -> None:
@@ -1008,6 +1008,22 @@ class TestMdxAdapter:
         assert node is not None
         assert node.content_format == "mdx"
         assert node.body_html
+
+    def test_mdx_note_renders_as_callout(self, tmp_path: Path) -> None:
+        docs = tmp_path / "docs"
+        docs.mkdir()
+        (docs / "page.mdx").write_text(
+            "---\ntitle: MDX Page\n---\n\n# MDX Page\n\n<Note>\nWatch out\n</Note>\n",
+            encoding="utf-8",
+        )
+        config = MountSourceConfig.from_mount_dict({"extensions": [".mdx"]})
+        catalog = DocCatalog(tmp_path, autodoc=False, source_config=config)
+        node = catalog.get_by_slug("docs/page")
+        assert node is not None
+        assert "Watch out" in node.body_html
+        assert "fura-callout" in node.body_html
+        assert ":::note" not in node.body_html
+        assert "<Note>" not in node.body_html
 
     def test_check_warns_for_unsupported_mdx_jsx(self, tmp_path: Path) -> None:
         from furatena.catalog.check import check_catalog
@@ -1126,3 +1142,52 @@ class TestMystAdapter:
             "docs/guide.myst:3: MyST directive '{unknown-panel}'" in warning for warning in warnings
         )
         assert any("docs/guide.myst:7: MyST role '{term}'" in warning for warning in warnings)
+
+
+def test_author_mode_renders_mdx_note_and_opens_source(tmp_path: Path) -> None:
+    """Local author preview renders an MDX note and Open source returns the file.
+
+    User action: open an MDX page, then choose Open source.
+    Reference: a Markdown page with a :::{note} callout and the same source action.
+    """
+    import asyncio
+
+    from chirp.testing.client import TestClient
+
+    from furatena.catalog.docs_app import DocsApp
+    from furatena.catalog.runtime import ServeConfig, ServeMode
+    from furatena.cli.main import main
+
+    app_root = tmp_path / "docs-site"
+    main(["init", str(app_root), "--name", "MDX Preview"])
+    source = app_root / "content" / "docs" / "mdx-note.mdx"
+    source.write_text(
+        "---\ntitle: MDX Note\n---\n\n# MDX Note\n\n<Note>\nWatch out\n</Note>\n",
+        encoding="utf-8",
+    )
+    docs = DocsApp.from_paths(
+        app_root / "docs.yaml",
+        repo_root=app_root,
+        autodoc=False,
+        serve=ServeConfig(ServeMode.AUTHOR, None, False, False),
+    )
+    client = TestClient(docs.create_app())
+
+    async def exercise() -> None:
+        async with client:
+            page = await client.get("/docs/mdx-note/")
+            opened = await client.get("/docs/_author/source?slug=docs/mdx-note")
+            markdown = await client.get("/docs/get-started/")
+            markdown_source = await client.get("/docs/_author/source?slug=docs/get-started")
+        assert page.status == 200
+        assert "Watch out" in page.text
+        assert "fura-callout" in page.text
+        assert ":::note" not in page.text
+        assert "<Note>" not in page.text
+        assert opened.status == 200
+        assert "<Note>" in opened.text
+        assert "Watch out" in opened.text
+        assert markdown.status == 200
+        assert markdown_source.status == 200
+
+    asyncio.run(exercise())
