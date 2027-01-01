@@ -10,7 +10,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, unquote_to_bytes
 
 from furatena.catalog.exceptions import ExportError
 
@@ -324,6 +324,24 @@ def _matches(canary: VisibilityCanary, token: str, text: str, routes: str, path:
     return any(form in text for form in _token_forms(token))
 
 
+_PERCENT_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
+
+
+def _decode_routes(text: str) -> str:
+    """Decode %XX escapes exactly like urllib.parse.unquote, without its per-part Python loop.
+
+    Text with no real escape decodes to itself, so skip it. unquote_to_bytes works on
+    UTF-8 bytes and matches unquote for every string that encodes as UTF-8; fall back
+    to unquote if the text holds lone surrogates.
+    """
+    if not _PERCENT_ESCAPE.search(text):
+        return text
+    try:
+        return unquote_to_bytes(text).decode("utf-8", errors="replace")
+    except UnicodeEncodeError:
+        return unquote(text)
+
+
 def scan_visibility_leaks(
     output_dir: Path,
     canaries: tuple[VisibilityCanary, ...] | list[VisibilityCanary],
@@ -349,7 +367,7 @@ def scan_visibility_leaks(
         match_path = Path("search.json") if projection else relative
         # Decode route escapes once per artifact. Prose and explicit canaries
         # are always checked against the original text.
-        routes = unquote(text) if check_routes and "%" in text else text
+        routes = _decode_routes(text) if check_routes and "%" in text else text
         for canary in normalized_canaries:
             for token in canary.tokens:
                 if _matches(canary, token, text, routes, match_path):
