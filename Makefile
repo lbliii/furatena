@@ -370,6 +370,7 @@ ci-fast: format-check design-lint hygiene plume-check import-contracts check-chr
 		tests/test_retrieval_metrics.py \
 		tests/test_site_trials.py \
 		tests/test_search_hot_paths.py \
+		tests/test_search_parity.py \
 		tests/test_safe_html_boundaries.py \
 		tests/test_homepage_layouts.py \
 		tests/test_site_config.py \
