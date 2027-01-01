@@ -30,7 +30,7 @@ from furatena.catalog.record_types import (
     SearchSectionRecord,
 )
 from furatena.catalog.rewrites import redirect_paths
-from furatena.catalog.search import search_nodes
+from furatena.catalog.search import LifecycleFilter, search_nodes
 from furatena.catalog.snapshot import CatalogReadable
 from furatena.catalog.text import intro_titles, search_excerpt, section_texts, sections_record
 
@@ -580,6 +580,50 @@ def api_operations_json(
     }
 
 
+def _mount_nodes(catalog: Any, mount: str) -> tuple[Any, ...]:
+    """Return one mount's nodes without materializing other remote shards."""
+    active_shard = getattr(catalog, "_active_shard", None)
+    if callable(active_shard):
+        shard = active_shard(mount)
+        return tuple(getattr(shard, "nodes", ()) or ()) if shard is not None else ()
+    nodes = getattr(catalog, "nodes", None)
+    return tuple(nodes) if nodes is not None else ()
+
+
+def _exportable_node(catalog: Any, node: Any) -> bool:
+    can_access = getattr(catalog, "can_access_node", None)
+    if not callable(can_access):
+        return True
+    return bool(can_access(node, permission=AccessPermission.EXPORT))
+
+
+def _autodoc_submodule_markdown(node: Any, catalog: Any) -> str:
+    """List direct autodoc child pages in Markdown downloads only."""
+    meta = getattr(node, "meta", None) or {}
+    if meta.get("source") != "autodoc":
+        return ""
+    if "## Modules" in (getattr(node, "body_md", "") or ""):
+        return ""
+    children = sorted(
+        (
+            child
+            for child in _mount_nodes(catalog, node.mount)
+            if child.mount == node.mount
+            and child.edition == node.edition
+            and child.lang == node.lang
+            and child.slug.rpartition("/")[0] == node.slug
+            and (getattr(child, "meta", None) or {}).get("source") == "autodoc"
+            and _exportable_node(catalog, child)
+        ),
+        key=lambda child: child.slug,
+    )
+    if not children:
+        return ""
+    lines = ["## Modules", ""]
+    lines.extend(f"- [{child.title}]({child.url})" for child in children)
+    return "\n".join(lines)
+
+
 def page_markdown(node: Any, catalog: Any) -> str:
     """Portable page download shared by browser and protected snapshots."""
     from furatena.catalog.directives.child_cards import portable_child_cards
@@ -589,7 +633,7 @@ def page_markdown(node: Any, catalog: Any) -> str:
     if has_leading_title(node):
         body = body.partition("\n")[2].lstrip("\r\n")
 
-    return "\n".join(
+    markdown = "\n".join(
         part
         for part in (
             f"# {node.title}",
@@ -606,6 +650,10 @@ def page_markdown(node: Any, catalog: Any) -> str:
         )
         if part is not None
     )
+    submodules = _autodoc_submodule_markdown(node, catalog)
+    if submodules:
+        return f"{markdown.rstrip()}\n\n{submodules}\n"
+    return markdown
 
 
 def llms_txt(
@@ -1013,9 +1061,11 @@ def search_json_for_query(
             if hasattr(catalog, "ast_documents")
             else getattr(catalog, "_ast_documents", None),
             status_for=lambda node: _edition_status(catalog, node),
-            status=status,
-            include_preview=include_preview,
-            include_eol=include_eol,
+            lifecycle=LifecycleFilter(
+                status=status,
+                include_preview=include_preview,
+                include_eol=include_eol,
+            ),
             section=section,
             url_prefix=url_prefix,
         )

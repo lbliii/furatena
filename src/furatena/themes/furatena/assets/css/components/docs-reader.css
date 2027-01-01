@@ -1046,6 +1046,15 @@
     @media (width < 400px) {
       & .search-modal__icon { display: none; }
     }
+    @media (width < 370px) {
+      flex-wrap: wrap;
+      & .search-scope-control:not([hidden]) {
+        flex: 1 0 100%;
+        width: 100%;
+        max-width: none;
+      }
+      & .search-scope-control:not([hidden])::before { display: none; }
+    }
   }
 
   .fura-root #page-root .search-workspace__input-wrap:has(.search-workspace__clear) {
@@ -1076,6 +1085,17 @@
     & .search-workspace__scope {
       /* Leave room for the query between submit and clear on narrow screens. */
       max-width: min(42%, calc(100% - 2 * var(--reader-target) - var(--ui-size-step-rem) * 7.5), calc(var(--ui-size-step-rem) * 12));
+    }
+    /* At 320px that cap clips ordinary section names. Give the filter its
+       own row so the closed label stays fully readable. */
+    @media (width < 370px) {
+      flex-wrap: wrap;
+      & .search-workspace__scope {
+        flex: 1 0 100%;
+        width: 100%;
+        max-width: none;
+      }
+      & .search-workspace__scope::before { display: none; }
     }
     & .search-workspace__loading:not(.htmx-request) { display: none; }
   }

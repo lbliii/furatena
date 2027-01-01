@@ -145,7 +145,7 @@ def test_freeze_hashes_each_dirty_mount_once(tmp_path: Path, monkeypatch) -> Non
 def test_corrupt_fingerprint_marks_the_mount_dirty(tmp_path: Path) -> None:
     from furatena.catalog.config import load_docs_config
     from furatena.catalog.freeze import FreezeCatalogOptions, freeze_catalog
-    from furatena.catalog.freeze_incremental import mount_source_statuses
+    from furatena.catalog.freeze_incremental import FreezeTrigger, mount_source_statuses
     from furatena.catalog.registry import CatalogRegistry
     from furatena.cli.main import main
 
@@ -163,7 +163,7 @@ def test_corrupt_fingerprint_marks_the_mount_dirty(tmp_path: Path) -> None:
         registry,
         frozen,
         renderer_fingerprint="renderer",
-        renderer_changed=False,
+        trigger=FreezeTrigger(renderer_changed=False),
     )
     mount_status = next(iter(status.values()))
     assert mount_status["dirty"] is True
