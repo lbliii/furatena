@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
@@ -535,6 +537,36 @@ def check_social_image(
     return None
 
 
+def _audit_worker_count() -> int:
+    raw = os.environ.get("FURA_EXPORT_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) >= 1:
+        return int(raw)
+    return max(1, min(8, os.cpu_count() or 4))
+
+
+def _check_social_images(
+    checks: list[tuple[ArtifactReference, Path, bool]],
+) -> list[ArtifactAuditFinding]:
+    """Decode each referenced social image, on worker threads when there are several."""
+    if not checks:
+        return []
+    workers = min(_audit_worker_count(), len(checks))
+    if workers <= 1:
+        results = [
+            check_social_image(reference, target, generated=generated)
+            for reference, target, generated in checks
+        ]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(
+                pool.map(
+                    lambda check: check_social_image(check[0], check[1], generated=check[2]),
+                    checks,
+                )
+            )
+    return [failure for failure in results if failure is not None]
+
+
 def _audit_reference(
     reference: ArtifactReference,
     *,
@@ -543,6 +575,7 @@ def _audit_reference(
     site_url: str,
     sibling_sites: Mapping[str, Path],
     anchors: dict[Path, _Anchors],
+    image_checks: list[tuple[ArtifactReference, Path, bool]] | None = None,
 ) -> list[ArtifactAuditFinding]:
     target = reference.target
     if reference.kind == "artifact":
@@ -637,9 +670,11 @@ def _audit_reference(
             )
         )
     elif is_image and target_file is not None:
-        if failure := check_social_image(
-            reference, target_file, generated=target_file.parent == root / "og"
-        ):
+        generated = target_file.parent == root / "og"
+        if image_checks is not None:
+            # Decoding is independent per image; the caller runs the checks together.
+            image_checks.append((reference, target_file, generated))
+        elif failure := check_social_image(reference, target_file, generated=generated):
             findings.append(failure)
     elif (
         reference.requires_page_root
@@ -723,6 +758,7 @@ def audit_static_artifacts(
                     check_boost=check_boost,
                 )
             )
+    image_checks: list[tuple[ArtifactReference, Path, bool]] = []
     for reference in references:
         findings.extend(
             _audit_reference(
@@ -732,8 +768,10 @@ def audit_static_artifacts(
                 site_url=site_url.rstrip("/"),
                 sibling_sites=siblings,
                 anchors=anchors,
+                image_checks=image_checks,
             )
         )
+    findings.extend(_check_social_images(image_checks))
     unique = {
         (item.code, item.source, item.referrer, item.target, item.message): item
         for item in findings

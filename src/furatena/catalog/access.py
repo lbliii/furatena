@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from furatena.catalog.exceptions import AccessPolicyError
+from furatena.catalog.models import _FrozenMeta
 
 
 class AccessRole(StrEnum):
@@ -188,11 +189,12 @@ class AccessPolicy:
     @classmethod
     def from_page_meta(cls, meta: Mapping[str, Any]) -> AccessPolicy:
         # The common case has no policy declarations. Check the current
-        # metadata every time, including on edits. Custom mappings, subclasses
-        # and every declared constraint still use the validating parser.
+        # metadata every time, including on edits. DocNode stores that metadata
+        # in _FrozenMeta, which keeps dict lookup and only blocks mutation.
+        # Other mappings, subclasses, and declared constraints use the parser.
         if (
             cls is AccessPolicy
-            and type(meta) is dict
+            and type(meta) in (dict, _FrozenMeta)
             and "access" not in meta
             and "visibility" not in meta
             and "admin_only" not in meta

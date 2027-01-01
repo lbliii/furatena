@@ -1140,7 +1140,7 @@ implementation treats absence as significant or supplies behavior elsewhere.
 | `FURA_CONTENT_STATE_ROOT` | read | '/data/furatena' | `furatena/catalog/build_identity.py:36`, `furatena/cli/commands/content.py:124` |
 | `FURA_DISTRIBUTION` | read | '', 'source' | `furatena/catalog/build_identity.py:98`, `furatena/catalog/docs_app.py:302` |
 | `FURA_ENV` | read | None | `furatena/catalog/docs_app.py:267` |
-| `FURA_EXPORT_WORKERS` | read | '' | `furatena/catalog/static_export.py:1221` |
+| `FURA_EXPORT_WORKERS` | read | '' | `furatena/catalog/artifact_audit.py:541`, `furatena/catalog/static_export.py:1221` |
 | `FURA_FROZEN` | read | None | `furatena/cli/commands/serve.py:63` |
 | `FURA_FROZEN_DIR` | read | '', None | `furatena/catalog/site_upgrade.py:387`, `furatena/cli/commands/build.py:338`, `furatena/cli/commands/build.py:67`, `furatena/cli/commands/serve.py:62` |
 | `FURA_GITHUB_CLIENT_ID` | read | '' | `furatena/catalog/signin_provider.py:156` |

@@ -219,3 +219,119 @@ def test_multilingual_plain_prose_keeps_safe_header_semantics(monkeypatch) -> No
     monkeypatch.setattr(parse_module, "_FAST_SAFE_LOADER", loader)
     monkeypatch.setattr(parse_module.yaml, "safe_load", fail_fallback)
     assert parse_module._load_header(header) == expected
+
+
+def test_search_fallback_excerpt_is_computed_once_per_page(monkeypatch) -> None:
+    from furatena.catalog import export
+
+    node = replace(
+        _node(1),
+        body_text="",
+        toc=(TocEntry("one", "One", 2), TocEntry("two", "Two", 2), TocEntry("three", "Three", 2)),
+    )
+    calls: list[str] = []
+    original = export.excerpt_text
+
+    def spy(*args, **kwargs):
+        calls.append(args[0].slug)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(export, "excerpt_text", spy)
+    entry = export._search_entry(None, node, None, "", {})
+
+    sections = entry["sections"]
+    assert [section["anchor"] for section in sections] == ["one", "two", "three"]
+    assert len({section["body"] for section in sections}) == 1
+    assert sections[0]["body"]
+    assert calls == [node.slug]
+
+
+def test_parsed_bodies_are_reused_for_repeated_text_extraction(monkeypatch) -> None:
+    from furatena.catalog import node_text
+    from furatena.catalog.render import DocsRenderer
+
+    node_text._PARSED_BODIES.clear()
+    calls: list[str] = []
+    original = DocsRenderer.parse
+
+    def spy(self, body):
+        calls.append(body)
+        return original(self, body)
+
+    monkeypatch.setattr(DocsRenderer, "parse", spy)
+    body = "# Cached\n\nRepeated body.\n"
+    first = node_text._document_and_source(_uncached_node(body), None, "")[0]
+    second = node_text._document_and_source(_uncached_node(body), None, "")[0]
+    third = node_text._document_and_source(_uncached_node(body), None, "")[0]
+
+    assert first is second is third
+    assert calls == [body]
+    node_text._PARSED_BODIES.clear()
+
+
+def test_parsed_body_cache_evicts_least_recently_used_entry(monkeypatch) -> None:
+    from furatena.catalog import node_text
+
+    node_text._PARSED_BODIES.clear()
+    monkeypatch.setattr(node_text, "_PARSED_BODIES_LIMIT", 2)
+    a, b, c = "# A\n", "# B\n", "# C\n"
+    node_text._parse_body(a)
+    node_text._parse_body(b)
+    node_text._parse_body(a)
+    node_text._parse_body(c)
+
+    assert list(node_text._PARSED_BODIES) == [a, c]
+    node_text._PARSED_BODIES.clear()
+
+
+def test_parsed_body_cache_stays_bounded_under_concurrent_readers(monkeypatch) -> None:
+    import threading
+
+    from furatena.catalog import node_text
+
+    node_text._PARSED_BODIES.clear()
+    monkeypatch.setattr(node_text, "_PARSED_BODIES_LIMIT", 8)
+    bodies = [f"# Body {index}\n\nText {index}.\n" for index in range(40)]
+    expected = {body: node_text.DocsRenderer().parse(body)[0] for body in bodies}
+    barrier = threading.Barrier(24)
+    errors: list[BaseException] = []
+
+    def worker(offset: int) -> None:
+        try:
+            barrier.wait()
+            for step in range(200):
+                body = bodies[(offset * 7 + step) % len(bodies)]
+                assert node_text._parse_body(body) == expected[body]
+                assert len(node_text._PARSED_BODIES) <= 8
+        except Exception as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(24)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errors == []
+    assert len(node_text._PARSED_BODIES) <= 8
+    node_text._PARSED_BODIES.clear()
+
+
+def _uncached_node(body: str):
+    from furatena.catalog.models import DocNode
+
+    return DocNode(
+        url="/docs/cached/",
+        slug="docs/cached",
+        title="Cached",
+        description="",
+        layout="doc",
+        weight=1,
+        section="docs",
+        tags=frozenset(),
+        body_md=body,
+        body_html="",
+        toc=(),
+        source_path="docs/cached.md",
+        meta={},
+    )
