@@ -1,15 +1,56 @@
 """Doc catalog data models."""
 
+from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from patitas.nodes import Document
 
 from furatena.catalog.ast_store import PackedSidecar
 
 __all__ = ["DocNode", "TocEntry"]
+
+
+class _FrozenMeta(dict[str, Any]):
+    """Immutable metadata mapping that still copies, pickles, and serializes."""
+
+    def _immutable(self) -> NoReturn:
+        raise TypeError("DocNode.meta is immutable")
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self._immutable()
+
+    def __delitem__(self, key: str) -> None:
+        self._immutable()
+
+    def clear(self) -> None:
+        self._immutable()
+
+    def pop(self, key: object, default: Any = None) -> Any:
+        self._immutable()
+
+    def popitem(self) -> tuple[str, Any]:
+        self._immutable()
+
+    def setdefault(self, key: str, default: Any = None) -> Any:
+        self._immutable()
+
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        self._immutable()
+
+    def __ior__(self, value: object) -> _FrozenMeta:
+        self._immutable()
+
+    def __copy__(self) -> _FrozenMeta:
+        return _FrozenMeta(self)
+
+    def __deepcopy__(self, memo: dict[int, object]) -> _FrozenMeta:
+        return _FrozenMeta(
+            {deepcopy(key, memo): deepcopy(value, memo) for key, value in self.items()}
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,7 +159,7 @@ class DocNode(_AstStorage):
     body_html: str
     toc: tuple[TocEntry, ...]
     source_path: str
-    meta: dict[str, Any] = field(default_factory=dict)
+    meta: Mapping[str, Any] = field(default_factory=dict)
     mount: str = "chirp"
     edition: str = "latest"
     lang: str = "en"
@@ -130,6 +171,10 @@ class DocNode(_AstStorage):
     content_format: str = "patitas-markdown"
     body_text: str = ""
     sections: tuple[SectionChunk, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.meta, _FrozenMeta):
+            object.__setattr__(self, "meta", _FrozenMeta(self.meta))
 
     @cached_property
     def _search_text_fields(self) -> tuple[str, str, str, str, str, str]:
@@ -145,6 +190,30 @@ class DocNode(_AstStorage):
             self.body_text.lower(),
             " ".join(entry.text for entry in self.toc).lower(),
         )
+
+    @cached_property
+    def _search_meta_text(self) -> str:
+        """Lowercased searchable metadata for this immutable page revision."""
+        values: list[str] = []
+        for key in (
+            "keywords",
+            "aliases",
+            "summary",
+            "source",
+            "source_provider",
+            "content_format",
+        ):
+            value = self.meta.get(key)
+            if value is not None:
+                values.extend(_flatten_meta(value))
+        return " ".join(values).lower() if values else ""
+
+    @cached_property
+    def _search_toc_terms(self) -> tuple[str, ...]:
+        """Normalized TOC labels used by route-qualified search."""
+        from furatena.catalog.search_routes import page_terms
+
+        return tuple(page_terms(entry.text.lower()) for entry in self.toc)
 
     @cached_property
     def _search_route_fields(self) -> tuple[str, bool, bool]:
@@ -197,6 +266,26 @@ class SourceLifecycleRecord:
     meta: dict[str, Any]
     body: str
     body_offset: int = 0
+
+
+def _flatten_meta(value: object) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (int, float, bool)):
+        return [str(value)]
+    if isinstance(value, Mapping):
+        items: list[str] = []
+        for child in value.values():
+            items.extend(_flatten_meta(child))
+        return items
+    if isinstance(value, (list, tuple, set, frozenset)):
+        items = []
+        for child in value:
+            items.extend(_flatten_meta(child))
+        return items
+    return []
 
 
 def make_node_id(mount: str, edition: str, slug: str) -> str:

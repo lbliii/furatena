@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
 from furatena.catalog import search as search_module
 from furatena.catalog.models import DocNode, TocEntry
 from furatena.catalog.sources import parse as parse_module
@@ -187,10 +189,12 @@ def test_search_fields_follow_page_revisions_and_live_metadata() -> None:
     updated = replace(node, body_text="secondrevision")
     assert not search_module.search_nodes([updated], "firstrevision")
     assert search_module.search_nodes([updated], "secondrevision")
-    node.meta["aliases"] = ["movedalias"]
-    assert search_module.search_nodes([node], "movedalias")
-    node.meta.clear()
-    assert not search_module.search_nodes([node], "movedalias")
+    aliased = replace(node, meta={"aliases": ["movedalias"]})
+    assert search_module.search_nodes([aliased], "movedalias")
+    cleared = replace(aliased, meta={})
+    assert not search_module.search_nodes([cleared], "movedalias")
+    with pytest.raises(TypeError, match="immutable"):
+        node.meta["aliases"] = ["movedalias"]
     fallback = replace(node, body_text="", body_md="")
     assert search_module.search_nodes(
         [fallback], "changing", documents={fallback.node_id: parse("changing")}
