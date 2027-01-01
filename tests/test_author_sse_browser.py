@@ -562,6 +562,79 @@ async def test_author_sse_updates_preview_without_polling(
 @pytest.mark.browser
 @pytest.mark.browser_authoring
 @pytest.mark.browser_full
+async def test_author_reload_restores_header_toc_and_live_status(
+    browser: Browser,
+    author_server: tuple[str, Path],
+) -> None:
+    """Saving a preview edit re-enhances the swapped page root.
+
+    User action: keep a local preview open and save a Markdown edit.
+    Automatic result: live reload replaces #page-root. Header navigation, the
+    contents panel, and the author connection status must match a fresh load.
+    Reference: docs-enhance.js re-enhances #page-root on htmx:afterSettle.
+    """
+    base_url, page_path = author_server
+    page_path.write_text(
+        "---\ntitle: Page\n---\n# Page\n\n"
+        "Hello from browser SSE.\n\n"
+        "## Setup\n\nChoose a name.\n\n"
+        "## Next\n\nContinue.\n",
+        encoding="utf-8",
+    )
+    context = await browser.new_context(viewport={"width": 1280, "height": 900})
+    page = await context.new_page()
+    reload_requests: list[str] = []
+
+    def record_request(request: Any) -> None:
+        if request.headers.get("hx-docs-author-reload") == "1":
+            reload_requests.append(request.url)
+
+    page.on("request", record_request)
+    try:
+        await page.goto(f"{base_url}/docs/page/", wait_until="domcontentloaded")
+        await _wait_for_window_state(page, "window.__furaAuthorReloadMode === 'sse'")
+        await expect(page.locator("#fura-author-chrome")).to_have_attribute(
+            "data-author-connection", "connected"
+        )
+        await expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
+        await expect(page.get_by_role("button", name="Search documentation")).to_be_visible()
+        await expect(page.locator("#toc-panel [data-toc-bound='true']")).to_be_visible()
+        await expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
+
+        page_path.write_text(
+            "---\ntitle: Page\n---\n# Page\n\n"
+            "Updated through a real browser SSE event.\n\n"
+            "## Setup\n\nChoose a name.\n\n"
+            "## Next\n\nContinue.\n",
+            encoding="utf-8",
+        )
+        future = time.time() + 5
+        os.utime(page_path, (future, future))
+        await _wait_for_request_count(reload_requests, timeout=20.0)
+        await (
+            page.locator("#page-root")
+            .get_by_text("Updated through a real browser SSE event.")
+            .wait_for(timeout=10_000)
+        )
+        await expect(page.locator("#toc-panel [data-toc-bound='true']")).to_be_visible(
+            timeout=5_000
+        )
+        await expect(page.locator("[data-reader-guide]")).to_have_attribute("data-ready", "true")
+        await expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
+        await expect(page.get_by_role("button", name="Search documentation")).to_be_visible()
+        await expect(page.locator("#fura-author-chrome")).to_have_attribute(
+            "data-author-connection", "connected"
+        )
+        await expect(
+            page.locator("#fura-author-chrome [data-author-connection-status]").first
+        ).to_contain_text("Live updates")
+    finally:
+        await context.close()
+
+
+@pytest.mark.browser
+@pytest.mark.browser_authoring
+@pytest.mark.browser_full
 async def test_legacy_studio_preserves_unsaved_source_on_invalidation(
     browser: Browser, author_server: tuple[str, Path]
 ) -> None:

@@ -135,6 +135,7 @@ def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(
         assert historical.status == 200 and "Old guide" in historical.text
         assert "/v1.0.0/guide/" in historical.text
         assert 'data-edition-status="legacy"' in historical.text
+        assert 'class="fura-callout fura-edition-notice"' in historical.text
         assert 'href="/guide/"' in historical.text
         historical_without_switcher = re.sub(
             r'<div class="version-selector">.*?</div>',
@@ -143,7 +144,7 @@ def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(
             flags=re.DOTALL,
         )
         historical_without_switcher = re.sub(
-            r'<div class="version-banner.*?</div>\s*</div>',
+            r'<aside class="fura-callout[^"]*fura-edition-notice".*?</aside>',
             "",
             historical_without_switcher,
             flags=re.DOTALL,
@@ -180,6 +181,26 @@ def test_live_routes_scope_pages_metadata_nav_and_agent_surfaces(
     assert "/v1.0.0/{slug:path}" in paths
     assert "/v1.0.0/llms.txt" in paths
     assert "/stable/{slug:path}" in paths
+
+
+def test_deprecated_edition_banner_uses_shared_callout(tmp_path: Path) -> None:
+    docs = _docs(tmp_path, historical_status="deprecated")
+    client = TestClient(docs.create_app())
+
+    async def fetch() -> str:
+        async with client:
+            response = await client.get("/v1.0.0/guide/")
+            assert response.status == 200
+            return response.text
+
+    html = asyncio.run(fetch())
+    assert 'data-edition-status="deprecated"' in html
+    assert "fura-edition-notice" in html
+    assert 'data-fura-tone="warning"' in html
+    assert "Deprecated edition" in html
+    assert "This documentation edition is deprecated." in html
+    assert "View the current documentation" in html
+    assert "version-banner--warning" not in html
 
 
 @pytest.mark.parametrize("status", ["deprecated", "preview", "eol"])
@@ -237,6 +258,7 @@ def test_static_export_mirrors_historical_edition_layout(tmp_path: Path) -> None
     assert historical.is_file()
     assert "Old guide" in historical.read_text(encoding="utf-8")
     assert 'data-edition-status="legacy"' in historical.read_text(encoding="utf-8")
+    assert "fura-edition-notice" in historical.read_text(encoding="utf-8")
     assert 'href="/guide/"' in historical.read_text(encoding="utf-8")
     assert (output / "v1.0.0" / "guide.md").is_file()
     assert (output / "v1.0.0" / "llms.txt").is_file()
