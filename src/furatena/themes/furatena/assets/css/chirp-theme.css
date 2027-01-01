@@ -246,6 +246,11 @@
     min-width: 0;
   }
 
+  /* The boosted-navigation stage must not add a box between #page-root and the page. */
+  #fura-page-stage {
+    display: contents;
+  }
+
   .fura-navbar {
     display: flex;
     align-items: center;
@@ -6787,7 +6792,7 @@
 
     /* Sites without a dedicated mobile toolbar reserve a row before the article.
        The close control stays reachable above the open drawer. */
-    #page-root:not(:has([data-reader-bar])) > .docs-sidebar-toggle[aria-controls="docs-sidebar"][aria-expanded="false"],
+    #page-root:not(:has([data-reader-bar])) > :where(#fura-page-stage) > .docs-sidebar-toggle[aria-controls="docs-sidebar"][aria-expanded="false"],
     #page-root > #fura-page-stage > noscript > .docs-mobile-nav-link[href="#docs-sidebar"] {
       position: static;
       align-self: flex-start;
