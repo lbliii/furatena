@@ -965,19 +965,23 @@ def _search_entry(
                     "body": section_body,
                 }
             )
-    if not blocks:
+    if not blocks and node.toc:
+        # The fallback excerpt depends only on the page, not on the TOC entry.
+        # Pages without stored sections or a resident AST reparse their Markdown
+        # for each excerpt, so compute it once and share it across the blocks.
+        fallback_excerpt = excerpt_text(
+            node,
+            document,
+            source=node.body_md,
+            max_chars=500,
+        )
         blocks = [
             {
                 "id": entry.anchor,
                 "heading": entry.text,
                 "anchor": entry.anchor,
                 "depth": entry.depth,
-                "body": excerpt_text(
-                    node,
-                    document,
-                    source=node.body_md,
-                    max_chars=500,
-                ),
+                "body": fallback_excerpt,
             }
             for entry in node.toc
         ]
