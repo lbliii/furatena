@@ -45,7 +45,7 @@ def mdx_to_markdown(source: str) -> str:
         options = _jsx_attrs(match.group(2) or "")
         inner = (match.group(3) or "").strip()
         option_lines = "\n".join(f":{key}: {value}" for key, value in options.items())
-        block = f":::{name.lower()}"
+        block = f":::{{{name.lower()}}}"
         if option_lines:
             block = f"{block}\n{option_lines}"
         block = f"{block}\n{inner}\n:::"
@@ -60,7 +60,7 @@ def mdx_to_markdown(source: str) -> str:
         name = match.group(1)
         options = _jsx_attrs(match.group(2) or "")
         option_lines = "\n".join(f":{key}: {value}" for key, value in options.items())
-        block = f":::{name.lower()}"
+        block = f":::{{{name.lower()}}}"
         if option_lines:
             block = f"{block}\n{option_lines}"
         return f"{block}\n:::"

@@ -430,6 +430,44 @@
       // The existing marker has already been processed by htmx.
       if (root && marker && nextMarker) root.prepend(marker);
       restoreViewport(snapshot);
+      // #page-root is ephemeral. Boosted navigation re-enhances it on
+      // htmx:afterSettle; author reload replaces the same root itself.
+      if (root && window.FuraDocs && window.FuraDocs.enhance &&
+          typeof window.FuraDocs.enhance.refresh === "function") {
+        var guide = root.querySelector("[data-reader-guide]");
+        // Enhancement otherwise samples scroll on the next frame and snaps
+        // back, which cancels an in-flight reader scroll after reload.
+        if (guide) guide.dataset.returnTop = "0";
+        window.FuraDocs.enhance.refresh(root);
+        window.requestAnimationFrame(function () {
+          var first = window.scrollY;
+          window.requestAnimationFrame(function () {
+            // A settled viewport can still shift when the swapped chrome
+            // finishes enhancing. Leave an in-flight scroll alone.
+            if (window.scrollY === first) restoreViewport(snapshot);
+          });
+        });
+      }
+      setupAuthorViewToggle();
+      restoreAuthorConnectionAfterReload();
+    }
+
+    function restoreAuthorConnectionAfterReload() {
+      if (!document.getElementById("fura-author-chrome")) return;
+      if (window.__furaAuthorReloadMode === "sse" ||
+          (state.eventSource && state.eventSource.readyState === EventSource.OPEN)) {
+        updateAuthorConnection("connected", "Live author updates connected");
+        return;
+      }
+      if (window.__furaAuthorReloadMode === "poll") {
+        updateAuthorConnection(
+          "reconnecting",
+          "Live stream unavailable; polling for changes",
+          "Polling"
+        );
+        return;
+      }
+      startSseReload(true);
     }
 
     function reloadCurrentPage(forceFullReload) {
