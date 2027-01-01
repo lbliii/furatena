@@ -14,7 +14,7 @@ APP_ROOT = REPO / "app"
 sys.path.insert(0, str(REPO / "src"))
 
 from furatena.catalog.export import catalog_graph, meta_json
-from furatena.catalog.freeze_incremental import mount_source_statuses
+from furatena.catalog.freeze_incremental import FreezeTrigger, mount_source_statuses
 from furatena.catalog.loader import DocCatalog
 from furatena.catalog.models import DocNode
 from furatena.catalog.registry import CatalogRegistry, load_mounts
@@ -464,7 +464,7 @@ mounts:
             registry,
             tmp_path / "frozen",
             renderer_fingerprint="renderer",
-            renderer_changed=False,
+            trigger=FreezeTrigger(renderer_changed=False),
         )["remote"]
         assert status["provider"] == "git"
         assert status["source_repo"] == repo.as_posix()

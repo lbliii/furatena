@@ -30,7 +30,7 @@ from furatena.catalog.record_types import (
     SearchSectionRecord,
 )
 from furatena.catalog.rewrites import redirect_paths
-from furatena.catalog.search import search_nodes
+from furatena.catalog.search import LifecycleFilter, search_nodes
 from furatena.catalog.snapshot import CatalogReadable
 from furatena.catalog.text import intro_titles, search_excerpt, section_texts, sections_record
 
@@ -1009,9 +1009,11 @@ def search_json_for_query(
             if hasattr(catalog, "ast_documents")
             else getattr(catalog, "_ast_documents", None),
             status_for=lambda node: _edition_status(catalog, node),
-            status=status,
-            include_preview=include_preview,
-            include_eol=include_eol,
+            lifecycle=LifecycleFilter(
+                status=status,
+                include_preview=include_preview,
+                include_eol=include_eol,
+            ),
             section=section,
             url_prefix=url_prefix,
         )
