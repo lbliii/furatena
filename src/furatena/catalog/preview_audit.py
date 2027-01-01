@@ -7,13 +7,18 @@ import hashlib
 import json
 import re
 import sys
-from collections.abc import Mapping
+from collections import deque
+from collections.abc import Iterator, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 from furatena.catalog.artifact_audit import (
+    ArtifactAuditFinding,
     ArtifactReference,
+    _audit_worker_count,
     _HTMLReferenceParser,
     check_social_image,
 )
@@ -38,6 +43,56 @@ def _locations(path: Path, tag: str) -> set[str]:
     except ElementTree.ParseError as exc:
         raise ValueError(f"Repair the malformed XML in the sitemap {path}. {exc}.") from exc
     return {item.text or "" for item in tree.findall(f"{{*}}{tag}/{{*}}loc")}
+
+
+class _DeferredImageChecks:
+    """Decode social images on worker threads while keeping serial error order.
+
+    Each check is queued where the serial loop would have decoded the image.
+    Queued checks are settled in queue order before the loop reports any later
+    error, and once more at the end, so the first failure reported is the one
+    the serial loop reports.
+    """
+
+    def __init__(self, workers: int) -> None:
+        self.workers = workers
+        self.pool: ThreadPoolExecutor | None = None
+        self.pending: deque[
+            tuple[Future[ArtifactAuditFinding | None] | None, ArtifactAuditFinding | None]
+        ] = deque()
+
+    def submit(self, reference: ArtifactReference, image: Path) -> None:
+        if self.workers > 1:
+            if self.pool is None:
+                self.pool = ThreadPoolExecutor(max_workers=self.workers)
+            self.pending.append(
+                (self.pool.submit(check_social_image, reference, image, generated=True), None)
+            )
+        else:
+            self.pending.append((None, check_social_image(reference, image, generated=True)))
+
+    def settle(self) -> None:
+        while self.pending:
+            future, failure = self.pending.popleft()
+            if future is not None:
+                failure = future.result()
+            if failure:
+                raise ValueError(failure.format())
+
+    def close(self) -> None:
+        if self.pool is not None:
+            self.pool.shutdown(wait=True, cancel_futures=True)
+            self.pool = None
+
+
+@contextmanager
+def _settled_before_errors(checks: _DeferredImageChecks) -> Iterator[None]:
+    """Report an earlier queued image failure before an error raised in this block."""
+    try:
+        yield
+    except Exception:
+        checks.settle()
+        raise
 
 
 class PreviewCache:
@@ -119,6 +174,27 @@ def verify_previews(
             listed.update(_locations(_local(root, directory[1:] + name), "url"))
 
     seen: set[Path] = set()
+    checks = _DeferredImageChecks(_audit_worker_count())
+    try:
+        with _settled_before_errors(checks):
+            _verify_pages(root, base, pages, scope, listed, cache, checks, seen)
+        checks.settle()
+    finally:
+        checks.close()
+    if cache:
+        cache.save()
+
+
+def _verify_pages(
+    root: Path,
+    base: str,
+    pages: Mapping[str, str],
+    scope: str,
+    listed: set[str],
+    cache: PreviewCache | None,
+    checks: _DeferredImageChecks,
+    seen: set[Path],
+) -> None:
     for route, kind in sorted(pages.items()):
         url = base + route.removeprefix(scope)
         if not route.startswith("/") or url not in listed:
@@ -159,15 +235,12 @@ def verify_previews(
                 raise ValueError(f"{url}: use a distinct {field} for each page, got {src}.")
             seen.add(image)
             ref = ArtifactReference(path, url, src, field)
-            if failure := check_social_image(ref, image, generated=True):
-                raise ValueError(failure.format())
+            checks.submit(ref, image)
             if cache and key:
                 name = image.relative_to(root).as_posix()
                 verified.extend((name, cache.hashes.get(name, "")))
         if cache and key and all(verified):
             cache.current[key] = verified
-    if cache:
-        cache.save()
 
 
 def main(argv: list[str] | None = None) -> int:
