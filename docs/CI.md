@@ -93,7 +93,7 @@ Only **Review** followed by **Apply to source** writes local CSS. Stop with Ctrl
 Use the Plume CLI from a separate environment with its `visual` extra and Chromium.
 Set `PLUME` to that executable. From the repository root run
 `uv venv --python 3.14 .venv-visual`, then
-`uv pip install --python .venv-visual/bin/python 'plume-pages[visual]==0.5.0' 'playwright==1.66.0'`,
+`uv pip install --python .venv-visual/bin/python 'plume-pages[visual]==0.5.1' 'playwright==1.66.0'`,
 `.venv-visual/bin/playwright install chromium` and
 `export PLUME="$PWD/.venv-visual/bin/plume"`.
 
