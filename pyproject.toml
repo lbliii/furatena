@@ -29,7 +29,7 @@ classifiers = [
 ]
 dependencies = [
     "bengal-chirp[forms,sessions]>=0.15.3,<0.16",
-    "kida-templates>=0.16.1,<0.17",
+    "kida-templates>=0.16.1,<0.18",
     "cryptography>=46.0.0",
     "patitas[syntax]>=0.7.3",
     "pyyaml>=6.0",
@@ -251,7 +251,7 @@ dev = [
     "coverage[toml]>=7.10",
     "ty>=0.0.57",
     "towncrier>=25.8.0",
-    "plume-pages[browser]==0.5.0",
+    "plume-pages[browser]==0.5.1",
     "import-linter>=2.18",
 ]
 

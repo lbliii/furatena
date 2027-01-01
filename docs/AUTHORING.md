@@ -161,7 +161,7 @@ python -m furatena.catalog.example_runtime --runtime ./package \
   --output example-python ./wheels/*.whl
 ```
 
-A bundle with `kida-templates==0.16.1` and `rosettes==0.2.1` runs this example.
+A bundle with `kida-templates==0.17.0` and `rosettes==0.2.1` runs this example.
 
 ```python
 from kida import Environment

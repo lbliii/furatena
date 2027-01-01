@@ -459,7 +459,7 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
     { name = "idna", specifier = ">=3.10,<4.0" },
     { name = "jsonschema", specifier = ">=4.0.0" },
-    { name = "kida-templates", specifier = ">=0.16.1,<0.17" },
+    { name = "kida-templates", specifier = ">=0.16.1,<0.18" },
     { name = "milo-cli", specifier = ">=0.5.1" },
     { name = "numpy", marker = "extra == 'embeddings'", specifier = ">=2.0" },
     { name = "onnxruntime", marker = "extra == 'embeddings'", specifier = ">=1.20" },
@@ -486,7 +486,7 @@ dev = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "import-linter", specifier = ">=2.18" },
     { name = "playwright", specifier = ">=1.61.0" },
-    { name = "plume-pages", extras = ["browser"], specifier = "==0.5.0" },
+    { name = "plume-pages", extras = ["browser"], specifier = "==0.5.1" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-asyncio", specifier = ">=0.23" },
     { name = "pytest-timeout", specifier = ">=2.3" },
@@ -761,11 +761,11 @@ wheels = [
 
 [[package]]
 name = "kida-templates"
-version = "0.16.1"
+version = "0.17.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4d/17/bb45f48d930ddc5f2e677db3d07bec4d0800b60d2d402dea71b94479b8ac/kida_templates-0.16.1.tar.gz", hash = "sha256:f94d2393d91e0ae9de93566f0ce5c8578ec244498c714ca75bd7b81a66e36021", size = 856717, upload-time = "2026-12-20T12:07:43.924Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ea/62/c69d8cc1cb57900bddad1676ac87a00c521615264a8ebb42459b7d284f0c/kida_templates-0.17.0.tar.gz", hash = "sha256:f7a0cc6c04f0a24bc7ebe0d4912454c4373a1914e4a3f4e65894e1cc5b6538ff", size = 871085, upload-time = "2027-01-01T03:23:55.97Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ad/de/eba9dd27c741426e4f1098f778992de26769b30c502c026c295ed5fa3365/kida_templates-0.16.1-py3-none-any.whl", hash = "sha256:c31e467d7e6abf403aa25f19e53ad1ef8a369b258a144dbfcfa46dbe96469cd8", size = 548909, upload-time = "2026-12-20T12:07:42.539Z" },
+    { url = "https://files.pythonhosted.org/packages/53/e5/727aa9c7ded6e34f4a74a9f01fa5a1789065c6256f279ad0cb0fd5126e04/kida_templates-0.17.0-py3-none-any.whl", hash = "sha256:a301af94d0a8bf7d9ed4ab73a471b817024cc8e8cb881a0899aa0ca5b1bd08c9", size = 556603, upload-time = "2027-01-01T03:23:54.673Z" },
 ]
 
 [[package]]
@@ -968,16 +968,16 @@ wheels = [
 
 [[package]]
 name = "plume-pages"
-version = "0.5.0"
+version = "0.5.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "esprima2" },
     { name = "kida-templates" },
     { name = "tinycss2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/20/e8/3a5af0137afa02a02420eae8851ea3da038be61b5753f543da32c52b2ac3/plume_pages-0.5.0.tar.gz", hash = "sha256:8307f18c99b955d368d5264d5ecaafdaa4156fe0ab5fdbc67e5232ee4e85536d", size = 548491, upload-time = "2026-12-30T23:15:21.117Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7c/99/ac0b8689c9a35338ed735764a619dc50863cf4264eca14f175bf5acc97b8/plume_pages-0.5.1.tar.gz", hash = "sha256:ee86f244a51aec4b23a315fd9415016504ceed2508a71f164532b13cbd0588f6", size = 549362, upload-time = "2027-01-01T04:31:49.69Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0c/71/a1a51f956718cec36682f71dea04085c20c70b59f08b502d07f4c9779dea/plume_pages-0.5.0-py3-none-any.whl", hash = "sha256:0d4e92403824ed413cc5410bad569f7d867746080748b0d1efc055388308cbee", size = 412375, upload-time = "2026-12-30T23:15:19.706Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/48/b9617fc5029d036e243b7ec650b9c53358a1eb2181437e4c637869610ada/plume_pages-0.5.1-py3-none-any.whl", hash = "sha256:85b29bfb6f40652601a35b91ab6d01025b8317d3a957534260d5770e3c4b2d65", size = 412609, upload-time = "2027-01-01T04:31:48.24Z" },
 ]
 
 [package.optional-dependencies]
