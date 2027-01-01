@@ -58,6 +58,7 @@ from furatena.catalog.export import (
 )
 from furatena.catalog.freeze_documents import write_document_scope
 from furatena.catalog.freeze_incremental import (
+    FreezeTrigger,
     mount_source_statuses,
     set_mount_freeze_status,
     write_freeze_manifest,
@@ -1055,9 +1056,11 @@ def _freeze_catalog_locked(
         registry,
         out_dir,
         renderer_fingerprint=renderer_fp,
-        renderer_changed=renderer_changed,
-        full_rebuild=options.full_rebuild,
-        autodoc_changed=read_autodoc_fingerprint(out_dir) != autodoc_fp,
+        trigger=FreezeTrigger(
+            renderer_changed=renderer_changed,
+            full_rebuild=options.full_rebuild,
+            autodoc_changed=read_autodoc_fingerprint(out_dir) != autodoc_fp,
+        ),
     )
     mounts_to_freeze = [mount.id for mount in registry.mounts if mount_status[mount.id]["dirty"]]
 
