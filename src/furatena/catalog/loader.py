@@ -356,6 +356,28 @@ def reuse_frozen_pages() -> Iterator[None]:
             session.clear()
 
 
+def _copy_nav_item(item: dict[str, Any]) -> dict[str, Any]:
+    if "children" in item:
+        return {**item, "children": [_copy_nav_item(child) for child in item["children"]]}
+    return dict(item)
+
+
+@dataclass(frozen=True, slots=True)
+class _NavStructure:
+    """One language's nav tree built with no active page, shared by every page."""
+
+    items: list[dict[str, Any]]
+    section_urls: dict[int, frozenset[str]]
+    member_urls: dict[int, tuple[str, frozenset[str]]]
+    release_id: int | None
+    release_url: str | None
+
+
+# Nav and rail structures are cached per language (and rail home mark). A site
+# with more languages than this evicts the least recently used structure.
+_NAV_CACHE_LIMIT = 64
+
+
 class DocCatalog:
     """In-memory documentation graph."""
 
@@ -407,7 +429,8 @@ class DocCatalog:
         self._redirects: dict[str, frozenset[str]] = {}
         self._nodes_by_slug: dict[str, DocNode] = {}
         self._doc_nodes_by_lang: dict[str | None, list[DocNode]] = {}
-        self._nav_cache: dict[str, list[dict[str, Any]]] = {}
+        self._nav_cache: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
+        self._nav_cache_lock = Lock()
         self._backlinks: dict[str, list[dict[str, str]]] = {}
         self._source_mtimes: dict[Path, float] = {}
         self._raw_pages: list[dict[str, Any]] = []
@@ -477,7 +500,7 @@ class DocCatalog:
         updated._stubs = self._stubs.copy()
         updated._slug_to_url = self._slug_to_url.copy()
         updated._html_cache = {}
-        updated._nav_cache = {}
+        updated._nav_cache = OrderedDict()
         updated._frozen_edges = None
         updated._renderer = copy(self._renderer)
         return updated if updated._refresh_sources(changed_paths=changed_paths) else None
@@ -590,7 +613,7 @@ class DocCatalog:
         self._redirects = {}
         self._nodes_by_slug = {}
         self._doc_nodes_by_lang = {}
-        self._nav_cache = {}
+        self._nav_cache = OrderedDict()
         self._backlinks = {}
         self._source_mtimes = {}
         self._raw_pages = []
@@ -820,7 +843,7 @@ class DocCatalog:
         if updated.url != "/":
             self._nodes_by_url[updated.url.rstrip("/")] = updated
         self._doc_nodes_by_lang.clear()
-        self._nav_cache.clear()
+        self._nav_cache = OrderedDict()
 
     def _scan_changed_sources(self, changed_paths: set[Path]) -> list[dict[str, Any]] | None:
         """Incrementally rescan only changed_paths instead of walking the full content tree."""
@@ -1151,7 +1174,7 @@ class DocCatalog:
 
     def _finalize_graph(self) -> None:
         self._doc_nodes_by_lang = {}
-        self._nav_cache = {}
+        self._nav_cache = OrderedDict()
         self._backlinks = build_backlinks(self._nodes, catalog=self)
 
     def _reindex_paths(
@@ -1542,18 +1565,48 @@ class DocCatalog:
 
         return items_for_parent(section_slug)
 
-    def nav_tree(
-        self, active_url: str | None = None, *, lang: str | None = None
-    ) -> list[dict[str, Any]]:
-        """Build Furatena nav_tree items from the docs hierarchy."""
-        effective_lang = lang
-        if effective_lang is None and self.i18n_config.enabled:
-            effective_lang = self.i18n_config.default_language
-        cache_key = f"{effective_lang or 'all'}:{active_url or ''}"
-        cached = self._nav_cache.get(cache_key)
-        if cached is not None:
-            return cached
+    def _nav_language(self, lang: str | None) -> str | None:
+        if lang is None and self.i18n_config.enabled:
+            return self.i18n_config.default_language
+        return lang
 
+    def _cached_nav_structure(self, key: tuple[Any, ...], build: Callable[[], Any]) -> Any:
+        """Return the shared nav structure for key, building it once per catalog generation.
+
+        Structures depend only on the catalog and language, never on the active
+        page, so every page in a language reuses one structure. The cache holds
+        the dict it was created with; every catalog reset replaces
+        ``_nav_cache`` with a new dict, so a structure built from outdated
+        content can never be stored in a newer generation's cache.
+        """
+        with self._nav_cache_lock:
+            cache = self._nav_cache
+            cached = cache.get(key)
+            if cached is not None:
+                cache.move_to_end(key)
+                return cached
+        built = build()
+        with self._nav_cache_lock:
+            if self._nav_cache is not cache:
+                return built
+            existing = cache.get(key)
+            if existing is not None:
+                cache.move_to_end(key)
+                return existing
+            cache[key] = built
+            while len(cache) > _NAV_CACHE_LIMIT:
+                cache.popitem(last=False)
+        return built
+
+    def _nav_structure(self, lang: str | None) -> _NavStructure:
+        effective_lang = self._nav_language(lang)
+        return self._cached_nav_structure(
+            ("nav", effective_lang), lambda: self._build_nav_structure(effective_lang)
+        )
+
+    def _build_nav_structure(self, effective_lang: str | None) -> _NavStructure:
+        """Build the language's nav tree with no active page, plus the URL sets
+        that decide which entries are open for a given page."""
         slug_prefix = _docs_slug_prefix(effective_lang, self.i18n_config)
         docs_root_slug = f"{slug_prefix}docs"
         sections: dict[str, list[DocNode]] = {}
@@ -1571,6 +1624,8 @@ class DocCatalog:
         )
 
         items: list[dict[str, Any]] = []
+        section_urls_by_item: dict[int, frozenset[str]] = {}
+        member_urls_by_item: dict[int, tuple[str, frozenset[str]]] = {}
         for section in resolved_sections:
             member_ids = section.section_ids or (section.id,)
             member_groups: list[dict[str, Any]] = []
@@ -1582,26 +1637,23 @@ class DocCatalog:
                 index_slug = self._nav_index_slug(slug_prefix, member_id, pages)
                 index_node, index_href = self._nav_section_index(index_slug, slug_prefix)
                 member_href = index_href or pages[0].url
-                member_urls = {member_href, *(page.url for page in pages)}
+                member_urls = frozenset({member_href, *(page.url for page in pages)})
                 section_urls.update(member_urls)
-                member_active = active_url in member_urls or (
-                    active_url is not None and active_url.startswith(member_href.rstrip("/") + "/")
-                )
-                member_groups.append(
-                    {
-                        "title": index_node.nav_title
-                        if index_node
-                        else member_id.replace("-", " ").title(),
-                        "href": member_href,
-                        "open": member_active,
-                        "active": member_href == active_url,
-                        "children": self._section_nav_children(
-                            index_slug,
-                            pages,
-                            active_url=active_url,
-                        ),
-                    }
-                )
+                member_group: dict[str, Any] = {
+                    "title": index_node.nav_title
+                    if index_node
+                    else member_id.replace("-", " ").title(),
+                    "href": member_href,
+                    "open": False,
+                    "active": False,
+                    "children": self._section_nav_children(
+                        index_slug,
+                        pages,
+                        active_url=None,
+                    ),
+                }
+                member_urls_by_item[id(member_group)] = (member_href, member_urls)
+                member_groups.append(member_group)
 
             page_items: list[dict[str, Any]] = []
             for page_node in journey_pages(self, section.page_slugs, slug_prefix):
@@ -1610,7 +1662,7 @@ class DocCatalog:
                     {
                         "title": page_node.nav_title,
                         "href": page_node.url,
-                        "active": page_node.url == active_url,
+                        "active": False,
                     }
                 )
 
@@ -1632,35 +1684,110 @@ class DocCatalog:
             # journey open. Prefix matching on section_href breaks when multiple
             # journeys share a URL hierarchy (e.g. Publish vs Operate under
             # /docs/operations/).
-            section_active = active_url in section_urls
             children = (
                 member_groups[0]["children"]
                 if len(member_groups) == 1 and not page_items and section.id == member_ids[0]
                 else [*member_groups, *page_items]
             )
-            items.append(
-                {
-                    "title": section.label,
-                    "href": section_href,
-                    "open": section_active,
-                    "active": section_href == active_url,
-                    "children": children,
-                }
-            )
+            section_item: dict[str, Any] = {
+                "title": section.label,
+                "href": section_href,
+                "open": False,
+                "active": False,
+                "children": children,
+            }
+            section_urls_by_item[id(section_item)] = frozenset(section_urls)
+            items.append(section_item)
 
         release_node = self.get_by_slug(f"{slug_prefix}releases".strip("/"))
+        release_item: dict[str, Any] | None = None
         if release_node:
-            items.append(
-                {
-                    "title": "Releases",
-                    "href": release_node.url,
-                    "active": active_url == release_node.url
-                    or (active_url or "").startswith("/releases/"),
-                }
-            )
+            release_item = {
+                "title": "Releases",
+                "href": release_node.url,
+                "active": False,
+            }
+            items.append(release_item)
 
-        self._nav_cache[cache_key] = items
-        return items
+        return _NavStructure(
+            items=items,
+            section_urls=section_urls_by_item,
+            member_urls=member_urls_by_item,
+            release_id=id(release_item) if release_item is not None else None,
+            release_url=release_node.url if release_node else None,
+        )
+
+    def nav_tree(
+        self, active_url: str | None = None, *, lang: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Build Furatena nav_tree items from the docs hierarchy."""
+        structure = self._nav_structure(lang)
+        if active_url is None:
+            items = structure.items
+        else:
+            items = [
+                self._activate_nav_item(structure, item, active_url) for item in structure.items
+            ]
+        # Callers own the returned tree, as when each page built its own, so a
+        # caller that edits it cannot change what later pages see.
+        return [_copy_nav_item(item) for item in items]
+
+    def _activate_nav_item(
+        self, structure: _NavStructure, item: dict[str, Any], active_url: str
+    ) -> dict[str, Any]:
+        """Copy one shared nav entry with the active/open flags for active_url.
+
+        Shared entries are never mutated; entries whose flags stay false are
+        reused as they are.
+        """
+        item_id = id(item)
+        href = item["href"]
+        if item_id == structure.release_id:
+            active = active_url == structure.release_url or active_url.startswith("/releases/")
+            return {**item, "active": True} if active else item
+        section_urls = structure.section_urls.get(item_id)
+        if section_urls is not None:
+            children = self._activate_nav_children(structure, item["children"], active_url)
+            is_open = active_url in section_urls
+            active = href == active_url
+            if not is_open and not active and children is item["children"]:
+                return item
+            return {**item, "open": is_open, "active": active, "children": children}
+        member = structure.member_urls.get(item_id)
+        if member is not None:
+            member_href, member_urls = member
+            children = self._activate_nav_children(structure, item["children"], active_url)
+            is_open = active_url in member_urls or active_url.startswith(
+                member_href.rstrip("/") + "/"
+            )
+            active = member_href == active_url
+            if not is_open and not active and children is item["children"]:
+                return item
+            return {**item, "open": is_open, "active": active, "children": children}
+        if "children" in item:
+            # Nested branch entry.
+            children = self._activate_nav_children(structure, item["children"], active_url)
+            is_open = (
+                active_url == href
+                or bool(href and active_url.startswith(href.rstrip("/") + "/"))
+                or any(child.get("active") or child.get("open") for child in children)
+            )
+            active = href == active_url
+            if not is_open and not active and children is item["children"]:
+                return item
+            return {**item, "active": active, "open": is_open, "children": children}
+        # Leaf page, journey page, or external link (never active).
+        if href == active_url and not item.get("external"):
+            return {**item, "active": True}
+        return item
+
+    def _activate_nav_children(
+        self, structure: _NavStructure, children: list[dict[str, Any]], active_url: str
+    ) -> list[dict[str, Any]]:
+        activated = [self._activate_nav_item(structure, child, active_url) for child in children]
+        if all(new is old for new, old in zip(activated, children, strict=True)):
+            return children
+        return activated
 
     def docs_section_nav(
         self,
@@ -1716,9 +1843,21 @@ class DocCatalog:
         home_mark: str = "𐂛",
     ) -> list[dict[str, Any]]:
         """Top-level section shortcuts for the docs catalog icon rail."""
-        effective_lang = lang
-        if effective_lang is None and self.i18n_config.enabled:
-            effective_lang = self.i18n_config.default_language
+        effective_lang = self._nav_language(lang)
+        skeleton, section_urls = self._cached_nav_structure(
+            ("rail", effective_lang, home_mark),
+            lambda: self._build_rail_structure(effective_lang, home_mark),
+        )
+        items: list[dict[str, Any]] = []
+        for item, urls in zip(skeleton, section_urls, strict=True):
+            active = active_url == item["href"] if urls is None else active_url in urls
+            items.append({**item, "active": True} if active else dict(item))
+        return items
+
+    def _build_rail_structure(
+        self, effective_lang: str | None, home_mark: str
+    ) -> tuple[list[dict[str, Any]], list[frozenset[str] | None]]:
+        """Rail entries with no active page, plus each section's member URLs."""
         slug_prefix = _docs_slug_prefix(effective_lang, self.i18n_config)
         docs_root_slug = f"{slug_prefix}docs"
         sections: dict[str, list[DocNode]] = {}
@@ -1739,9 +1878,10 @@ class DocCatalog:
                 "title": "Home",
                 "href": "/",
                 "mark": home_mark,
-                "active": active_url == "/",
+                "active": False,
             }
         ]
+        section_urls: list[frozenset[str] | None] = [None]
         for section in resolved_sections:
             member_ids = section.section_ids or (section.id,)
             member_hrefs: list[str] = []
@@ -1768,18 +1908,20 @@ class DocCatalog:
                     "href": href,
                     "mark": section.mark,
                     "icon": section.icon,
-                    "active": bool(active_url in active_urls),
+                    "active": False,
                 }
             )
+            section_urls.append(frozenset(active_urls))
         items.append(
             {
                 "title": "Search",
                 "href": "/search",
                 "mark": "⌕",
-                "active": active_url == "/search",
+                "active": False,
             }
         )
-        return items
+        section_urls.append(None)
+        return items, section_urls
 
     def ast_documents(self) -> dict[str, Document]:
         """Return the complete document collection on explicit request."""
@@ -1900,7 +2042,8 @@ class DocCatalog:
         catalog._redirects = {}
         catalog._nodes_by_slug = {}
         catalog._doc_nodes_by_lang = {}
-        catalog._nav_cache = {}
+        catalog._nav_cache = OrderedDict()
+        catalog._nav_cache_lock = Lock()
         catalog._backlinks = {}
         catalog._source_mtimes = {}
         catalog._raw_pages = []
@@ -2145,7 +2288,8 @@ class DocCatalog:
         catalog._redirects = {}
         catalog._nodes_by_slug = {}
         catalog._doc_nodes_by_lang = {}
-        catalog._nav_cache = {}
+        catalog._nav_cache = OrderedDict()
+        catalog._nav_cache_lock = Lock()
         catalog._backlinks = {}
         catalog._source_mtimes = {}
         catalog._raw_pages = []

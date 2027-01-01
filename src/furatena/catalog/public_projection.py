@@ -1042,7 +1042,7 @@ def _clone_public_shard(
             clone._nodes_by_url[node.url.rstrip("/")] = node
         clone._nodes_by_slug[node.slug] = node
     clone._doc_nodes_by_lang = {}
-    clone._nav_cache = {}
+    clone._nav_cache = OrderedDict()
     clone._html_cache = {}
     clone._renderer = DocsRenderer(shard.rewrite_table)
     clone._source_mtimes = dict(getattr(shard, "_source_mtimes", {}))
