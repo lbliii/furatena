@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from furatena.catalog.autodoc import generate_autodoc_nodes
+from furatena.catalog.export import page_markdown
 from furatena.cli.main import run_command
 
 _PROMPT = ">>> cache = LRUCache[str, Template](maxsize=100)"
@@ -429,3 +430,73 @@ def load(options: Options, *, strict: bool = True) -> list[Options]: ...
     assert "src/sample/cache.py" in module.body_html
     assert "org/sample/blob/trunk/" in module.body_html
     assert str(tmp_path) not in module.body_html
+
+
+def test_package_markdown_links_direct_submodules(tmp_path: Path) -> None:
+    """Package Markdown downloads list their direct submodules."""
+    site = _fixture(tmp_path)
+    nested = tmp_path / "src" / "sample" / "nested"
+    nested.mkdir()
+    (nested / "__init__.py").write_text('"""Nested package."""')
+    (nested / "leaf.py").write_text('"""Leaf module."""')
+    nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site)
+    catalog = type("Catalog", (), {"nodes": nodes})()
+    package = next(node for node in nodes if node.slug == "api/sample")
+    nested_package = next(node for node in nodes if node.slug == "api/sample/nested")
+    leaf = next(node for node in nodes if node.slug == "api/sample/nested/leaf")
+
+    markdown = page_markdown(package, catalog)
+    assert "[sample.cache](/api/sample/cache/)" in markdown
+    assert "[sample.nested](/api/sample/nested/)" in markdown
+    assert "[sample.nested.leaf](/api/sample/nested/leaf/)" not in markdown
+    assert "[sample.nested.leaf](/api/sample/nested/leaf/)" in page_markdown(
+        nested_package, catalog
+    )
+    assert "## Modules" not in page_markdown(leaf, catalog)
+    assert "## Modules" not in package.body_md
+
+    run_command(["--app-root", str(site), "build", "--full"])
+    exported = (site / "public/api/sample/index.md").read_text()
+    assert "[sample.cache](/api/sample/cache/)" in exported
+    assert "[sample.nested](/api/sample/nested/)" in exported
+    assert "[sample.nested.leaf](/api/sample/nested/leaf/)" not in exported
+
+
+def test_package_markdown_reads_only_its_own_mount(tmp_path: Path) -> None:
+    """A package Markdown download lists submodules without loading other mounts."""
+    site = _fixture(tmp_path)
+    nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site)
+    package = next(node for node in nodes if node.slug == "api/sample")
+    mount_nodes = tuple(nodes)
+    seen: list[str] = []
+
+    class Shard:
+        nodes = mount_nodes
+
+    class Catalog:
+        def _active_shard(self, mount: str) -> Shard:
+            seen.append(mount)
+            return Shard()
+
+        @property
+        def nodes(self) -> tuple[object, ...]:
+            raise AssertionError("Markdown download loaded every mount")
+
+    markdown = page_markdown(package, Catalog())
+    assert seen == [package.mount]
+    assert "[sample.cache](/api/sample/cache/)" in markdown
+
+
+def test_catalog_reference_markdown_links_catalog_submodules() -> None:
+    """The catalog package Markdown download includes its submodule links."""
+    repo = Path(__file__).resolve().parents[1]
+    nodes = generate_autodoc_nodes(repo / "config/autodoc.yaml", repo_root=repo)
+    catalog = type("Catalog", (), {"nodes": nodes})()
+    package = next(node for node in nodes if node.slug == "api/furatena/catalog")
+    markdown = page_markdown(package, catalog)
+    assert "[furatena.catalog.search](/api/furatena/catalog/search/)" in markdown
+    assert "[furatena.catalog.export](/api/furatena/catalog/export/)" in markdown
+    assert (
+        "[furatena.catalog.autodoc.elements](/api/furatena/catalog/autodoc/elements/)"
+        not in markdown
+    )

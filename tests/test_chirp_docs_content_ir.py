@@ -255,3 +255,30 @@ def test_search_extracts_each_paragraph_once(monkeypatch: pytest.MonkeyPatch) ->
     assert body == expected
     assert [(chunk.id, chunk.text) for chunk in chunks] == [("one", "First"), ("one-1", "Second")]
     assert visited == [block for block in doc.children if isinstance(block, Paragraph)]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            ":::{note}\nFirst paragraph.\n\nSecond paragraph.\n:::\n",
+            "First paragraph. Second paragraph.",
+        ),
+        (
+            ":::{warning} Careful\nFirst paragraph.\n\nSecond paragraph.\n:::\n",
+            "First paragraph. Second paragraph.",
+        ),
+        (
+            "Text[^1]\n\n[^1]: First paragraph.\n\n    Second paragraph.\n",
+            "First paragraph. Second paragraph.",
+        ),
+    ],
+)
+def test_directive_search_text_separates_adjacent_blocks(source: str, expected: str) -> None:
+    from patitas import parse
+
+    from furatena.catalog.text import search_text
+
+    text = search_text(parse(source), source)
+    assert expected in text
+    assert "paragraph.Second" not in text

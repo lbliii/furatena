@@ -17,6 +17,7 @@ from furatena.catalog.exceptions import AccessPolicyError
 from furatena.catalog.export import catalog_graph, search_json
 from furatena.catalog.gateway_identity import GatewayIdentityError, map_gateway_claims
 from furatena.catalog.mcp import FuraMCPServer, MCPAccessPolicy
+from furatena.catalog.models import DocNode
 from furatena.catalog.runtime import ServeConfig, ServeMode
 from furatena.catalog.semantic import semantic_index_json
 from furatena.cli.main import main
@@ -437,3 +438,50 @@ def test_public_policy_reuse_rechecks_each_declaration_and_subject() -> None:
     assert visible() == [node]
     catalog.mount_access_policy = lambda mount: AccessPolicy(admin_only=True)
     assert not visible()
+
+
+def _page(meta: dict[str, object]) -> DocNode:
+    return DocNode(
+        url="/docs/search/",
+        slug="docs/search",
+        title="Search",
+        description="",
+        layout="doc",
+        weight=1,
+        section="docs",
+        tags=frozenset(),
+        body_md="Search",
+        body_html="",
+        toc=(),
+        source_path="docs/search.md",
+        meta=meta,
+        body_text="Search",
+    )
+
+
+def test_frozen_page_metadata_reuses_the_default_search_policy() -> None:
+    from furatena.catalog.access import ACCESS_EVALUATOR, AccessPermission
+
+    public = _page({"title": "Search"})
+    private = _page({"title": "Secret", "visibility": "private"})
+    default = AccessPolicy.from_page_meta({"lang": "fr"})
+
+    assert AccessPolicy.from_page_meta(public.meta) is default
+    assert AccessPolicy.from_page_meta(private.meta) == AccessPolicy.from_mapping(private.meta)
+    assert AccessPolicy.from_page_meta(private.meta) != default
+
+    class CustomMeta(dict):
+        pass
+
+    custom = CustomMeta({"title": "Search"})
+    assert AccessPolicy.from_page_meta(custom) == AccessPolicy()
+    assert AccessPolicy.from_page_meta(custom) is not default
+
+    catalog = SimpleNamespace(
+        node_access_policy=lambda page: AccessPolicy.from_page_meta(page.meta),
+        mount_access_policy=lambda mount: AccessPolicy(),
+    )
+    visible = ACCESS_EVALUATOR.filter_nodes(
+        catalog, [public, private], permission=AccessPermission.SEARCH
+    )
+    assert visible == [public]
