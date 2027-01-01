@@ -6,10 +6,12 @@ title = "Default application page"
 {% block host_preamble %}{% end %}
 {% block page_root %}
 <div id="page-root" data-fura-surface="app">
+<div id="fura-page-stage">
   {% block page_root_inner %}
   {% block page_content %}
   {% block app_content %}{% end %}
   {% end %}
   {% end %}
+</div>
 </div>
 {% end %}

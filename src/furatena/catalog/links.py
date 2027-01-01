@@ -36,9 +36,9 @@ def shell_boost_attrs() -> dict[str, object]:
     """Default htmx attrs for in-app doc navigation and intent preloading."""
     return {
         "hx-boost": "true",
-        "hx-target": "#main",
-        "hx-swap": "innerHTML",
-        "hx-select": "#page-root",
+        "hx-target": "#fura-page-stage",
+        "hx-swap": "outerHTML",
+        "hx-select": "#fura-page-stage",
         "hx-sync": "#main:replace",
         "hx-preload": "fura-intent",
     }

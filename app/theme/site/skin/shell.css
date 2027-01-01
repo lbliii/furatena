@@ -66,6 +66,11 @@
     }
   }
 
+  /* The boosted-navigation stage must not add a box between #page-root and the page. */
+  #fura-page-stage {
+    display: contents;
+  }
+
   .fura-main > #page-root {
     flex: 1;
     min-height: 0;

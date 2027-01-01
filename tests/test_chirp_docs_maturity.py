@@ -94,7 +94,7 @@ class TestMaturityNav:
             response = await docs_client.get(source)
             assert response.status == 200
             links = parse_html(response.text).findall(
-                f".//a[@href='{target}'][@hx-boost='true'][@hx-target='#main']"
+                f".//a[@href='{target}'][@hx-boost='true'][@hx-target='#fura-page-stage']"
             )
             assert any(label in " ".join("".join(link.itertext()).split()) for link in links)
             assert (await docs_client.get(target)).status == 200

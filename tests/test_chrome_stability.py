@@ -167,18 +167,122 @@ async def test_chrome_slots_are_present_and_header_is_outside_swap_target(tmp_pa
             await _open(page, FIRST)
             await expect(page.locator('[data-chrome="primary-nav"]')).to_have_count(1)
             await expect(page.locator('[data-chrome="search"]')).to_have_count(1)
-            outside = await page.evaluate(
+            placement = await page.evaluate(
                 """() => {
                     const header = document.querySelector("header.chirp-theme-shell__header");
                     const main = document.querySelector("#main");
-                    // Boosted links target #main and select #page-root. The article
-                    // body that changes between documents is #page-content.
-                    const swapTarget =
-                        document.querySelector("#page-content") ||
-                        document.querySelector(main?.getAttribute("hx-select:inherited") || "#page-root");
-                    return Boolean(header && swapTarget && !swapTarget.contains(header));
+                    // Resolve the element boosted links actually replace: their own
+                    // hx-target, else the target inherited from #main.
+                    const link = document.querySelector('#page-content a[hx-target]');
+                    const selector =
+                        link?.getAttribute("hx-target") ||
+                        main?.getAttribute("hx-target:inherited");
+                    const swapTarget = selector ? document.querySelector(selector) : null;
+                    return {
+                        selector,
+                        found: Boolean(swapTarget),
+                        headerInsideTarget: Boolean(header && swapTarget?.contains(header)),
+                    };
                 }"""
             )
-            assert outside, "the site header must stay outside the article swap target"
+            assert placement["found"], placement
+            assert placement["selector"] != "#page-content", placement
+            assert not placement["headerInsideTarget"], (
+                "the site header must stay outside the element boosted navigation swaps",
+                placement,
+            )
+        finally:
+            await browser.close()
+
+
+ACTIVE_NAV = """() => ({
+    current: [...document.querySelectorAll("header.chirp-theme-shell__header [aria-current]")]
+        .map(item => item.textContent.trim()),
+    active: [...document.querySelectorAll(
+        "header.chirp-theme-shell__header .fura-navbar__link--active"
+    )].map(item => item.textContent.trim()),
+})"""
+
+
+async def _fresh_nav(docs: DocsApp, browser: Browser, path: str) -> dict[str, object]:
+    page = await browser.new_page(viewport={"width": 1360, "height": 850})
+    try:
+        await page.route("**/*", _serve_docs(docs))
+        await _open(page, path)
+        return await page.evaluate(ACTIVE_NAV)
+    finally:
+        await page.close()
+
+
+async def _boosted_click(page: Page, href: str) -> None:
+    await page.locator(f'#page-content a[href="{href}"]').first.click()
+    await expect(page).to_have_url(ORIGIN + href)
+    await expect(page.locator("#page-content")).to_contain_text(
+        "Next article" if href == NEXT else "First article"
+    )
+
+
+async def _mark_chrome(page: Page) -> None:
+    await page.evaluate(
+        """() => {
+            window.__furaHeader = document.querySelector("header.chirp-theme-shell__header");
+            window.__furaRoot = document.querySelector("#page-root");
+            window.__furaUnloaded = false;
+            window.addEventListener("beforeunload", () => { window.__furaUnloaded = true; });
+        }"""
+    )
+
+
+async def _expect_persisted(page: Page) -> None:
+    state = await page.evaluate(
+        """() => ({
+            sameHeader: window.__furaHeader === document.querySelector(
+                "header.chirp-theme-shell__header"
+            ) && window.__furaHeader.isConnected,
+            sameRoot: window.__furaRoot === document.querySelector("#page-root"),
+            noReload: !window.__furaUnloaded,
+        })"""
+    )
+    assert state == {"sameHeader": True, "sameRoot": True, "noReload": True}, state
+
+
+@pytest.mark.browser_chrome
+@pytest.mark.browser
+@pytest.mark.browser_full
+async def test_header_node_persists_and_active_nav_follows_boosted_navigation(
+    tmp_path: Path,
+) -> None:
+    docs = _docs(tmp_path)
+    async with async_playwright() as playwright:
+        browser = await _launch_chromium(playwright)
+        try:
+            fresh_first = await _fresh_nav(docs, browser, FIRST)
+            fresh_next = await _fresh_nav(docs, browser, NEXT)
+            assert fresh_first != fresh_next, "fixture pages must differ in active nav state"
+
+            page = await browser.new_page(viewport={"width": 1360, "height": 850})
+            await page.route("**/*", _serve_docs(docs))
+            await _open(page, FIRST)
+            assert await page.evaluate(ACTIVE_NAV) == fresh_first
+            await _mark_chrome(page)
+
+            await _boosted_click(page, NEXT)
+            await _expect_persisted(page)
+            await expect(page.locator(SITE_HEADER)).to_be_visible()
+            assert await page.evaluate(ACTIVE_NAV) == fresh_next
+
+            await _boosted_click(page, FIRST)
+            await _expect_persisted(page)
+            assert await page.evaluate(ACTIVE_NAV) == fresh_first
+
+            await page.go_back()
+            await expect(page).to_have_url(ORIGIN + NEXT)
+            await expect(page.locator("#page-content .fura-hero__title")).to_have_text(
+                "Next article"
+            )
+            await expect(page.locator(f"{SITE_HEADER} [aria-current]")).to_have_text(
+                fresh_next["current"]
+            )
+            assert await page.evaluate(ACTIVE_NAV) == fresh_next
         finally:
             await browser.close()

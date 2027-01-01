@@ -396,6 +396,81 @@
     setupPageActionCopies();
   }
 
+  // Boosted navigation swaps only #fura-page-stage, so the skip link and site
+  // header before it persist. Bring those persistent nodes up to date from the
+  // response in place: attributes and text change, elements stay the same nodes.
+  function syncAttributes(live, next) {
+    for (const attr of Array.from(live.attributes)) {
+      if (!next.hasAttribute(attr.name)) live.removeAttribute(attr.name);
+    }
+    for (const attr of Array.from(next.attributes)) {
+      if (live.getAttribute(attr.name) !== attr.value) live.setAttribute(attr.name, attr.value);
+    }
+  }
+
+  function syncChildren(live, next) {
+    const liveKids = Array.from(live.childNodes);
+    const nextKids = Array.from(next.childNodes);
+    const sameShape =
+      liveKids.length === nextKids.length &&
+      liveKids.every(function (kid, i) {
+        return kid.nodeType === nextKids[i].nodeType && kid.nodeName === nextKids[i].nodeName;
+      });
+    if (!sameShape) {
+      live.replaceChildren.apply(live, nextKids.map(function (kid) {
+        return document.importNode(kid, true);
+      }));
+      return;
+    }
+    liveKids.forEach(function (kid, i) {
+      syncNode(kid, nextKids[i]);
+    });
+  }
+
+  function syncNode(live, next) {
+    if (live.nodeType !== Node.ELEMENT_NODE) {
+      if (live.nodeValue !== next.nodeValue) live.nodeValue = next.nodeValue;
+      return;
+    }
+    syncAttributes(live, next);
+    syncChildren(live, next);
+  }
+
+  function persistentChrome(root, stage) {
+    const nodes = [];
+    for (let node = stage.previousSibling; node && node !== root; node = node.previousSibling) {
+      nodes.unshift(node);
+    }
+    return nodes;
+  }
+
+  function syncPersistentShell(event) {
+    const ctx = event.detail && event.detail.ctx;
+    const stage = document.getElementById("fura-page-stage");
+    const root = document.getElementById("page-root");
+    if (!ctx || typeof ctx.text !== "string" || !stage || !root || stage.parentElement !== root) return;
+    if (ctx.target !== stage) return;
+    const nextRoot = new DOMParser().parseFromString(ctx.text, "text/html").getElementById("page-root");
+    const nextStage = nextRoot && nextRoot.querySelector(":scope > #fura-page-stage");
+    if (!nextStage) return;
+    syncAttributes(root, nextRoot);
+    const live = persistentChrome(root, stage);
+    const next = persistentChrome(nextRoot, nextStage);
+    const sameShape =
+      live.length === next.length &&
+      live.every(function (node, i) {
+        return node.nodeType === next[i].nodeType && node.nodeName === next[i].nodeName;
+      });
+    if (!sameShape) {
+      live.forEach(function (node) { node.remove(); });
+      next.forEach(function (node) { root.insertBefore(document.importNode(node, true), stage); });
+      return;
+    }
+    live.forEach(function (node, i) { syncNode(node, next[i]); });
+  }
+
+  document.addEventListener("htmx:before:swap", syncPersistentShell);
+
   document.body.addEventListener("htmx:after:settle", syncDocsChrome);
   document.addEventListener("htmx:before:history:restore", syncDocsChrome);
   setupNavigationIntent();

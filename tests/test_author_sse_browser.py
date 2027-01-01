@@ -1576,7 +1576,7 @@ async def test_htmx4_stable_hover_click_and_history(
         initial_title = await page.title()
         target = page.locator('#page-content a[href="/docs/target/"]').first
         target_url = f"{base_url}/docs/target/"
-        assert await target.get_attribute("hx-select") == "#page-root"
+        assert await target.get_attribute("hx-select") == "#fura-page-stage"
         async with page.expect_response(lambda r: r.url == target_url) as preload:
             await target.hover()
         response = await preload.value

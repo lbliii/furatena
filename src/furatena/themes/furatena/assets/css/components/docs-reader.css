@@ -424,7 +424,7 @@
   }
   .docs-workspace {max-width: 70ch; margin: var(--space-12) auto; padding: 0 var(--space-4)}
   .docs-workspace a:not([hidden]) {display: flex; gap: var(--space-4); padding-block: var(--space-3)}
-  [data-reader-bar] ~ .chirp-theme-docs-layout .docs-content > h1[data-reader-repeat] {
+  [data-reader-bar] ~ #fura-page-stage .chirp-theme-docs-layout .docs-content > h1[data-reader-repeat] {
     position: absolute;
     width: var(--ui-hairline);
     height: var(--ui-hairline);
