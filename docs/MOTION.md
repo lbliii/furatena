@@ -74,7 +74,7 @@ listeners scoped to the setup signal.
 ### Scene lifecycle
 
 Each recipe registers independently. A broken stack must leave a valid fold
-usable. The publisher ships Plume Motion 0.5.0. The reader scale maps feedback
+usable. The publisher ships Plume Motion 0.5.1. The reader scale maps feedback
 and scroll tokens to Plume's custom properties. The compiler copies the
 licensed assets without rewriting CSS. Its `clock.replay()` settles
 directly at the destination under reduced motion. The keyboard audit observes

@@ -33,6 +33,6 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     uses: lbliii/plume/.github/workflows/theme-review.yml@be885b52a804ae80547261f7ec6dc2bc36d92a2e
     with:
-      plume-version: '0.5.0'
+      plume-version: '0.5.1'
       stress: true
       python: '3.14t'

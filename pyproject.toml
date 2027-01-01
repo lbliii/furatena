@@ -28,20 +28,21 @@ classifiers = [
     "Topic :: Text Processing :: Markup",
 ]
 dependencies = [
-    "bengal-chirp[forms,sessions]>=0.15.3,<0.16",
-    "kida-templates>=0.16.1,<0.17",
+    "bengal-chirp[forms,sessions]>=0.15.4,<0.16",
+    "kida-templates>=0.17.1,<0.18",
     "cryptography>=46.0.0",
-    "patitas[syntax]>=0.7.3",
+    "patitas[syntax]>=0.7.4",
+    "rosettes>=0.2.2",
     "pyyaml>=6.0",
     "jsonschema>=4.0.0",
     "idna>=3.10,<4.0",
-    "milo-cli>=0.5.1",
+    "milo-cli>=0.5.2",
     "reportlab>=5.0.0",
     "pillow>=12.0.0",
     "tinycss2>=1.4.0",
     "resvg-py>=0.2.6",
     "pypdf>=6.21.4",
-    "bengal-pounce>=0.11.2,<0.12",
+    "bengal-pounce>=0.11.3,<0.12",
     "pyjwt[crypto]>=2.10.1,<3",
     "fonttools>=4.69.1",
 ]
@@ -251,7 +252,7 @@ dev = [
     "coverage[toml]>=7.10",
     "ty>=0.0.57",
     "towncrier>=25.8.0",
-    "plume-pages[browser]==0.5.0",
+    "plume-pages[browser]==0.5.1",
     "import-linter>=2.18",
 ]
 

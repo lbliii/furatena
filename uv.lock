@@ -26,7 +26,7 @@ wheels = [
 
 [[package]]
 name = "bengal-chirp"
-version = "0.15.3"
+version = "0.15.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -34,9 +34,9 @@ dependencies = [
     { name = "kida-templates" },
     { name = "milo-cli" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/37/e9/0676ba903ce8b467c4661453950ef5727b95d4f2307ba833b808e6978a94/bengal_chirp-0.15.3.tar.gz", hash = "sha256:e288530f7bcf5516a77d8c8af0bd55cc84ae709b525612a24e848f5e5f715f0d", size = 1550042, upload-time = "2026-12-20T12:48:31.006Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8b/46/bdced62693e05156487da9416f34a927b8458527d6cc7f73aa2304d70f4c/bengal_chirp-0.15.4.tar.gz", hash = "sha256:3f92a892805c602b81279f0fdf87d56397bdc57ae7dc9ee78d3f24d9dcff3b9c", size = 1559648, upload-time = "2027-01-01T16:20:05.995Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b1/98/236c2de7bf165ceec66669ce80fca297ecddb2c7d4c38b3e09b10523fb6b/bengal_chirp-0.15.3-py3-none-any.whl", hash = "sha256:b1132c49f43a1c7e8c871d91a4091865976efed6405e922ab3e6740a328b2766", size = 1253281, upload-time = "2026-12-20T12:48:29.362Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/ce/f5ceb82b79e69580e11edfee6aa289108525faceeb8c6430b988f0c1975f/bengal_chirp-0.15.4-py3-none-any.whl", hash = "sha256:288ab26c7ed3a41c3418201237e19a136f3ee07b0f2504a6d617b5a67fd77797", size = 1257348, upload-time = "2027-01-01T16:20:04.466Z" },
 ]
 
 [package.optional-dependencies]
@@ -49,15 +49,15 @@ sessions = [
 
 [[package]]
 name = "bengal-pounce"
-version = "0.11.2"
+version = "0.11.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h11" },
     { name = "milo-cli" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/61/95/de112b3fd1da2134c0a2e4d20ff81b8a8728eec3fbd76eae68284f4d3e0d/bengal_pounce-0.11.2.tar.gz", hash = "sha256:af1de447956f9f1156acaea7b5d2666a5af4b8b588719b6d885f05e5d44e5482", size = 284919, upload-time = "2026-12-20T13:00:36.888Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/06/43/64e3c81bcdf61a69fe43099c944c17f820449347e64038b6adde2bae8a36/bengal_pounce-0.11.3.tar.gz", hash = "sha256:341a54a3df78daa85a2b2838d1ce0bfa76ebd6420b85c95ed4f610b473393e48", size = 289793, upload-time = "2027-01-01T16:20:45.317Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/e9/74f2297a3a4b2710d3a69d20e8c75b0f824aa23d2ac0ee7c2b0ae26e6ce0/bengal_pounce-0.11.2-py3-none-any.whl", hash = "sha256:8adb6af364371bd687ee136a41c152ca146ceb39d226d5a8598d6dd391516a49", size = 324076, upload-time = "2026-12-20T13:00:35.01Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/de/fcc90583897c8bf780e3f0f50f07b028bab453538c37f567b670dfcaf493/bengal_pounce-0.11.3-py3-none-any.whl", hash = "sha256:065a6b2758f482c2e03f33456dcc5df86951235e36ebe8d368e1b86c4b742ad5", size = 328834, upload-time = "2027-01-01T16:20:43.934Z" },
 ]
 
 [[package]]
@@ -405,6 +405,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "reportlab" },
     { name = "resvg-py" },
+    { name = "rosettes" },
     { name = "tinycss2" },
 ]
 
@@ -448,8 +449,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bengal-chirp", extras = ["forms", "sessions"], specifier = ">=0.15.3,<0.16" },
-    { name = "bengal-pounce", specifier = ">=0.11.2,<0.12" },
+    { name = "bengal-chirp", extras = ["forms", "sessions"], specifier = ">=0.15.4,<0.16" },
+    { name = "bengal-pounce", specifier = ">=0.11.3,<0.12" },
     { name = "brotlicffi", marker = "extra == 'dev'", specifier = ">=1.2.1.0" },
     { name = "brotlicffi", marker = "extra == 'woff2'", specifier = ">=1.2.1.0" },
     { name = "cryptography", specifier = ">=46.0.0" },
@@ -459,11 +460,11 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
     { name = "idna", specifier = ">=3.10,<4.0" },
     { name = "jsonschema", specifier = ">=4.0.0" },
-    { name = "kida-templates", specifier = ">=0.16.1,<0.17" },
-    { name = "milo-cli", specifier = ">=0.5.1" },
+    { name = "kida-templates", specifier = ">=0.17.1,<0.18" },
+    { name = "milo-cli", specifier = ">=0.5.2" },
     { name = "numpy", marker = "extra == 'embeddings'", specifier = ">=2.0" },
     { name = "onnxruntime", marker = "extra == 'embeddings'", specifier = ">=1.20" },
-    { name = "patitas", extras = ["syntax"], specifier = ">=0.7.3" },
+    { name = "patitas", extras = ["syntax"], specifier = ">=0.7.4" },
     { name = "pillow", specifier = ">=12.0.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10.1,<3" },
     { name = "pypdf", specifier = ">=6.21.4" },
@@ -473,6 +474,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "reportlab", specifier = ">=5.0.0" },
     { name = "resvg-py", specifier = ">=0.2.6" },
+    { name = "rosettes", specifier = ">=0.2.2" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.15.20" },
     { name = "tinycss2", specifier = ">=1.4.0" },
     { name = "tokenizers", marker = "extra == 'embeddings'", specifier = ">=0.20,<1" },
@@ -486,7 +488,7 @@ dev = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "import-linter", specifier = ">=2.18" },
     { name = "playwright", specifier = ">=1.61.0" },
-    { name = "plume-pages", extras = ["browser"], specifier = "==0.5.0" },
+    { name = "plume-pages", extras = ["browser"], specifier = "==0.5.1" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-asyncio", specifier = ">=0.23" },
     { name = "pytest-timeout", specifier = ">=2.3" },
@@ -761,11 +763,11 @@ wheels = [
 
 [[package]]
 name = "kida-templates"
-version = "0.16.1"
+version = "0.17.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4d/17/bb45f48d930ddc5f2e677db3d07bec4d0800b60d2d402dea71b94479b8ac/kida_templates-0.16.1.tar.gz", hash = "sha256:f94d2393d91e0ae9de93566f0ce5c8578ec244498c714ca75bd7b81a66e36021", size = 856717, upload-time = "2026-12-20T12:07:43.924Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/13/01/78251da413ec792b9f7eb82aa35d71dd6175a18abd76204fb6c6cd9f9945/kida_templates-0.17.1.tar.gz", hash = "sha256:d1cab6853bbc147ed0491e59fe50c623883c61db4fc5a522187592da40e777c8", size = 876099, upload-time = "2027-01-01T16:22:36.71Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ad/de/eba9dd27c741426e4f1098f778992de26769b30c502c026c295ed5fa3365/kida_templates-0.16.1-py3-none-any.whl", hash = "sha256:c31e467d7e6abf403aa25f19e53ad1ef8a369b258a144dbfcfa46dbe96469cd8", size = 548909, upload-time = "2026-12-20T12:07:42.539Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/3e/f5ecfcece23a8f2ad737e77aa9be972b9e264099ac3c3051a612d86ac4b4/kida_templates-0.17.1-py3-none-any.whl", hash = "sha256:f77be181433fb4a81f181bcdd4376f6294a1a54425ca4a89faac92b424e03192", size = 560071, upload-time = "2027-01-01T16:22:34.805Z" },
 ]
 
 [[package]]
@@ -821,14 +823,14 @@ wheels = [
 
 [[package]]
 name = "milo-cli"
-version = "0.5.1"
+version = "0.5.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "kida-templates" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3f/a6/1348b5faf7eef71684076c8560b24fac3e33349cb411bab5a387b5fd4e7f/milo_cli-0.5.1.tar.gz", hash = "sha256:b64fdff1f8fee20bc28d3782d99e9b9e41dbf27f457757a145d6ce1fd209fa21", size = 318445, upload-time = "2026-12-12T15:08:03.395Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c9/bb/da0ccfb69841282ea1725358224d812cc36216ff31cb0e812b2653929e46/milo_cli-0.5.2.tar.gz", hash = "sha256:e1354244091803473d02b68e75106c8a529936d738aef384f9b5e184add038c8", size = 317831, upload-time = "2027-01-01T16:21:02.823Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/62/23/e8a1c158d4213cc816f8f8f49437eeb6765b29c45b215b751b4e5475b78c/milo_cli-0.5.1-py3-none-any.whl", hash = "sha256:cc4f878f4789020ba4beed7fcbf30c93c2481345125159257754bcc91b62f949", size = 193491, upload-time = "2026-12-12T15:08:01.874Z" },
+    { url = "https://files.pythonhosted.org/packages/24/05/55183ddb4217de30767a3fe1d1ac3af4c866854de53448f33c4adca5d714/milo_cli-0.5.2-py3-none-any.whl", hash = "sha256:3b4d4bd409c1772b4c60ac3b9db2314c2a77585573d34c2529e79fba7a8dda3d", size = 193033, upload-time = "2027-01-01T16:21:01.682Z" },
 ]
 
 [[package]]
@@ -894,14 +896,14 @@ wheels = [
 
 [[package]]
 name = "patitas"
-version = "0.7.3"
+version = "0.7.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fc/7c/6e03ba36471df3e96714e1b7ab6a5b9ccd3bec6690d37ea7ccd52ab8e59f/patitas-0.7.3.tar.gz", hash = "sha256:c8911ee741b9b77668ab1ee6565878c8fc068e358e4e27900a807a0e33876b2f", size = 351913, upload-time = "2026-12-21T00:45:21.857Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1f/58/b4bee70a9bda57edb2182e330ce38bd031399a73203c1db1505960cf746f/patitas-0.7.4.tar.gz", hash = "sha256:47a580a25db74d1ba145b24f217db0f70564f67e64b427b27f054438953b79d2", size = 356153, upload-time = "2027-01-01T16:22:35.121Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/31/35/6128c1afef2347c284cc7bfa279368f1db5dc7374270202955cfca6a8be5/patitas-0.7.3-py3-none-any.whl", hash = "sha256:ef989b050c675784a8f054d81890f69103d3a3be3b0979d6c9a3a97596d6c447", size = 269708, upload-time = "2026-12-21T00:45:20.589Z" },
+    { url = "https://files.pythonhosted.org/packages/05/58/255e189175c112416533b2630cf490b3a501ff3cd5ea538a468393e1d90c/patitas-0.7.4-py3-none-any.whl", hash = "sha256:ac762f7c19249bf95b0f95989542b439783bc8ea105b6b75aa91430ac99a6502", size = 270394, upload-time = "2027-01-01T16:22:33.59Z" },
 ]
 
 [package.optional-dependencies]
@@ -968,16 +970,16 @@ wheels = [
 
 [[package]]
 name = "plume-pages"
-version = "0.5.0"
+version = "0.5.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "esprima2" },
     { name = "kida-templates" },
     { name = "tinycss2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/20/e8/3a5af0137afa02a02420eae8851ea3da038be61b5753f543da32c52b2ac3/plume_pages-0.5.0.tar.gz", hash = "sha256:8307f18c99b955d368d5264d5ecaafdaa4156fe0ab5fdbc67e5232ee4e85536d", size = 548491, upload-time = "2026-12-30T23:15:21.117Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7c/99/ac0b8689c9a35338ed735764a619dc50863cf4264eca14f175bf5acc97b8/plume_pages-0.5.1.tar.gz", hash = "sha256:ee86f244a51aec4b23a315fd9415016504ceed2508a71f164532b13cbd0588f6", size = 549362, upload-time = "2027-01-01T04:31:49.69Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0c/71/a1a51f956718cec36682f71dea04085c20c70b59f08b502d07f4c9779dea/plume_pages-0.5.0-py3-none-any.whl", hash = "sha256:0d4e92403824ed413cc5410bad569f7d867746080748b0d1efc055388308cbee", size = 412375, upload-time = "2026-12-30T23:15:19.706Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/48/b9617fc5029d036e243b7ec650b9c53358a1eb2181437e4c637869610ada/plume_pages-0.5.1-py3-none-any.whl", hash = "sha256:85b29bfb6f40652601a35b91ab6d01025b8317d3a957534260d5770e3c4b2d65", size = 412609, upload-time = "2027-01-01T04:31:48.24Z" },
 ]
 
 [package.optional-dependencies]
@@ -1224,11 +1226,11 @@ wheels = [
 
 [[package]]
 name = "rosettes"
-version = "0.2.1"
+version = "0.2.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/9b/2b/182a3ccec95952dab87ff9248575dbc328b3eebe6c622b8f1041df3832be/rosettes-0.2.1.tar.gz", hash = "sha256:4692e59c482d17da1446d58ae5adb49f9121c9811a0cf1b95ebec88cc58691b2", size = 131349, upload-time = "2026-12-20T12:24:53.835Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/99/d3/998e0bad5c4bf145c7050ef231408492403ceb8086244a2f6a0f0ae6d612/rosettes-0.2.2.tar.gz", hash = "sha256:c9dc1c534c3dbfbea293d4c44d6cdfef9ca605578d6ed85be55cd72064a76b58", size = 133964, upload-time = "2027-01-01T16:17:36.731Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/1a/44d00e9e7b148368a86d5128467ce983b2f52554281b52f55dced7569357/rosettes-0.2.1-py3-none-any.whl", hash = "sha256:a6a73700abf48ee1673b604c70adbf42c438e84c475c454bb41099a9e6f9b8f0", size = 201257, upload-time = "2026-12-20T12:24:52.567Z" },
+    { url = "https://files.pythonhosted.org/packages/f4/82/f754d0f134715f1525d3035eaa4a3321a158417fe989647e4b9892604fd1/rosettes-0.2.2-py3-none-any.whl", hash = "sha256:02d83664f3e37af469bc7ecd0cf0b9f789956d1c2f630025321022c131efef0d", size = 202822, upload-time = "2027-01-01T16:17:35.042Z" },
 ]
 
 [[package]]
