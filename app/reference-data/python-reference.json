@@ -32766,17 +32766,6 @@
           "qualified_name": "furatena.catalog.sources.parse.parse_source_text",
           "signature": "def parse_source_text(source: str, *, content_format: str, path: str | None = None) -> tuple[dict[str, Any], str]",
           "url": "/api/furatena/catalog/sources/parse/#furatenacatalogsourcesparseparse_source_text"
-        },
-        {
-          "annotations": {
-            "return": "str | None",
-            "source": "str"
-          },
-          "description": "Return a stable validation error for explicit YAML frontmatter.",
-          "kind": "function",
-          "qualified_name": "furatena.catalog.sources.parse.frontmatter_parse_error",
-          "signature": "def frontmatter_parse_error(source: str) -> str | None",
-          "url": "/api/furatena/catalog/sources/parse/#furatenacatalogsourcesparsefrontmatter_parse_error"
         }
       ],
       "url": "/api/furatena/catalog/sources/parse/"
