@@ -821,6 +821,7 @@ def test_motion_is_opt_in_and_portable(tmp_path: Path) -> None:
     async def live() -> None:
         async with TestClient(docs.create_app()) as client:
             home = (await client.get("/")).text
+            assert 'id="fura-agent-discovery"' in home
             assert "plume-motion." not in (await client.get("/doc/")).text
             for url in urls:
                 assert home.count(url) == 1

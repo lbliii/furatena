@@ -3,14 +3,14 @@
   container: studio / inline-size;
   min-width: 0;
 }
-.fura-main:has(> #page-root > .chirp-theme-author-studio > main[data-view]) {
+.fura-main:has(> #page-root > :where(#fura-page-stage) > .chirp-theme-author-studio > main[data-view]) {
   flex: none;
   height: 100dvh;
   min-height: 0;
   padding-block: 0;
 }
 /* Embedded themes can use a block shell instead of the platform flex shell. */
-.fura-main > #page-root:has(> .chirp-theme-author-studio > main[data-view]) {
+.fura-main > #page-root:has(> :where(#fura-page-stage) > .chirp-theme-author-studio > main[data-view]) {
   height: 100%;
 }
 .chirp-theme-author-studio:has(> main[data-view]) {

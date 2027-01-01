@@ -385,7 +385,7 @@ async def test_stable_docs_shell_keyboard_and_navigation(
             # visual enhancements run. Exercise that interval on the real swap.
             await page.evaluate("""(() => {
                 function activate(event) {
-                    if (event.detail.ctx?.target?.id !== 'main') return;
+                    if (event.detail.ctx?.target?.id !== 'fura-page-stage') return;
                     document.body.removeEventListener('htmx:after:swap', activate, true);
                     document.body.removeEventListener('htmx:after:swap', activate, true);
                     const menu = document.querySelector('#docs-sidebar [data-chirp-theme-menu] [popover]');

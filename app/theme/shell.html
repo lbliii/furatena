@@ -39,7 +39,7 @@
 {% end %}
 <main id="main" class="fura-main"
       data-chirp-scroll="auto" tabindex="-1"
-      hx-boost:inherited="true" hx-target:inherited="#main" hx-swap:inherited="innerHTML" hx-select:inherited="#page-root" hx-sync:inherited="#main:replace">
+      hx-boost:inherited="true" hx-target:inherited="#fura-page-stage" hx-swap:inherited="outerHTML" hx-select:inherited="#fura-page-stage" hx-sync:inherited="#main:replace">
   {% block content %}
   {% block page_root %}{% end %}
   {% end %}
