@@ -355,6 +355,7 @@ ci-fast: format-check design-lint hygiene plume-check import-contracts check-chr
 		tests/test_author_preview_watch.py \
 		tests/test_validation_snapshots.py \
 		tests/test_chirp_docs_incremental.py \
+		tests/test_freeze_incremental.py \
 		tests/test_docs_core.py \
 		tests/test_domain_errors.py \
 		tests/test_embedding_providers.py \

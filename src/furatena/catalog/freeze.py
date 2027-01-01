@@ -58,7 +58,6 @@ from furatena.catalog.export import (
 )
 from furatena.catalog.freeze_documents import write_document_scope
 from furatena.catalog.freeze_incremental import (
-    mount_content_fingerprint,
     mount_source_statuses,
     set_mount_freeze_status,
     write_freeze_manifest,
@@ -1092,12 +1091,15 @@ def _freeze_catalog_locked(
                     total += len(snap.shards[mount.id].nodes)
                     change.write_page(out_dir)
                 mount_dir = out_dir / "mounts" / mount.id
-                shard = registry._shards[mount.id]
-                fingerprint = mount_content_fingerprint(
-                    shard, mount.content_root, profiles=registry.profiles
-                )
+                fingerprint = status["content_fingerprint"]
+                if not isinstance(fingerprint, str) or not fingerprint:
+                    raise ExportError(
+                        f"Mount {mount.id!r} is missing a content fingerprint.",
+                        path=mount_dir,
+                        mount=mount.id,
+                        operation="freeze_mounts",
+                    )
                 write_mount_fingerprint(mount_dir, fingerprint)
-                status["content_fingerprint"] = fingerprint
                 set_mount_freeze_status(status, "frozen")
             except Exception as exc:
                 message = str(exc) or exc.__class__.__name__

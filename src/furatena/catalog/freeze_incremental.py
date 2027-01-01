@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import json
+import os
+import tempfile
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     from furatena.catalog.registry import CatalogRegistry
@@ -16,27 +21,68 @@ from furatena.catalog.deployment_manifest import (
 )
 
 
+class _Digest(Protocol):
+    def update(self, data: bytes, /) -> None: ...
+
+
+_FINGERPRINT_READ_SIZE = 1024 * 1024
+_MISSING_FILE = b"\x00"
+_PRESENT_FILE = b"\x01"
+
+
+def _frame(digest: _Digest, payload: bytes) -> None:
+    digest.update(len(payload).to_bytes(8, "big"))
+    digest.update(payload)
+
+
+def _canonical_profile_bytes(profile: object) -> bytes:
+    payload: object
+    if is_dataclass(profile) and not isinstance(profile, type):
+        payload = asdict(profile)
+    else:
+        payload = profile
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
+
+
+def _hash_source_file(digest: _Digest, path: Path) -> None:
+    if not path.is_file():
+        digest.update(_MISSING_FILE)
+        return
+    try:
+        handle = path.open("rb")
+    except OSError:
+        digest.update(_MISSING_FILE)
+        return
+    digest.update(_PRESENT_FILE)
+    read = 0
+    with handle:
+        while chunk := handle.read(_FINGERPRINT_READ_SIZE):
+            digest.update(chunk)
+            read += len(chunk)
+    digest.update(read.to_bytes(8, "big"))
+
+
 def mount_content_fingerprint(
     shard, content_root: Path, *, profiles: dict[str, Any] | None = None
 ) -> str:
     """Hash indexed source files for a mount shard."""
     digest = hashlib.sha256()
+    profile_frames: dict[str, bytes] = {}
     for node in sorted(shard.nodes, key=lambda item: item.slug):
         rel = (node.source_path or "").strip()
         if not rel:
             continue
-        path = content_root / rel
-        if not path.is_file():
-            continue
+        # Moves between sections can preserve both the filename and bytes.
+        _frame(digest, rel.encode())
+        _hash_source_file(digest, content_root / rel)
         # A team can change searchable aliases without touching page bytes.
         name = getattr(node, "meta", {}).get("profile")
         if profiles is not None and isinstance(name, str):
-            digest.update(repr(profiles.get(name)).encode())
-        # Moves between sections can preserve both the filename and bytes.
-        # Frame each relative path separately from its fixed-length digest.
-        digest.update(rel.encode())
-        digest.update(b"\0")
-        digest.update(hashlib.sha256(path.read_bytes()).digest())
+            framed = profile_frames.get(name)
+            if framed is None:
+                framed = _canonical_profile_bytes(profiles.get(name))
+                profile_frames[name] = framed
+            _frame(digest, framed)
     return digest.hexdigest()[:16]
 
 
@@ -44,12 +90,26 @@ def read_mount_fingerprint(mount_dir: Path) -> str | None:
     path = mount_dir / "freeze.fingerprint"
     if not path.is_file():
         return None
-    return path.read_text(encoding="utf-8").strip() or None
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None
+    return text.strip() or None
 
 
 def write_mount_fingerprint(mount_dir: Path, fingerprint: str) -> None:
     mount_dir.mkdir(parents=True, exist_ok=True)
-    (mount_dir / "freeze.fingerprint").write_text(fingerprint + "\n", encoding="utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=".freeze.fingerprint.", dir=mount_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(fingerprint + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp_name, mount_dir / "freeze.fingerprint")
+    except Exception:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
 
 
 def mount_source_statuses(
