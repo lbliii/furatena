@@ -343,28 +343,6 @@ def python_module_url(output_prefix: str, qualified_name: str) -> str:
     return f"/{slug}/"
 
 
-def _direct_submodules(qualified_name: str, modules: list[DocElement]) -> list[DocElement]:
-    """Return modules whose parent package is ``qualified_name``."""
-    prefix = f"{qualified_name}."
-    return [
-        module
-        for module in modules
-        if module.qualified_name.startswith(prefix)
-        and "." not in module.qualified_name[len(prefix) :]
-    ]
-
-
-def _submodule_markdown(output_prefix: str, modules: list[DocElement]) -> str:
-    if not modules:
-        return ""
-    lines = ["## Modules", ""]
-    lines.extend(
-        f"- [{module.qualified_name}]({python_module_url(output_prefix, module.qualified_name)})"
-        for module in modules
-    )
-    return "\n".join(lines)
-
-
 def _module_doc_node(
     element: Any,
     *,
@@ -372,14 +350,10 @@ def _module_doc_node(
     display_name: str,
     weight: int,
     config: dict[str, Any],
-    submodules: list[DocElement] | None = None,
 ) -> DocNode:
     url = python_module_url(output_prefix, element.qualified_name)
     slug = url.strip("/")
     body_md = _element_to_markdown(element)
-    submodule_md = _submodule_markdown(output_prefix, submodules or [])
-    if submodule_md:
-        body_md = f"{body_md.rstrip()}\n\n{submodule_md}\n"
     body_html, content_ir, body_text = _render_markdown(body_md)
     body_html = _legacy_fragments(element, body_html)
     body_html += _python_data(
@@ -581,7 +555,6 @@ def _python_nodes(
             display_name=display_name,
             weight=100 + index,
             config=config,
-            submodules=_direct_submodules(element.qualified_name, modules),
         )
 
     if workers > 1 and len(modules) > 1:

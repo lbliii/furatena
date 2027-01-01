@@ -580,6 +580,33 @@ def api_operations_json(
     }
 
 
+def _autodoc_submodule_markdown(node: Any, catalog: Any) -> str:
+    """List direct autodoc child pages in Markdown downloads only."""
+    meta = getattr(node, "meta", None) or {}
+    nodes = getattr(catalog, "nodes", None)
+    if meta.get("source") != "autodoc" or nodes is None:
+        return ""
+    if "## Modules" in (getattr(node, "body_md", "") or ""):
+        return ""
+    children = sorted(
+        (
+            child
+            for child in nodes
+            if child.mount == node.mount
+            and child.edition == node.edition
+            and child.lang == node.lang
+            and child.slug.rpartition("/")[0] == node.slug
+            and (getattr(child, "meta", None) or {}).get("source") == "autodoc"
+        ),
+        key=lambda child: child.slug,
+    )
+    if not children:
+        return ""
+    lines = ["## Modules", ""]
+    lines.extend(f"- [{child.title}]({child.url})" for child in children)
+    return "\n".join(lines)
+
+
 def page_markdown(node: Any, catalog: Any) -> str:
     """Portable page download shared by browser and protected snapshots."""
     from furatena.catalog.directives.child_cards import portable_child_cards
@@ -589,7 +616,7 @@ def page_markdown(node: Any, catalog: Any) -> str:
     if has_leading_title(node):
         body = body.partition("\n")[2].lstrip("\r\n")
 
-    return "\n".join(
+    markdown = "\n".join(
         part
         for part in (
             f"# {node.title}",
@@ -606,6 +633,10 @@ def page_markdown(node: Any, catalog: Any) -> str:
         )
         if part is not None
     )
+    submodules = _autodoc_submodule_markdown(node, catalog)
+    if submodules:
+        return f"{markdown.rstrip()}\n\n{submodules}\n"
+    return markdown
 
 
 def llms_txt(

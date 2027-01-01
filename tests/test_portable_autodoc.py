@@ -433,27 +433,27 @@ def load(options: Options, *, strict: bool = True) -> list[Options]: ...
 
 
 def test_package_markdown_links_direct_submodules(tmp_path: Path) -> None:
-    """Package pages list their direct submodules in Markdown and HTML."""
+    """Package Markdown downloads list their direct submodules."""
     site = _fixture(tmp_path)
     nested = tmp_path / "src" / "sample" / "nested"
     nested.mkdir()
     (nested / "__init__.py").write_text('"""Nested package."""')
     (nested / "leaf.py").write_text('"""Leaf module."""')
     nodes = generate_autodoc_nodes(site / "config/autodoc.yaml", repo_root=site)
+    catalog = type("Catalog", (), {"nodes": nodes})()
     package = next(node for node in nodes if node.slug == "api/sample")
     nested_package = next(node for node in nodes if node.slug == "api/sample/nested")
     leaf = next(node for node in nodes if node.slug == "api/sample/nested/leaf")
 
-    assert "[sample.cache](/api/sample/cache/)" in package.body_md
-    assert "[sample.nested](/api/sample/nested/)" in package.body_md
-    assert "[sample.nested.leaf](/api/sample/nested/leaf/)" not in package.body_md
-    assert 'href="/api/sample/cache/"' in package.body_html
-    assert "[sample.nested.leaf](/api/sample/nested/leaf/)" in nested_package.body_md
-    assert "## Modules" not in leaf.body_md
-
-    markdown = page_markdown(package, catalog=None)
+    markdown = page_markdown(package, catalog)
     assert "[sample.cache](/api/sample/cache/)" in markdown
     assert "[sample.nested](/api/sample/nested/)" in markdown
+    assert "[sample.nested.leaf](/api/sample/nested/leaf/)" not in markdown
+    assert "[sample.nested.leaf](/api/sample/nested/leaf/)" in page_markdown(
+        nested_package, catalog
+    )
+    assert "## Modules" not in page_markdown(leaf, catalog)
+    assert "## Modules" not in package.body_md
 
     run_command(["--app-root", str(site), "build", "--full"])
     exported = (site / "public/api/sample/index.md").read_text()
@@ -466,8 +466,9 @@ def test_catalog_reference_markdown_links_catalog_submodules() -> None:
     """The catalog package Markdown download includes its submodule links."""
     repo = Path(__file__).resolve().parents[1]
     nodes = generate_autodoc_nodes(repo / "config/autodoc.yaml", repo_root=repo)
-    catalog = next(node for node in nodes if node.slug == "api/furatena/catalog")
-    markdown = page_markdown(catalog, catalog=None)
+    catalog = type("Catalog", (), {"nodes": nodes})()
+    package = next(node for node in nodes if node.slug == "api/furatena/catalog")
+    markdown = page_markdown(package, catalog)
     assert "[furatena.catalog.search](/api/furatena/catalog/search/)" in markdown
     assert "[furatena.catalog.export](/api/furatena/catalog/export/)" in markdown
     assert (
