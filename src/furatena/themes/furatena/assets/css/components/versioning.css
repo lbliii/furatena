@@ -119,8 +119,55 @@
 }
 
 /* =============================================================================
-   Version Banner (Full-Width Alert for Older Versions)
+   Edition notice — shared callout for older, deprecated, and fallback editions
    ============================================================================= */
+
+.fura-edition-notice.fura-callout {
+  margin: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--fura-stroke) solid var(--hair, var(--color-border));
+  border-inline-start: var(--ui-stroke-heavy) solid var(--color-info);
+  border-radius: var(--radius-lg);
+  background-color: var(--card, var(--color-bg-elevated));
+  color: var(--ink, var(--color-text-primary));
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.fura-edition-notice[data-fura-tone="warning"] {
+  border-inline-start-color: var(--color-warning);
+}
+
+.fura-edition-notice[data-fura-tone="error"] {
+  border-inline-start-color: var(--color-error);
+}
+
+.fura-edition-notice .fura-callout__title {
+  margin: 0 0 var(--space-1);
+  color: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+.fura-edition-notice__message {
+  margin: 0;
+  color: inherit;
+}
+
+.fura-edition-notice__link {
+  color: var(--accent, var(--color-primary));
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: var(--ui-stroke-strong);
+}
+
+.fura-edition-notice__link:hover {
+  text-decoration-thickness: var(--ui-stroke-strong);
+}
+
+.fura-edition-notice__link:focus-visible {
+  outline: var(--fura-focus-width) solid currentColor;
+  outline-offset: var(--ui-stroke-strong);
+}
 
 .version-banner {
   display: flex;
