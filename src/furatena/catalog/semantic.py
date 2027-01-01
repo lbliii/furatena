@@ -13,7 +13,7 @@ from furatena.catalog.edition_lifecycle import lifecycle_rank_multiplier, lifecy
 from furatena.catalog.embedding_providers import EmbeddingSearchIndex
 from furatena.catalog.embeddings import SemanticHit
 from furatena.catalog.export import _provenance_record
-from furatena.catalog.search import search_nodes
+from furatena.catalog.search import LifecycleFilter, search_nodes
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -251,9 +251,11 @@ def hybrid_search(
         limit=limit * 2,
         documents=documents,
         status_for=node_status,
-        status=status,
-        include_preview=include_preview,
-        include_eol=include_eol,
+        lifecycle=LifecycleFilter(
+            status=status,
+            include_preview=include_preview,
+            include_eol=include_eol,
+        ),
     )
     chunk_limit = semantic_limit if semantic_limit is not None else max(limit * 3, 64)
     semantic_hits = index.search(query, limit=chunk_limit, mount=mount, edition=edition)

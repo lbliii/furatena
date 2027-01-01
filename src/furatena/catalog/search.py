@@ -96,6 +96,25 @@ def _page_match(url: str, title: str, target: str) -> int:
 
 
 @dataclass(frozen=True, slots=True)
+class LifecycleFilter:
+    """Edition lifecycle constraints for one search request."""
+
+    status: str | None = None
+    include_preview: bool = False
+    include_eol: bool = False
+
+    def statuses(self) -> frozenset[str]:
+        return lifecycle_statuses(
+            status=self.status,
+            include_preview=self.include_preview,
+            include_eol=self.include_eol,
+        )
+
+
+_DEFAULT_LIFECYCLE = LifecycleFilter()
+
+
+@dataclass(frozen=True, slots=True)
 class SearchHit:
     """One search result with excerpt text."""
 
@@ -118,9 +137,7 @@ def search_nodes(
     profiles: dict[str, ContentProfile] | None = None,
     documents: dict[str, Document] | None = None,
     status_for: Callable[[DocNode], str] | None = None,
-    status: str | None = None,
-    include_preview: bool = False,
-    include_eol: bool = False,
+    lifecycle: LifecycleFilter | None = None,
 ) -> list[SearchHit]:
     """Rank doc nodes and attach a plain-text snippet."""
     needle = query.strip().lower()
@@ -146,11 +163,7 @@ def search_nodes(
     target_padded = f" {target} " if " " in target else ""
     check_pip = target in {"pip", "install"}
 
-    selected_statuses = lifecycle_statuses(
-        status=status,
-        include_preview=include_preview,
-        include_eol=include_eol,
-    )
+    selected_statuses = (lifecycle or _DEFAULT_LIFECYCLE).statuses()
     ranked: list[tuple[DocNode, float]] = []
     if profiles is None:
         profiles = starters()

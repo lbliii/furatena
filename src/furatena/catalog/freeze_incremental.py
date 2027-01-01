@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +15,15 @@ from furatena.catalog.deployment_manifest import (
     collect_deployment_artifacts,
     write_deployment_manifest,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class FreezeTrigger:
+    """Reasons a freeze may rebuild mounts even when source bytes match."""
+
+    renderer_changed: bool
+    full_rebuild: bool = False
+    autodoc_changed: bool = False
 
 
 def mount_content_fingerprint(
@@ -57,9 +67,7 @@ def mount_source_statuses(
     out_dir: Path,
     *,
     renderer_fingerprint: str,
-    renderer_changed: bool,
-    full_rebuild: bool = False,
-    autodoc_changed: bool = False,
+    trigger: FreezeTrigger,
 ) -> dict[str, dict[str, Any]]:
     """Return per-mount source sync state for the next freeze."""
     statuses: dict[str, dict[str, Any]] = {}
@@ -79,11 +87,11 @@ def mount_source_statuses(
         )
         previous = read_mount_fingerprint(mount_dir)
         drift_reasons: list[str] = []
-        if full_rebuild:
+        if trigger.full_rebuild:
             drift_reasons.append("full_rebuild")
-        if renderer_changed:
+        if trigger.renderer_changed:
             drift_reasons.append("renderer")
-        if autodoc_changed and mount.default:
+        if trigger.autodoc_changed and mount.default:
             drift_reasons.append("autodoc")
         if shard is None:
             drift_reasons.append("source_unavailable")
@@ -105,7 +113,7 @@ def mount_source_statuses(
             "content_fingerprint": current,
             "previous_content_fingerprint": previous,
             "renderer_fingerprint": renderer_fingerprint,
-            "renderer_changed": renderer_changed,
+            "renderer_changed": trigger.renderer_changed,
             "page_count": len(shard.nodes) if shard is not None else 0,
             "source_root": mount.content_root.as_posix(),
             "url_prefix": mount.url_prefix,
