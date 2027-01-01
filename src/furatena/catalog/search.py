@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -54,7 +55,6 @@ _STOP_WORDS = {
 _HOW_QUERY_RE = re.compile(r"^how\s+(?:(?:do|can|should|would)\s+(?:i|we|you)|to)\s+")
 _PIP_QUERY_RE = re.compile(r"^(?:python -m |uv )?pip install\b")
 _PIP_INSTALL_RE = re.compile(r"(?:^|\n)(?:python -m |uv )?pip install [a-z0-9]")
-_META_KEYS = ("keywords", "aliases", "summary", "source", "source_provider", "content_format")
 
 
 def _page_query(needle: str) -> str:
@@ -124,7 +124,7 @@ def search_nodes(
 ) -> list[SearchHit]:
     """Rank doc nodes and attach a plain-text snippet."""
     needle = query.strip().lower()
-    if not needle:
+    if not needle or limit <= 0:
         return []
 
     terms = [t for t in _WORD_RE.findall(needle) if len(t) > 1 and t not in _STOP_WORDS]
@@ -166,8 +166,7 @@ def search_nodes(
             continue
         title_l, desc_l, path_l, tag_l, body_l, toc_l = node._search_text_fields
         leaf, is_http, is_dotted = node._search_route_fields
-        # Metadata is mutable and callers can supply a different AST per request.
-        meta_l = _metadata_text(node).lower()
+        meta_l = node._search_meta_text
         if not body_l:
             document = None
             if documents is not None:
@@ -179,7 +178,7 @@ def search_nodes(
         score = 32 * page
         if not page and target_padded and leaf and f" {leaf} " in target_padded:
             qualifier = target_padded.replace(f" {leaf} ", " ", 1).strip()
-            if any(_page_terms(item.text.lower()) == qualifier for item in node.toc):
+            if any(term == qualifier for term in node._search_toc_terms):
                 score += 24
         if short_word and (
             (needle in title_l and short_word.search(title_l))
@@ -251,7 +250,11 @@ def search_nodes(
         if score:
             ranked.append((node, round(score * lifecycle_rank_multiplier(node_status), 4)))
 
-    ranked.sort(key=lambda item: (-item[1], item[0].weight, item[0].title.lower()))
+    ranked_hits = heapq.nsmallest(
+        limit,
+        ranked,
+        key=lambda item: (-item[1], item[0].weight, item[0].title.lower()),
+    )
     return [
         SearchHit(
             node=node,
@@ -267,42 +270,11 @@ def search_nodes(
                 document=(documents.get(node.node_id) or documents.get(node.slug))
                 if documents is not None
                 else None,
+                body_l=node._search_text_fields[4] or None,
             ),
         )
-        for node, score in ranked[:limit]
+        for node, score in ranked_hits
     ]
-
-
-def _metadata_text(node: DocNode) -> str:
-    meta = node.meta
-    if not meta:
-        return ""
-    values: list[str] = []
-    for key in _META_KEYS:
-        val = meta.get(key)
-        if val is not None:
-            values.extend(_flatten_meta(val))
-    return " ".join(values) if values else ""
-
-
-def _flatten_meta(value: object) -> list[str]:
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, (int, float, bool)):
-        return [str(value)]
-    if isinstance(value, dict):
-        items: list[str] = []
-        for child in value.values():
-            items.extend(_flatten_meta(child))
-        return items
-    if isinstance(value, (list, tuple, set, frozenset)):
-        items = []
-        for child in value:
-            items.extend(_flatten_meta(child))
-        return items
-    return []
 
 
 def _snippet(
@@ -311,10 +283,12 @@ def _snippet(
     terms: list[str],
     *,
     document: Document | None = None,
+    body_l: str | None = None,
 ) -> str:
     if node.description:
         desc = node.description.strip()
-        if needle in desc.lower() or any(t in desc.lower() for t in terms):
+        desc_l = desc.lower()
+        if needle in desc_l or any(term in desc_l for term in terms):
             return desc
 
     # Match against the same text we scored. Frozen pages already carry this
@@ -325,12 +299,13 @@ def _snippet(
         if body
         else excerpt_text(node, document, source=node.body_md, max_chars=240)
     )
-    lower = excerpt.lower()
-    if needle in lower or any(term in lower for term in terms):
+    excerpt_l = excerpt.lower()
+    if needle in excerpt_l or any(term in excerpt_l for term in terms):
         return excerpt
 
+    indexed_body = bool(body)
     body = body or plain_text(node, document, source=node.body_md)
-    lower = body.lower()
+    lower = body_l if indexed_body and body_l is not None else body.lower()
     idx = lower.find(needle)
     if idx < 0:
         for term in terms:
