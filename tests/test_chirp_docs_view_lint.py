@@ -533,6 +533,7 @@ class TestAuthorStaleRoute:
         assert 'replaceFragmentById(template.content, "page-root")' in page_sources
         assert "window.FuraDocs.enhance.refresh(root)" in page_sources
         assert "function restoreAuthorConnectionAfterReload" in page_sources
+        assert 'guide.dataset.returnTop = "0"' in page_sources
         assert "window.__furaAuthorLastReloadKind" in page_sources
         assert "window.__furaAuthorLastReloadHints" in page_sources
         assert "var forceFullReload = Boolean(payload.current.reload);" in page_sources
