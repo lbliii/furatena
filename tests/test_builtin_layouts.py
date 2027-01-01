@@ -827,7 +827,7 @@ def test_motion_is_opt_in_and_portable(tmp_path: Path) -> None:
                 assert home.count(url) == 1
                 asset = await client.get(url)
                 assert asset.status == 200
-                assert ("fura-fit" if url == recipes else "Plume Motion 0.5.0") in asset.text
+                assert ("fura-fit" if url == recipes else "Plume Motion 0.5.1") in asset.text
 
     asyncio.run(live())
     out = tmp_path / "motion"

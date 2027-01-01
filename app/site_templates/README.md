@@ -36,8 +36,8 @@ The first run uses uv to fetch the Plume and Kida releases pinned in
   declared on hosted pages.
 
 The application, frozen catalog and static exporter use the checked-in
-templates. The site pins the published Plume 0.5.0 compiler in its isolated
-build environment. The compiler and the host both use Kida 0.15. Installing
+templates. The site pins the published Plume 0.5.1 compiler in its isolated
+build environment. The compiler and the host both use Kida 0.17.1. Installing
 or serving Furatena does not require the Plume package.
 The compiler also emits the licensed Plume Motion assets for the opt-in
 `runtime/motion.html` include. Keep them in sync with `make plume-check`.
