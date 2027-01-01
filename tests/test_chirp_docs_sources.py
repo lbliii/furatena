@@ -1191,3 +1191,27 @@ def test_author_mode_renders_mdx_note_and_opens_source(tmp_path: Path) -> None:
         assert markdown_source.status == 200
 
     asyncio.run(exercise())
+
+
+def test_wikilinks_encode_spaces_and_parentheses_in_destinations(tmp_path: Path) -> None:
+    (tmp_path / "My Page.md").write_text(
+        "---\ntitle: My Page\n---\n\n# My Page\n\n## Sec One\n\nText.\n", encoding="utf-8"
+    )
+    (tmp_path / "Guide (draft).md").write_text(
+        "---\ntitle: Guide\n---\n\n# Guide\n", encoding="utf-8"
+    )
+    (tmp_path / "index.md").write_text(
+        "---\ntitle: Index\n---\n\n"
+        "[[My Page]] [[My Page#Sec One]] [[Guide (draft)]] [[#Sec One]] [[Missing Page]]\n",
+        encoding="utf-8",
+    )
+    scanner = FilesystemScanner(MountSourceConfig())
+    pages = scanner.scan(tmp_path)
+    resolved = scanner.resolve_wikilinks(pages, scanner.build_slug_to_url(pages))
+    body = next(page.body for page in resolved if page.slug == "index")
+
+    assert "[My Page](/My%20Page/)" in body
+    assert "[My Page](/My%20Page/#Sec%20One)" in body
+    assert "(/Guide%20%28draft%29/)" in body
+    assert "[Sec One](#Sec%20One)" in body
+    assert "(/docs/Missing%20Page/)" in body

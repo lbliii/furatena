@@ -12,6 +12,20 @@ from furatena.catalog.sources.types import MountSourceConfig, PageSource
 
 _LOG = logging.getLogger(__name__)
 
+# Characters that end or alter a bare Markdown link destination. Preserve
+# existing percent escapes and URL delimiters.
+_WIKILINK_DESTINATION_ESCAPES = {
+    **{code: f"%{code:02X}" for code in (*range(33), 127)},
+    ord("("): "%28",
+    ord(")"): "%29",
+    ord("<"): "%3C",
+    ord(">"): "%3E",
+}
+
+
+def _wikilink_destination(destination: str) -> str:
+    return destination.translate(_WIKILINK_DESTINATION_ESCAPES)
+
 
 def apply_url_prefix(url: str, prefix: str) -> str:
     if not prefix:
@@ -221,7 +235,7 @@ class FilesystemScanner:
                 raw_path = raw_path.strip("/")
                 label = match["label"]
                 if not mount and not raw_path and suffix:
-                    return f"[{label or suffix[1:]}]({suffix})"
+                    return f"[{label or suffix[1:]}]({_wikilink_destination(suffix)})"
                 slug = raw_path if raw_path.startswith("docs/") else f"docs/{raw_path}"
 
                 def lookup(candidate: str) -> str | None:
@@ -244,7 +258,7 @@ class FilesystemScanner:
                     fallback = raw_path if mount else slug
                     href = f"/{fallback}/" if fallback else "/"
                 text = label or raw_path.rsplit("/", 1)[-1].replace("-", " ").title()
-                return f"[{text}]({href}{suffix})"
+                return f"[{text}]({_wikilink_destination(href + suffix)})"
 
             parts: list[str] = []
             cursor = 0
